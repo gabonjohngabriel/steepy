@@ -1,0 +1,2 @@
+PubMed Database Terms Notification (2026-12-22):
+Please check the terms at https://pubmed.ncbi.nlm.nih.gov/disclaimer/ and https://www.ncbi.nlm.nih.gov/home/about/policies/ and always check the license of the papers retrieved by this skill for any restrictions.

@@ -1,0 +1,252 @@
+import { describe, expect, it } from 'vitest';
+import {
+  FULL_REWARD_CUTOFF_PATIENT,
+  FULL_REWARD_CUTOFF_REGULAR,
+  PATIENT_PATIENCE_SEC,
+  REGULAR_PATIENCE_SEC,
+  REVIEW_SHIFT_DURATION_SEC,
+  SIP_DELIGHT_SEC,
+  WALK_IN_DURATION_SEC,
+  WALK_OUT_DURATION_SEC,
+  buildShiftSummary,
+  computeGuestBeans,
+  createInitialCafeFlowState,
+  deliverCupToGuest,
+  getPatienceTier,
+  pickEmptyTable,
+  prepareCupForGuest,
+  spawnGuestAtBottom,
+  stepShiftSimulation,
+  takeGuestOrder,
+} from '../cafeFlow';
+import type { BrewResult } from '../../types/wellness';
+
+const MOCK_PERFECT_BREW: BrewResult = {
+  quality: 'cozy_perfect',
+  beansEarned: 25,
+  starDelta: 0.15,
+  heartDelta: 1,
+  feedbackLine: 'Cozy Perfect!',
+  baseMatched: true,
+  steepInSweetSpot: true,
+  modifiersMatched: true,
+};
+
+describe('cafeFlow simulation engine (v5 order-taking & cup delivery)', () => {
+  it('maps visitor patience tiers accurately', () => {
+    expect(getPatienceTier('hedgehog')).toBe('regular');
+    expect(getPatienceTier('fox')).toBe('regular');
+    expect(getPatienceTier('rabbit')).toBe('patient');
+    expect(getPatienceTier('bear')).toBe('patient');
+  });
+
+  it('picks empty tables 0..2 and returns null when all 3 are occupied', () => {
+    let state = createInitialCafeFlowState(
+      'review',
+      ['chamomile-honey', 'matcha-oat'],
+      1
+    );
+    expect(pickEmptyTable(state.guests)).toBe(0);
+
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'hedgehog' });
+    expect(state.guests[0].tableIndex).toBe(0);
+    expect(pickEmptyTable(state.guests)).toBe(1);
+
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'fox' });
+    expect(state.guests[1].tableIndex).toBe(1);
+    expect(pickEmptyTable(state.guests)).toBe(2);
+
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'bear' });
+    expect(state.guests[2].tableIndex).toBe(2);
+    expect(pickEmptyTable(state.guests)).toBeNull();
+
+    const afterFull = spawnGuestAtBottom(state);
+    expect(afterFull.guests.length).toBe(3);
+  });
+
+  it('seats guests in seated_unordered with timer paused at 0 until takeGuestOrder is called', () => {
+    let state = createInitialCafeFlowState('review', ['chamomile-honey'], 1);
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'hedgehog' });
+    state = stepShiftSimulation(state, WALK_IN_DURATION_SEC + 0.1, {
+      paused: false,
+    });
+    const guest = state.guests[0];
+    expect(guest.phase).toBe('seated_unordered');
+    expect(guest.elapsedSec).toBe(0);
+
+    // Even after 60 seconds, an unordered guest's patience does NOT drain
+    state = stepShiftSimulation(state, 60, { paused: false });
+    const stillUnordered = state.guests.find((g) => g.id === guest.id)!;
+    expect(stillUnordered.phase).toBe('seated_unordered');
+    expect(stillUnordered.elapsedSec).toBe(0);
+
+    // Taking order transitions to seated_ordered and starts patience timer
+    state = takeGuestOrder(state, guest.id);
+    const ordered = state.guests.find((g) => g.id === guest.id)!;
+    expect(ordered.phase).toBe('seated_ordered');
+    expect(ordered.elapsedSec).toBe(0);
+
+    state = stepShiftSimulation(state, 30, { paused: false });
+    expect(state.guests.find((g) => g.id === guest.id)?.elapsedSec).toBe(30);
+  });
+
+  it('does NOT advance timers or guests when paused (reading notes, breathing, or quiz)', () => {
+    let state = createInitialCafeFlowState('review', ['chamomile-honey'], 1);
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'hedgehog' });
+    state = stepShiftSimulation(state, WALK_IN_DURATION_SEC + 0.1, {
+      paused: false,
+    });
+    state = takeGuestOrder(state, state.guests[0].id);
+
+    const beforePaused = state;
+    const afterPaused = stepShiftSimulation(state, 45, { paused: true });
+    expect(afterPaused).toBe(beforePaused);
+    expect(afterPaused.shiftElapsedSec).toBe(beforePaused.shiftElapsedSec);
+    expect(afterPaused.guests[0].elapsedSec).toBe(0);
+  });
+
+  it('advances walking_in -> seated_unordered -> seated_ordered -> leaving_timeout -> removed in review mode', () => {
+    let state = createInitialCafeFlowState('review', ['chamomile-honey'], 1);
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'hedgehog' });
+    expect(state.guests[0].phase).toBe('walking_in');
+    expect(state.guests[0].maxSec).toBe(REGULAR_PATIENCE_SEC);
+    expect(state.guests[0].fullRewardSec).toBe(FULL_REWARD_CUTOFF_REGULAR);
+
+    state = stepShiftSimulation(state, WALK_IN_DURATION_SEC + 0.1, {
+      paused: false,
+    });
+    const hedgehog = state.guests.find((g) => g.visitorId === 'hedgehog')!;
+    expect(hedgehog.phase).toBe('seated_unordered');
+
+    state = takeGuestOrder(state, hedgehog.id);
+    state = stepShiftSimulation(state, REGULAR_PATIENCE_SEC, { paused: false });
+    const timedOut = state.guests.find((g) => g.id === hedgehog.id)!;
+    expect(timedOut.phase).toBe('leaving_timeout');
+    expect(timedOut.beansAwarded).toBe(0);
+    expect(state.walkOuts).toBe(1);
+
+    state = stepShiftSimulation(state, WALK_OUT_DURATION_SEC + 0.1, {
+      paused: false,
+    });
+    expect(state.guests.find((g) => g.id === hedgehog.id)).toBeUndefined();
+  });
+
+  it('never times out seated guests in relax mode', () => {
+    let state = createInitialCafeFlowState('relax', ['chamomile-honey'], 1);
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'hedgehog' });
+    state = stepShiftSimulation(state, WALK_IN_DURATION_SEC + 0.1, {
+      paused: false,
+    });
+    state = takeGuestOrder(state, state.guests[0].id);
+
+    state = stepShiftSimulation(state, 600, { paused: false });
+    const guest = state.guests.find((g) => g.visitorId === 'hedgehog')!;
+    expect(guest.phase).toBe('seated_ordered');
+    expect(guest.elapsedSec).toBe(0);
+    expect(state.walkOuts).toBe(0);
+    expect(state.isComplete).toBe(false);
+  });
+
+  it('computes 100% beans in full window, 50% in late window, 0 on timeout, and always 100% in relax mode', () => {
+    expect(
+      computeGuestBeans(
+        20,
+        {
+          elapsedSec: 60,
+          fullRewardSec: FULL_REWARD_CUTOFF_REGULAR,
+          maxSec: REGULAR_PATIENCE_SEC,
+          phase: 'seated_ordered',
+        },
+        'review'
+      )
+    ).toEqual({ beans: 20, tier: 'full' });
+
+    expect(
+      computeGuestBeans(
+        20,
+        {
+          elapsedSec: 105,
+          fullRewardSec: FULL_REWARD_CUTOFF_REGULAR,
+          maxSec: REGULAR_PATIENCE_SEC,
+          phase: 'seated_ordered',
+        },
+        'review'
+      )
+    ).toEqual({ beans: 10, tier: 'late' });
+
+    expect(
+      computeGuestBeans(
+        24,
+        {
+          elapsedSec: 150,
+          fullRewardSec: FULL_REWARD_CUTOFF_PATIENT,
+          maxSec: PATIENT_PATIENCE_SEC,
+          phase: 'seated_ordered',
+        },
+        'review'
+      )
+    ).toEqual({ beans: 12, tier: 'late' });
+
+    expect(
+      computeGuestBeans(
+        24,
+        {
+          elapsedSec: 500,
+          fullRewardSec: FULL_REWARD_CUTOFF_REGULAR,
+          maxSec: REGULAR_PATIENCE_SEC,
+          phase: 'seated_ordered',
+        },
+        'relax'
+      )
+    ).toEqual({ beans: 24, tier: 'full' });
+  });
+
+  it('prepares and delivers a cup to a seated guest, signals wantsHotelStay, and builds non-punitive ShiftSummary', () => {
+    let state = createInitialCafeFlowState('review', ['chamomile-honey'], 2);
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'rabbit' });
+    state = stepShiftSimulation(state, WALK_IN_DURATION_SEC + 0.1, {
+      paused: false,
+    });
+    const rabbit = state.guests.find((g) => g.visitorId === 'rabbit')!;
+    state = takeGuestOrder(state, rabbit.id);
+
+    const prepared = prepareCupForGuest(state, rabbit.id, MOCK_PERFECT_BREW);
+    expect(prepared).not.toBeNull();
+    expect(prepared?.beansAwarded).toBe(25);
+    expect(prepared?.rewardTier).toBe('full');
+
+    const delivered = deliverCupToGuest(state, rabbit.id, prepared!);
+    expect(delivered.beansAwarded).toBe(25);
+    expect(delivered.wantsHotelStay).toBe(true);
+    expect(delivered.state.cupsServed).toBe(1);
+    expect(delivered.state.beansEarned).toBe(25);
+    expect(
+      delivered.state.guests.find((g) => g.id === rabbit.id)?.phase
+    ).toBe('leaving_happy');
+
+    const afterWalkOut = stepShiftSimulation(
+      delivered.state,
+      SIP_DELIGHT_SEC + WALK_OUT_DURATION_SEC + 0.1,
+      { paused: false }
+    );
+    expect(afterWalkOut.guests.find((g) => g.id === rabbit.id)).toBeUndefined();
+
+    const finished = stepShiftSimulation(
+      afterWalkOut,
+      REVIEW_SHIFT_DURATION_SEC,
+      { paused: false }
+    );
+    expect(finished.isComplete).toBe(true);
+    const summary = buildShiftSummary(finished);
+    expect(summary.cupsServed).toBe(1);
+    expect(summary.starsEarned).toBeGreaterThanOrEqual(2);
+  });
+
+  it('always awards at least 1 Cozy Star and never negative beans even with walk-outs', () => {
+    const emptyReview = createInitialCafeFlowState('review', ['chamomile-honey'], 1);
+    const summary = buildShiftSummary({ ...emptyReview, walkOuts: 4 });
+    expect(summary.starsEarned).toBe(1);
+    expect(summary.beansEarned).toBe(0);
+    expect(summary.walkOuts).toBe(4);
+  });
+});

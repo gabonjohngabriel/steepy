@@ -1,0 +1,776 @@
+@import "tailwindcss";
+
+:root {
+  /* ========================================================================
+     Steep & Pause — "Roasted Cream & Latte-Craft" Design Tokens
+     Blending Animal Crossing warmth, Cookie Run tactile rims, and Overcooked
+     ticket clarity with a unique coffee-bean & tea-leaf café identity.
+     ======================================================================== */
+  --ac-cream: #fffbf0;
+  --ac-paper: #f7efe0;
+  --ac-paper-soft: #fffdf7;
+  --ac-cocoa: #4a3525;
+  --ac-espresso: #7d6452;
+  --ac-honey: #f6c453;
+  --ac-sage: #6fb07b;
+  --ac-terracotta: #d47452;
+  --ac-berry: #c96778;
+  --ac-indigo: #5b6fa8;
+
+  /* Cookie Run caramel & latte-foam accents */
+  --cr-caramel: #c87b3c;
+  --cr-caramel-deep: #9c5623;
+  --cr-foam: #fff5e1;
+  --ac-butter: #fff1b8;
+
+  /* Backwards-compatible aliases for legacy components during transition */
+  --cafe-cream: var(--ac-cream);
+  --cafe-warm: var(--ac-paper);
+  --cafe-paper: var(--ac-paper-soft);
+  --cafe-ink: var(--ac-cocoa);
+  --cafe-muted: var(--ac-espresso);
+  --cafe-honey: var(--ac-honey);
+  --cafe-sage: var(--ac-sage);
+  --cafe-terracotta: var(--ac-terracotta);
+  --cafe-berry: var(--ac-berry);
+  --cafe-lavender: #8f7bb5;
+  --cafe-sky: #6b95ba;
+
+  --sketch-paper: var(--ac-cream);
+  --sketch-paper-warm: var(--ac-paper);
+  --sketch-matte: var(--ac-cocoa);
+  --sketch-ink: var(--ac-cocoa);
+  --sketch-muted: var(--ac-espresso);
+  --marker-gold: var(--ac-honey);
+  --marker-sage: var(--ac-sage);
+  --marker-berry: var(--ac-berry);
+  --marker-tea: var(--ac-terracotta);
+}
+
+/* Adaptive Evening / Sleep / Pasko Twilight Warmth */
+.theme-twilight {
+  --ac-cream: #f8eedc;
+  --ac-paper: #ede0c9;
+  --ac-paper-soft: #fcf4e6;
+  --ac-cocoa: #3c291d;
+  --ac-espresso: #6e5544;
+  --ac-honey: #f4be55;
+  --ac-sage: #63a472;
+  --ac-terracotta: #d16d4c;
+  --ac-berry: #c46276;
+  --ac-indigo: #4b5d96;
+  --cr-caramel: #bc7036;
+  --cr-foam: #faedd6;
+  --ac-butter: #fae7a5;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--ac-cream);
+  color: var(--ac-cocoa);
+  overflow-x: hidden;
+}
+
+/* Typography roles */
+.font-display,
+.font-cafe-display,
+h1,
+h2,
+h3 {
+  font-family: 'Fredoka', 'Nunito', sans-serif;
+}
+
+.font-editorial,
+.font-receipt,
+.font-serif-sketch {
+  font-family: 'Fraunces', Georgia, serif;
+}
+
+.font-hand {
+  font-family: 'Fredoka', 'Nunito', sans-serif;
+}
+
+/* ==========================================================================
+   Roasted Cream & Latte-Craft Component Primitives
+   Wrapped in @layer components so Tailwind v4 utilities override cleanly
+   ========================================================================== */
+
+@layer components {
+  /* Animal Crossing–inspired scalloped warm butter-cream panel */
+  .ac-panel {
+    background-color: var(--ac-cream);
+    color: var(--ac-cocoa);
+    border: 3px solid var(--ac-cocoa);
+    border-radius: 28px;
+    box-shadow:
+      0 6px 0 rgba(74, 53, 37, 0.24),
+      0 14px 30px rgba(74, 53, 37, 0.14),
+      inset 0 2px 0 rgba(255, 255, 255, 0.88);
+  }
+
+  /* Soft cream paper card */
+  .ac-card {
+    background-color: var(--ac-paper-soft);
+    color: var(--ac-cocoa);
+    border: 2.5px solid var(--ac-cocoa);
+    border-radius: 20px;
+    box-shadow:
+      0 4px 0 rgba(74, 53, 37, 0.2),
+      0 6px 14px rgba(74, 53, 37, 0.08),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  /* Organic cloud-rounded Animal Crossing dialogue box */
+  .ac-dialogue {
+    background-color: var(--ac-cream);
+    color: var(--ac-cocoa);
+    border: 3px solid var(--ac-cocoa);
+    border-radius: 34px 36px 32px 34px / 30px 32px 28px 30px;
+    box-shadow:
+      0 7px 0 rgba(74, 53, 37, 0.24),
+      0 18px 32px rgba(74, 53, 37, 0.16),
+      inset 0 3px 0 rgba(255, 255, 255, 0.92);
+  }
+
+  /* Tilted warm terracotta/honey speaker name pill perched top-left */
+  .ac-speaker-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 1rem;
+    font-family: 'Fredoka', 'Nunito', sans-serif;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: #fffbf0;
+    background: linear-gradient(180deg, #df8563 0%, var(--ac-terracotta) 100%);
+    border: 2.5px solid var(--ac-cocoa);
+    border-radius: 9999px;
+    transform: rotate(-2.4deg);
+    box-shadow:
+      0 3px 0 var(--ac-cocoa),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.45);
+  }
+
+  /* Butter-yellow rounded floating choice bubble (Animal Crossing style) */
+  .ac-choice-bubble {
+    background: linear-gradient(180deg, #fff6cf 0%, var(--ac-butter) 100%);
+    color: var(--ac-cocoa);
+    border: 2.5px solid var(--ac-cocoa);
+    border-radius: 22px;
+    box-shadow:
+      0 4px 0 rgba(74, 53, 37, 0.26),
+      inset 0 2px 0 rgba(255, 255, 255, 0.85);
+    transition:
+      transform 130ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 130ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 130ms ease;
+  }
+
+  .ac-choice-bubble:hover:not(:disabled) {
+    transform: translateY(-2px) scale(1.015);
+    background: linear-gradient(180deg, #fff9dd 0%, #fde692 100%);
+    box-shadow:
+      0 6px 0 rgba(74, 53, 37, 0.28),
+      inset 0 2px 0 rgba(255, 255, 255, 0.92);
+  }
+
+  .ac-choice-bubble:active:not(:disabled) {
+    transform: translateY(2px) scale(0.99);
+    box-shadow: 0 1.5px 0 rgba(74, 53, 37, 0.28);
+  }
+
+  /* Dashed warm cocoa divider line */
+  .ac-dashed-divider {
+    width: 100%;
+    height: 0;
+    border: 0;
+    border-top: 2px dashed rgba(74, 53, 37, 0.28);
+  }
+
+  /* Bouncy tactile pill button with 3D cocoa lip press effect */
+  .ac-pill-btn {
+    border: 2.5px solid var(--ac-cocoa);
+    border-radius: 9999px;
+    font-family: 'Fredoka', 'Nunito', sans-serif;
+    font-weight: 600;
+    box-shadow:
+      0 4px 0 var(--ac-cocoa),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.55);
+    transition:
+      transform 110ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 110ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 110ms ease;
+  }
+
+  .ac-pill-btn:hover:not(:disabled) {
+    transform: translateY(-1.5px) scale(1.02);
+    box-shadow:
+      0 5.5px 0 var(--ac-cocoa),
+      inset 0 2px 0 rgba(255, 255, 255, 0.7);
+  }
+
+  .ac-pill-btn:active:not(:disabled) {
+    transform: translateY(3px) scale(0.985);
+    box-shadow:
+      0 1px 0 var(--ac-cocoa),
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+
+  .ac-pill-btn:focus-visible,
+  .ac-choice-bubble:focus-visible,
+  .cr-bean-bar:focus-visible,
+  .cr-ticket:focus-visible {
+    outline: 3px solid var(--ac-honey);
+    outline-offset: 2px;
+  }
+
+  /* Cookie Run–inspired caramel-topped & latte-foam-rimmed currency pill */
+  .cr-bean-bar {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.9rem 0.35rem 0.45rem;
+    background: linear-gradient(
+      180deg,
+      #e29a57 0%,
+      var(--cr-caramel) 34%,
+      var(--cr-foam) 36%,
+      #fffbf2 100%
+    );
+    color: var(--ac-cocoa);
+    border: 3px solid var(--ac-cocoa);
+    border-radius: 9999px;
+    box-shadow:
+      0 4px 0 var(--ac-cocoa),
+      0 8px 16px rgba(74, 53, 37, 0.2),
+      inset 0 2px 0 rgba(255, 245, 225, 0.8),
+      inset 0 -2px 0 rgba(200, 123, 60, 0.24);
+  }
+
+  /* Overcooked–inspired crisp vertical order ticket card */
+  .cr-ticket {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--ac-cream);
+    color: var(--ac-cocoa);
+    border: 2.5px solid var(--ac-cocoa);
+    border-radius: 18px;
+    box-shadow:
+      0 5px 0 rgba(74, 53, 37, 0.26),
+      0 10px 20px rgba(74, 53, 37, 0.14),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.9);
+    transition:
+      transform 130ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 130ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .cr-ticket:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow:
+      0 7px 0 rgba(74, 53, 37, 0.28),
+      0 14px 24px rgba(74, 53, 37, 0.18),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+  }
+
+  /* Overcooked–inspired paper receipt with serrated/zigzag top & bottom edge */
+  .oc-receipt {
+    position: relative;
+    background-color: var(--ac-paper-soft);
+    color: var(--ac-cocoa);
+    border-left: 2.5px solid var(--ac-cocoa);
+    border-right: 2.5px solid var(--ac-cocoa);
+    box-shadow:
+      0 12px 28px rgba(74, 53, 37, 0.2),
+      0 3px 0 rgba(74, 53, 37, 0.12);
+    margin-top: 10px;
+    margin-bottom: 10px;
+  }
+
+  .oc-receipt::before,
+  .oc-receipt::after {
+    content: '';
+    position: absolute;
+    left: -2.5px;
+    right: -2.5px;
+    height: 12px;
+    pointer-events: none;
+    background-repeat: repeat-x;
+    background-size: 16px 12px;
+  }
+
+  .oc-receipt::before {
+    top: -11px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath d='M0 12 L8 2 L16 12 Z' fill='%23FFFDF7'/%3E%3Cpath d='M0 11.5 L8 2 L16 11.5' fill='none' stroke='%234A3525' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+
+  .oc-receipt::after {
+    bottom: -11px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath d='M0 0 L8 10 L16 0 Z' fill='%23FFFDF7'/%3E%3Cpath d='M0 0.5 L8 10 L16 0.5' fill='none' stroke='%234A3525' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+
+  /* Subtle coffee-bean, tea-leaf, and steam-swirl watermark background */
+  .pattern-cafe-beans {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%234A3525' stroke-opacity='0.065' stroke-width='1.8' stroke-linecap='round'%3E%3Cellipse cx='18' cy='18' rx='6.5' ry='4.5' transform='rotate(-28 18 18)'/%3E%3Cpath d='M13.5 20.5c3-2 6-2 9-5'/%3E%3Cpath d='M52 15c5 0 8 3 8 8-5 0-8-3-8-8Z'/%3E%3Cpath d='M52 15l7 7'/%3E%3Cpath d='M20 53c-2-2.5 2-4.5 0-7'/%3E%3Cpath d='M25 53c-2-2.5 2-4.5 0-7'/%3E%3Cellipse cx='54' cy='52' rx='6' ry='4.2' transform='rotate(24 54 52)'/%3E%3Cpath d='M49.5 50c3.2 1.2 5.8 2.8 9 4'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 72px 72px;
+  }
+
+  /* Subtle warm diagonal cream stripe highlight (Animal Crossing selection style) */
+  .pattern-cafe-stripes {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgba(246, 196, 83, 0.14),
+      rgba(246, 196, 83, 0.14) 10px,
+      rgba(255, 251, 240, 0) 10px,
+      rgba(255, 251, 240, 0) 20px
+    );
+  }
+
+  /* ========================================================================
+     Backwards-compatible class aliases mapped smoothly to Roasted Cream
+     ======================================================================== */
+  .cafe-panel,
+  .game-panel {
+    background-color: var(--ac-cream);
+    color: var(--ac-cocoa);
+    border: 3px solid var(--ac-cocoa);
+    border-radius: 26px;
+    box-shadow:
+      0 6px 0 rgba(74, 53, 37, 0.24),
+      0 12px 24px rgba(74, 53, 37, 0.12),
+      inset 0 2px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  .cafe-card,
+  .sketch-card {
+    background-color: var(--ac-paper-soft);
+    color: var(--ac-cocoa);
+    border: 2.5px solid var(--ac-cocoa);
+    border-radius: 20px;
+    box-shadow:
+      0 4px 0 rgba(74, 53, 37, 0.2),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  .cafe-tile,
+  .game-tile {
+    background-color: var(--ac-cream);
+    color: var(--ac-cocoa);
+    border: 2.5px solid var(--ac-cocoa);
+    border-radius: 18px;
+    box-shadow:
+      0 3.5px 0 var(--ac-cocoa),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.8);
+    transition:
+      transform 110ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 110ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 110ms ease;
+  }
+
+  .cafe-tile:hover:not(:disabled),
+  .game-tile:hover:not(:disabled) {
+    transform: translateY(-1.5px);
+    box-shadow:
+      0 5px 0 var(--ac-cocoa),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  .cafe-tile:active:not(:disabled),
+  .game-tile:active:not(:disabled) {
+    transform: translateY(2.5px);
+    box-shadow: 0 1px 0 var(--ac-cocoa);
+  }
+
+  .cafe-tile:focus-visible,
+  .game-tile:focus-visible,
+  .cafe-pill-btn:focus-visible,
+  .game-tile-round:focus-visible {
+    outline: 3px solid var(--ac-honey);
+    outline-offset: 2px;
+  }
+
+  .cafe-pill,
+  .sketch-pill {
+    background-color: rgba(255, 251, 240, 0.96);
+    color: var(--ac-cocoa);
+    border: 2.5px solid var(--ac-cocoa);
+    border-radius: 9999px;
+    box-shadow:
+      0 3px 0 rgba(74, 53, 37, 0.24),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  .cafe-pill-btn,
+  .game-tile-round {
+    border: 2.5px solid var(--ac-cocoa);
+    border-radius: 9999px;
+    box-shadow:
+      0 4px 0 var(--ac-cocoa),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.55);
+    transition:
+      transform 110ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 110ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 110ms ease;
+  }
+
+  .cafe-pill-btn:hover:not(:disabled),
+  .game-tile-round:hover:not(:disabled) {
+    transform: translateY(-1.5px) scale(1.02);
+    box-shadow:
+      0 5.5px 0 var(--ac-cocoa),
+      inset 0 2px 0 rgba(255, 255, 255, 0.7);
+  }
+
+  .cafe-pill-btn:active:not(:disabled),
+  .game-tile-round:active:not(:disabled) {
+    transform: translateY(3px) scale(0.985);
+    box-shadow: 0 1px 0 var(--ac-cocoa);
+  }
+
+  .sketch-btn {
+    border: 2.5px solid var(--ac-cocoa);
+    border-radius: 16px;
+    box-shadow: 0 3px 0 var(--ac-cocoa);
+    transition:
+      transform 110ms ease,
+      box-shadow 110ms ease;
+  }
+
+  .sketch-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 0 var(--ac-cocoa);
+  }
+
+  .sketch-btn:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--ac-cocoa);
+  }
+
+  .cafe-linen-bg,
+  .hatch-bg {
+    background-image: radial-gradient(
+      rgba(74, 53, 37, 0.065) 1px,
+      transparent 1px
+    );
+    background-size: 12px 12px;
+  }
+
+  /* ========================================================================
+     Steepy v5 — Nano Banana Editable Asset & Theme Hotel Layout Helpers
+     ======================================================================== */
+
+  /* Animal Crossing–style wavy / scalloped top tab bar */
+  .ac-scalloped-tabs {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem;
+    background-color: var(--ac-paper);
+    border: 2.5px solid var(--ac-cocoa);
+    border-radius: 26px 26px 20px 20px / 22px 22px 16px 16px;
+    box-shadow:
+      0 3.5px 0 rgba(74, 53, 37, 0.2),
+      inset 0 2px 0 rgba(255, 255, 255, 0.72);
+  }
+
+  /* Nook-Miles style rolling hill backdrop with editable PNG + CSS sky/hill fallback */
+  .nook-hill-backdrop {
+    background-color: #d9f1fb;
+    background-image:
+      url('/ui/badges/nook-hill-bg.png'),
+      radial-gradient(ellipse 120% 55% at 20% 108%, #9ad18b 0%, #9ad18b 54%, transparent 55%),
+      radial-gradient(ellipse 115% 58% at 85% 112%, #7fbf77 0%, #7fbf77 52%, transparent 53%),
+      linear-gradient(180deg, #cbeafa 0%, #e7f6fd 62%, #f4fae8 100%);
+    background-size: cover, 100% 100%, 100% 100%, 100% 100%;
+    background-position: center, center, center, center;
+    background-repeat: no-repeat;
+  }
+
+  /* Overcooked-style ceramic plate & gingham backdrop with editable PNG + CSS fallback */
+  .oc-plate-backdrop {
+    background-color: #d7e7f4;
+    background-image:
+      url('/ui/hud/receipt-plate.png'),
+      radial-gradient(circle at center, #fffdf7 0%, #fffdf7 58%, #e9dec9 58.5%, #e9dec9 62%, transparent 62.5%),
+      repeating-linear-gradient(
+        0deg,
+        rgba(91, 134, 178, 0.16) 0px,
+        rgba(91, 134, 178, 0.16) 14px,
+        transparent 14px,
+        transparent 28px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        rgba(91, 134, 178, 0.16) 0px,
+        rgba(91, 134, 178, 0.16) 14px,
+        transparent 14px,
+        transparent 28px
+      );
+    background-size: cover, 100% 100%, 28px 28px, 28px 28px;
+    background-position: center;
+  }
+
+  /* Cookie Run–inspired tiered frame supporting editable PNG overlays + crisp fallback border */
+  .cr-tier-frame {
+    position: relative;
+    background-color: var(--ac-cream);
+    color: var(--ac-cocoa);
+    border: 3px solid var(--ac-cocoa);
+    border-radius: 22px;
+    box-shadow:
+      0 5px 0 rgba(74, 53, 37, 0.25),
+      inset 0 2px 0 rgba(255, 255, 255, 0.85);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+  }
+
+  .cr-tier-frame.cr-tier-pancake {
+    background-image: url('/ui/frames/tier-pancake.png');
+    border-color: #6b4428;
+  }
+
+  .cr-tier-frame.cr-tier-caramel {
+    background-image: url('/ui/frames/tier-caramel.png');
+    border-color: #8c4b1e;
+    box-shadow:
+      0 5px 0 rgba(140, 75, 30, 0.34),
+      inset 0 2px 0 rgba(255, 241, 200, 0.85);
+  }
+
+  .cr-tier-frame.cr-tier-butter {
+    background-image: url('/ui/frames/tier-butter.png');
+    border-color: #9e6e18;
+    box-shadow:
+      0 5px 0 rgba(158, 110, 24, 0.32),
+      inset 0 2px 0 rgba(255, 252, 224, 0.9);
+  }
+
+  .cr-tier-frame.cr-tier-berry {
+    background-image: url('/ui/frames/tier-berry.png');
+    border-color: #7d3647;
+    box-shadow:
+      0 5px 0 rgba(125, 54, 71, 0.32),
+      inset 0 2px 0 rgba(255, 232, 238, 0.85);
+  }
+
+  /* Theme Hotel top star-rating banner in warm Roasted Cream & honey gold */
+  .hotel-banner {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.45rem 1.15rem;
+    background: linear-gradient(180deg, #fff8e2 0%, #fde9b2 100%);
+    color: var(--ac-cocoa);
+    border: 3px solid var(--ac-cocoa);
+    border-radius: 9999px;
+    box-shadow:
+      0 5px 0 var(--ac-cocoa),
+      0 12px 24px rgba(74, 53, 37, 0.22),
+      inset 0 2px 0 rgba(255, 255, 255, 0.9);
+  }
+}
+
+/* ==========================================================================
+   Cozy Café & Shift Animations
+   ========================================================================== */
+
+@keyframes gentleFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-float {
+  animation: gentleFloat 3.4s ease-in-out infinite;
+}
+
+@keyframes steamWisp {
+  0% {
+    transform: translateY(6px) translateX(0px) scale(0.88);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.75;
+  }
+  70% {
+    transform: translateY(-14px) translateX(3px) scale(1.04);
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(-28px) translateX(-2px) scale(1.16);
+    opacity: 0;
+  }
+}
+
+.animate-steam {
+  animation: steamWisp 2.8s ease-in-out infinite;
+}
+
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateY(8px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.02) translateY(-1px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-pop-in {
+  animation: popIn 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes openSplash {
+  0% {
+    opacity: 0;
+    transform: scale(0.62) rotate(-5deg);
+  }
+  26% {
+    opacity: 1;
+    transform: scale(1.08) rotate(1.5deg);
+  }
+  42% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12) translateY(-12px);
+  }
+}
+
+.animate-open-splash {
+  animation: openSplash 1.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes patiencePulse {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scale(1.025);
+    filter: brightness(1.08);
+  }
+}
+
+.animate-patience-pulse {
+  animation: patiencePulse 1.15s ease-in-out infinite;
+}
+
+@keyframes cozyFlowShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.animate-cozy-flow {
+  background-size: 200% 100%;
+  animation: cozyFlowShimmer 4s linear infinite;
+}
+
+@keyframes floatingBeanPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.84);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -4px) scale(1.06);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(-50%, -26px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -42px) scale(0.95);
+  }
+}
+
+.floating-bean-pop {
+  pointer-events: none;
+  font-family: 'Fredoka', 'Nunito', sans-serif;
+  font-weight: 700;
+  color: #2f7a44;
+  text-shadow:
+    0 1.5px 0 #fffbf0,
+    0 -1px 0 #fffbf0,
+    1.5px 0 0 #fffbf0,
+    -1.5px 0 0 #fffbf0;
+  animation: floatingBeanPop 1.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .animate-steam,
+  .animate-pop-in,
+  .animate-open-splash,
+  .animate-patience-pulse,
+  .animate-cozy-flow,
+  .floating-bean-pop {
+    animation: none !important;
+  }
+  .ac-choice-bubble,
+  .ac-pill-btn,
+  .cr-ticket,
+  .cafe-tile,
+  .game-tile,
+  .cafe-pill-btn,
+  .game-tile-round,
+  .sketch-btn {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   Print Styles
+   ========================================================================== */
+
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    background-image: none !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only-report {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+}
