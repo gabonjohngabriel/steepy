@@ -12,7 +12,21 @@ import {
   SleepMoonIcon,
   type OwlAppId,
 } from './CafeIcons';
+import {
+  FIGMA_ASSETS,
+  FIGMA_COLORS,
+  FIGMA_RADII,
+  FIGMA_SHADOWS,
+} from './figmaTokens';
 import { PawCursor, UI_ASSETS, UiAssetImg } from './UiAssetImg';
+
+const FIGMA_PHONE_ICON_MAP: Partial<Record<OwlAppId, { src: string; bg: string }>> = {
+  shop: { src: FIGMA_ASSETS.phone.iconShopping, bg: FIGMA_COLORS.warmYellow },
+  schedule: { src: FIGMA_ASSETS.phone.iconMap, bg: FIGMA_COLORS.appTeal },
+  studies: { src: FIGMA_ASSETS.phone.iconPassport, bg: '#95B8E6' },
+  notes: { src: FIGMA_ASSETS.phone.iconChat, bg: '#F4A27E' },
+  recipes: { src: FIGMA_ASSETS.phone.iconRecipes, bg: FIGMA_COLORS.subtleOrange },
+};
 
 export interface OwlPhoneDrawerProps {
   open: boolean;
@@ -162,18 +176,37 @@ export function OwlPhoneDrawer({
               <div className="h-5 w-8 rotate-12 rounded-t-2xl border-[3px] border-[#4A3525] bg-[#EBD9BC]" />
             </div>
 
-            <div className="ac-panel pattern-cafe-beans relative overflow-hidden rounded-[36px] px-5 pt-4 pb-4">
-              {/* Subtle editable Nano Banana phone bezel texture */}
+            <div
+              style={{
+                backgroundColor: FIGMA_COLORS.lightOffWhite,
+                borderRadius: FIGMA_RADII.phoneShell,
+                boxShadow: FIGMA_SHADOWS.softFloat,
+              }}
+              className="ac-panel relative overflow-hidden px-5 pt-4 pb-4"
+            >
+              {/* Figma Scalloped top & bottom phone accents */}
               <UiAssetImg
-                src={UI_ASSETS.phoneFrame}
+                src={FIGMA_ASSETS.decorative.scallopTopLight}
                 alt=""
                 fallback={null}
-                className="pointer-events-none absolute inset-0 h-full w-full object-fill opacity-20"
+                className="pointer-events-none absolute top-0 right-0 left-0 h-3 w-full object-cover opacity-80"
+              />
+              <UiAssetImg
+                src={FIGMA_ASSETS.decorative.scallopBottomLight}
+                alt=""
+                fallback={null}
+                className="pointer-events-none absolute right-0 bottom-0 left-0 h-3 w-full object-cover opacity-80"
               />
 
               <div className="relative z-10">
                 {/* Top phone status bar */}
-                <div className="mb-2.5 flex items-center justify-between rounded-full border-2 border-[#4A3525]/25 bg-[#F7EFE0]/92 px-3 py-1 text-xs font-extrabold text-[#4A3525]">
+                <div
+                  style={{
+                    backgroundColor: FIGMA_COLORS.eggshell,
+                    borderColor: FIGMA_COLORS.parchment,
+                  }}
+                  className="mb-2.5 flex items-center justify-between rounded-full border-2 px-3 py-1 text-xs font-extrabold text-[#4A3525]"
+                >
                   <span className="inline-flex items-center gap-1.5">
                     <span
                       className="h-2.5 w-2.5 rounded-full border border-[#4A3525]"
@@ -244,25 +277,58 @@ export function OwlPhoneDrawer({
                                 </span>
                               )}
 
-                              <UiAssetImg
-                                src={UI_ASSETS.appIcons[app.id]}
-                                alt={app.label}
-                                className="h-14 w-14 rounded-2xl object-contain drop-shadow-[0_3px_0_rgba(74,53,37,0.22)] transition-transform group-hover:drop-shadow-[0_5px_0_rgba(74,53,37,0.28)]"
-                                fallback={
-                                  <AppTileIcon
-                                    appId={app.id}
-                                    size={56}
-                                    className="drop-shadow-[0_3px_0_rgba(74,53,37,0.22)]"
+                              {FIGMA_PHONE_ICON_MAP[app.id] ? (
+                                <div
+                                  style={{
+                                    backgroundColor:
+                                      FIGMA_PHONE_ICON_MAP[app.id]!.bg,
+                                    borderRadius: FIGMA_RADII.appIconSquircle,
+                                    boxShadow: FIGMA_SHADOWS.cardBacking,
+                                  }}
+                                  className="flex h-14 w-14 items-center justify-center border-2 border-[#4A3525] p-2.5 transition-transform"
+                                >
+                                  <UiAssetImg
+                                    src={FIGMA_PHONE_ICON_MAP[app.id]!.src}
+                                    alt={app.label}
+                                    className="h-8 w-8 object-contain"
+                                    fallback={
+                                      <AppTileIcon appId={app.id} size={44} />
+                                    }
                                   />
-                                }
-                              />
+                                </div>
+                              ) : (
+                                <UiAssetImg
+                                  src={UI_ASSETS.appIcons[app.id]}
+                                  alt={app.label}
+                                  className="h-14 w-14 rounded-2xl object-contain drop-shadow-[0_3px_0_rgba(74,53,37,0.22)] transition-transform group-hover:drop-shadow-[0_5px_0_rgba(74,53,37,0.28)]"
+                                  fallback={
+                                    <AppTileIcon
+                                      appId={app.id}
+                                      size={56}
+                                      className="drop-shadow-[0_3px_0_rgba(74,53,37,0.22)]"
+                                    />
+                                  }
+                                />
+                              )}
 
                               {showMilestoneDot && (
                                 <span
                                   aria-label={`${claimableMilestonesCount} claimable milestones`}
-                                  className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full border-2 border-[#4A3525] bg-[#D47452] px-1 text-[10px] font-extrabold text-[#FFFBF0] shadow-sm"
+                                  style={{
+                                    backgroundColor:
+                                      FIGMA_COLORS.notificationRed,
+                                  }}
+                                  className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full border-2 border-[#4A3525] px-1 text-[10px] font-extrabold text-[#FFFFF7] shadow-sm"
                                 >
-                                  {claimableMilestonesCount}
+                                  <UiAssetImg
+                                    src={FIGMA_ASSETS.hud.notificationDot}
+                                    alt=""
+                                    fallback={null}
+                                    className="pointer-events-none absolute inset-0 h-full w-full object-contain opacity-30"
+                                  />
+                                  <span className="relative z-10">
+                                    {claimableMilestonesCount}
+                                  </span>
                                 </span>
                               )}
 

@@ -1,5 +1,12 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import {
+  FIGMA_ASSETS,
+  FIGMA_COLORS,
+  FIGMA_RADII,
+  FIGMA_SHADOWS,
+} from './figmaTokens';
+import { UiAssetImg } from './UiAssetImg';
 
 export interface HintPillProps {
   message: string | null;
@@ -37,9 +44,21 @@ export function HintPill({
             type="button"
             onClick={onDone}
             title="Click to dismiss"
-            className="ac-card flex w-full cursor-pointer items-center justify-center rounded-full border-[2.5px] border-[#4A3525] bg-[#FFFBF0]/96 px-5 py-2 text-center text-xs leading-snug font-bold text-[#4A3525] shadow-[0_4px_0_rgba(74,53,37,0.22)] sm:text-sm"
+            style={{
+              backgroundColor: FIGMA_COLORS.eggshell,
+              color: FIGMA_COLORS.dialogTextBrown,
+              borderRadius: FIGMA_RADII.nameTagPill,
+              boxShadow: FIGMA_SHADOWS.softFloat,
+            }}
+            className="flex w-full cursor-pointer items-center justify-center gap-2 border-[2.5px] border-[#4A3525] px-5 py-2 text-center text-xs leading-snug font-bold sm:text-sm"
           >
-            <span className="text-center">{message}</span>
+            <UiAssetImg
+              src={FIGMA_ASSETS.decorative.leafDeco}
+              alt=""
+              fallback={null}
+              className="h-4 w-4 shrink-0 object-contain opacity-85"
+            />
+            <span className="text-center text-[#4A3525]">{message}</span>
           </button>
         </motion.div>
       )}

@@ -35,6 +35,14 @@ import {
 } from './CafeIcons';
 import { LiveCupPreview } from './LiveCupPreview';
 import { FIGMA_SPRING } from './MotionPrimitives';
+import {
+  FIGMA_ASSETS,
+  FIGMA_COLORS,
+  FIGMA_PATTERNS,
+  FIGMA_RADII,
+  FIGMA_SHADOWS,
+} from './figmaTokens';
+import { UiAssetImg } from './UiAssetImg';
 
 function formatSecShort(totalSec: number): string {
   const safe = Math.max(0, Math.ceil(totalSec));
@@ -741,22 +749,40 @@ export function TactileBrewModal({
                         </div>
                       </div>
 
-                      {/* Dashed-Line Crafting Checklist */}
-                      <div className="ac-card flex min-h-0 flex-1 flex-col justify-between bg-[#FFFDF7] p-3">
+                      {/* Figma Inventory-styled Ingredient Crafting Panel */}
+                      <div
+                        style={{
+                          backgroundColor: FIGMA_COLORS.eggshell,
+                          boxShadow: FIGMA_SHADOWS.cardBacking,
+                        }}
+                        className="ac-card flex min-h-0 flex-1 flex-col justify-between p-3"
+                      >
                         <div className="min-h-0 overflow-y-auto pr-0.5">
                           {/* Step 1: Pick Base */}
                           <div>
                             <div className="flex items-center justify-between">
-                              <span className="font-display text-[11px] font-bold tracking-wide text-[#4A3525] uppercase">
+                              <span className="font-display inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-[#4A3525] uppercase">
+                                <UiAssetImg
+                                  src={FIGMA_ASSETS.hud.bagIcon}
+                                  alt=""
+                                  fallback={null}
+                                  className="h-3.5 w-3.5 object-contain"
+                                />
                                 Step 1 · Pick Tea / Coffee Base
                               </span>
                               {chosenBase && (
-                                <span className="text-[11px] font-extrabold text-[#2F7240]">
-                                  ✓ {chosenBaseMeta?.label}
+                                <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#2F7240]">
+                                  <UiAssetImg
+                                    src={FIGMA_ASSETS.hud.checkBrown}
+                                    alt=""
+                                    fallback={<span>✓</span>}
+                                    className="h-3 w-3 object-contain"
+                                  />
+                                  {chosenBaseMeta?.label}
                                 </span>
                               )}
                             </div>
-                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                               {unlockedBases.map((base) => {
                                 const selected = chosenBase === base.id;
                                 return (
@@ -769,14 +795,32 @@ export function TactileBrewModal({
                                       playTapSound(soundEnabled);
                                       setChosenBase(base.id);
                                     }}
-                                    className={`cafe-tile flex cursor-pointer items-center gap-1.5 px-2.5 py-1 text-xs font-extrabold ${
+                                    style={{
+                                      borderRadius: FIGMA_RADII.cardBacking,
+                                      backgroundColor: selected
+                                        ? FIGMA_COLORS.highlightYellow
+                                        : FIGMA_COLORS.lightOffWhite,
+                                      backgroundImage: selected
+                                        ? FIGMA_PATTERNS.selectedRowStripes
+                                        : undefined,
+                                      boxShadow: FIGMA_SHADOWS.cardBacking,
+                                    }}
+                                    className={`relative flex cursor-pointer items-center gap-1.5 border-2 px-2.5 py-1.5 text-left text-xs font-extrabold transition-colors ${
                                       selected
-                                        ? 'bg-[#4A3525] text-[#FFFBF0]'
-                                        : 'bg-[#FFFBF0] text-[#4A3525]'
+                                        ? 'border-[#44373C] text-[#44373C]'
+                                        : 'border-[#E7DDB9] text-[#4A3525] hover:border-[#725C4E]'
                                     }`}
                                   >
                                     <DrinkCupSvg base={base.id} size={20} />
-                                    <span>{base.label}</span>
+                                    <span className="truncate">{base.label}</span>
+                                    {selected && (
+                                      <UiAssetImg
+                                        src={FIGMA_ASSETS.hud.starBadge}
+                                        alt=""
+                                        fallback={null}
+                                        className="ml-auto h-3.5 w-3.5 shrink-0 object-contain"
+                                      />
+                                    )}
                                   </motion.button>
                                 );
                               })}
@@ -787,10 +831,16 @@ export function TactileBrewModal({
 
                           {/* Step 2: Modifiers & Garnishes */}
                           <div>
-                            <span className="font-display text-[11px] font-bold tracking-wide text-[#4A3525] uppercase">
+                            <span className="font-display inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-[#4A3525] uppercase">
+                              <UiAssetImg
+                                src={FIGMA_ASSETS.hud.starBadge}
+                                alt=""
+                                fallback={null}
+                                className="h-3.5 w-3.5 object-contain"
+                              />
                               Step 2 · Add Modifiers &amp; Garnishes
                             </span>
-                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                               {DRINK_MODIFIERS.map((mod) => {
                                 const active = chosenModifiers.includes(mod.id);
                                 return (
@@ -800,14 +850,29 @@ export function TactileBrewModal({
                                     whileTap={{ scale: 0.95 }}
                                     transition={FIGMA_SPRING}
                                     onClick={() => toggleModifier(mod.id)}
-                                    className={`cafe-tile flex cursor-pointer items-center gap-1 px-2.5 py-1 text-xs font-extrabold ${
+                                    style={{
+                                      borderRadius: FIGMA_RADII.cardBacking,
+                                      backgroundColor: active
+                                        ? FIGMA_COLORS.appTeal
+                                        : FIGMA_COLORS.lightOffWhite,
+                                      boxShadow: FIGMA_SHADOWS.cardBacking,
+                                    }}
+                                    className={`flex cursor-pointer items-center gap-1.5 border-2 px-2.5 py-1.5 text-left text-xs font-extrabold transition-colors ${
                                       active
-                                        ? 'bg-[#6FB07B] text-[#FFFBF0]'
-                                        : 'bg-[#FFFBF0] text-[#4A3525]'
+                                        ? 'border-[#44373C] text-[#44211D]'
+                                        : 'border-[#E7DDB9] text-[#4A3525] hover:border-[#725C4E]'
                                     }`}
                                   >
                                     <span>{mod.emoji}</span>
-                                    <span>{mod.label}</span>
+                                    <span className="truncate">{mod.label}</span>
+                                    {active && (
+                                      <UiAssetImg
+                                        src={FIGMA_ASSETS.hud.checkBrown}
+                                        alt=""
+                                        fallback={null}
+                                        className="ml-auto h-3 w-3 shrink-0 object-contain"
+                                      />
+                                    )}
                                   </motion.button>
                                 );
                               })}

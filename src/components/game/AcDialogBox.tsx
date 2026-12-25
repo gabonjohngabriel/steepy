@@ -1,7 +1,17 @@
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
+import {
+  FIGMA_ASSETS,
+  FIGMA_COLORS,
+  FIGMA_NAME_TAGS,
+  FIGMA_RADII,
+  FIGMA_SHADOWS,
+  FIGMA_TRANSFORMS,
+  type FigmaNameTagVariant,
+} from './figmaTokens';
+import { UiAssetImg } from './UiAssetImg';
 
-export type AcTagColor = 'orange' | 'pink' | 'subtleOrange' | 'offWhite';
+export type AcTagColor = FigmaNameTagVariant;
 
 export interface AcDialogBoxProps {
   speaker: string;
@@ -10,19 +20,14 @@ export interface AcDialogBoxProps {
   onContinue?: () => void;
 }
 
-const TAG_COLOR_CLASSES: Record<AcTagColor, string> = {
-  orange: 'bg-[#E58445] text-[#FFFBF0] border-[#4A3525]',
-  pink: 'bg-[#E38798] text-[#FFFBF0] border-[#4A3525]',
-  subtleOrange: 'bg-[#F8CFA0] text-[#4A3525] border-[#4A3525]',
-  offWhite: 'bg-[#FFFDF7] text-[#4A3525] border-[#4A3525]',
-};
-
 export function AcDialogBox({
   speaker,
-  tagColor = 'orange',
+  tagColor = 'pink',
   children,
   onContinue,
 }: AcDialogBoxProps) {
+  const tagStyle = FIGMA_NAME_TAGS[tagColor];
+
   return (
     <motion.div
       role="dialog"
@@ -33,26 +38,46 @@ export function AcDialogBox({
       transition={{ type: 'spring', stiffness: 380, damping: 28 }}
       className="pointer-events-auto fixed bottom-6 left-1/2 z-40 w-[min(860px,92vw)] -translate-x-1/2"
     >
-      {/* Cream rounded AC "blob" dialog body */}
+      {/* Cream rounded AC "blob" dialog body (Figma node 630:22537) */}
       <div
         style={{
-          borderRadius: '34px 38px 32px 36px / 28px 32px 34px 30px',
+          backgroundColor: FIGMA_COLORS.eggshell,
+          borderRadius: '38px 42px 36px 40px / 30px 34px 36px 32px',
+          boxShadow: FIGMA_SHADOWS.softFloat,
         }}
-        className="relative border-[3px] border-[#4A3525] bg-[#FFFBF0]/98 px-6 pt-7 pb-6 text-center shadow-[0_8px_0_rgba(74,53,37,0.28),0_14px_30px_rgba(59,38,28,0.22)] sm:px-8"
+        className="relative border-[3px] border-[#4A3525] px-6 pt-7 pb-6 text-center sm:px-8"
       >
-        {/* Top-left tilted speaker name tag */}
+        {/* Subtle Figma organic bubble silhouette backing */}
+        <UiAssetImg
+          src={FIGMA_ASSETS.dialog.bubble}
+          alt=""
+          fallback={null}
+          className="pointer-events-none absolute inset-0 h-full w-full object-fill opacity-25"
+        />
+
+        {/* Top-left tilted speaker name tag (Figma nodes 453:6181-6184) */}
         <div
-          className={`font-display absolute -top-4 left-6 -rotate-4 rounded-full border-[2.5px] px-4 py-1 text-sm font-bold shadow-[0_3px_0_rgba(74,53,37,0.28)] sm:text-base ${TAG_COLOR_CLASSES[tagColor]}`}
+          style={{
+            backgroundColor: tagStyle.bg,
+            color: tagStyle.text,
+            borderRadius: FIGMA_RADII.nameTagPill,
+            transform: FIGMA_TRANSFORMS.nameTagTilt,
+            boxShadow: FIGMA_SHADOWS.cardBacking,
+          }}
+          className="font-display absolute -top-4 left-6 z-10 border-[2.5px] border-[#4A3525] px-4 py-1 text-sm font-bold whitespace-nowrap sm:text-base"
         >
           {speaker}
         </div>
 
-        {/* Centered dialog content (Nunito body + Fredoka display preserved) */}
-        <div className="mx-auto max-w-2xl text-center text-sm leading-relaxed font-semibold text-[#4A3525] sm:text-base">
+        {/* Centered dialog content (Fredoka display + Nunito body preserved) */}
+        <div
+          style={{ color: FIGMA_COLORS.dialogTextBrown }}
+          className="relative z-10 mx-auto max-w-2xl text-center text-sm leading-relaxed font-bold sm:text-base"
+        >
           {children}
         </div>
 
-        {/* Bouncing continue arrow when onContinue is provided */}
+        {/* Bouncing Figma continue arrow (node 453:6164) when onContinue is provided */}
         {onContinue && (
           <motion.button
             type="button"
@@ -60,9 +85,21 @@ export function AcDialogBox({
             aria-label="Continue"
             animate={{ y: [0, 4, 0] }}
             transition={{ duration: 1.05, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute right-6 bottom-3 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-[#4A3525] bg-[#F6C453] text-xs font-black text-[#4A3525] shadow-[0_2px_0_#4A3525] hover:bg-[#FAD06C]"
+            className="absolute right-6 bottom-2.5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-110"
           >
-            ▼
+            <UiAssetImg
+              src={FIGMA_ASSETS.dialog.continueArrow}
+              alt="Continue"
+              className="h-5 w-5 object-contain drop-shadow-[0_2px_0_rgba(74,53,37,0.3)]"
+              fallback={
+                <span
+                  style={{ color: FIGMA_COLORS.warmYellow }}
+                  className="text-base font-black"
+                >
+                  ▼
+                </span>
+              }
+            />
           </motion.button>
         )}
       </div>

@@ -28,10 +28,14 @@ import {
   StarBadgeIcon,
   StopwatchIcon,
 } from './CafeIcons';
+import {
+  FIGMA_ASSETS,
+  FIGMA_COLORS,
+  FIGMA_SHADOWS,
+} from './figmaTokens';
 import { HintPill } from './HintPill';
 import { OrderStack } from './OrderStack';
 import { UI_ASSETS, UiAssetImg } from './UiAssetImg';
-import { CrCurrencyPill } from './UiPrimitives';
 
 const CALM_STYLE = {
   bright: { bar: 'bg-[#6FB07B]', label: 'Calm' },
@@ -208,7 +212,12 @@ export function SteepHudOverlay({
               className="ac-pill-btn pointer-events-auto inline-flex max-w-full cursor-pointer items-center gap-2 bg-[#FFFBF0]/96 px-3 py-1.5 text-left text-xs font-extrabold text-[#4A3525]"
             >
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[#4A3525] bg-[#FFF1B8]">
-                <Coffee className="h-3.5 w-3.5 text-[#D47452]" strokeWidth={2.6} />
+                <UiAssetImg
+                  src={FIGMA_ASSETS.hud.bagIcon}
+                  alt=""
+                  className="h-3.5 w-3.5 object-contain"
+                  fallback={<Coffee className="h-3.5 w-3.5 text-[#D47452]" strokeWidth={2.6} />}
+                />
               </span>
               <span className="truncate">Open Lobby Brew Bar!</span>
             </button>
@@ -262,7 +271,12 @@ export function SteepHudOverlay({
                   aria-label="Save hotel name"
                   className="flex h-5.5 w-5.5 cursor-pointer items-center justify-center rounded-full border-2 border-[#4A3525] bg-[#6FB07B] text-[#FFFBF0]"
                 >
-                  <Check className="h-3 w-3 stroke-[3]" />
+                  <UiAssetImg
+                    src={FIGMA_ASSETS.hud.checkBrown}
+                    alt=""
+                    className="h-3 w-3 object-contain"
+                    fallback={<Check className="h-3 w-3 stroke-[3]" />}
+                  />
                 </button>
               </form>
             ) : (
@@ -486,7 +500,12 @@ export function SteepHudOverlay({
                           <span>{opt.label}</span>
                         </span>
                         {active && (
-                          <Check className="h-3.5 w-3.5 text-[#245130]" />
+                          <UiAssetImg
+                            src={FIGMA_ASSETS.hud.checkBrown}
+                            alt=""
+                            className="h-3.5 w-3.5 object-contain"
+                            fallback={<Check className="h-3.5 w-3.5 text-[#245130]" />}
+                          />
                         )}
                       </button>
                     );
@@ -625,9 +644,18 @@ export function SteepHudOverlay({
             {claimableMilestonesCount > 0 && (
               <span
                 aria-label={`${claimableMilestonesCount} claimable milestones`}
-                className="absolute -top-1.5 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-[#4A3525] bg-[#D47452] px-1 text-[9px] font-black text-[#FFFBF0]"
+                style={{ backgroundColor: FIGMA_COLORS.notificationRed }}
+                className="absolute -top-1.5 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-[#4A3525] px-1 text-[9px] font-black text-[#FFFFF7]"
               >
-                {claimableMilestonesCount}
+                <UiAssetImg
+                  src={FIGMA_ASSETS.hud.notificationDot}
+                  alt=""
+                  fallback={null}
+                  className="pointer-events-none absolute inset-0 h-full w-full object-contain opacity-30"
+                />
+                <span className="relative z-10">
+                  {claimableMilestonesCount}
+                </span>
               </span>
             )}
           </button>
@@ -653,42 +681,54 @@ export function SteepHudOverlay({
 
       {/* BOTTOM BAR: Nano Banana Beans Bar + Unified Hotel Stars (Left) · Stopwatch / Open Shift CTA (Right, café view only) */}
       <div className="flex flex-nowrap items-end justify-between gap-2">
-        {/* BOTTOM-LEFT: Cookie Run Nano Banana Beans Bar + Unified Hotel Stars Pill */}
+        {/* BOTTOM-LEFT: Figma Bell Gold Beans Pill + Unified Hotel Stars Pill */}
         <div className="pointer-events-auto flex items-center gap-2">
           <div
             data-testid="beans"
-            className="relative inline-flex h-12 items-center"
+            style={{
+              backgroundColor: FIGMA_COLORS.bellGold,
+              borderColor: FIGMA_COLORS.eggshell,
+              boxShadow: FIGMA_SHADOWS.cardBacking,
+            }}
+            className="inline-flex h-11 items-center gap-2 rounded-full border-[3px] px-3.5 ring-2 ring-[#4A3525]"
             title={`${Math.max(0, Math.round(beans)).toLocaleString()} Beans`}
           >
             <UiAssetImg
-              src={UI_ASSETS.beansBar}
-              alt=""
-              className="pointer-events-none h-12 w-auto max-w-[175px] object-contain drop-shadow-[0_3px_0_rgba(74,53,37,0.32)]"
-              fallback={<CrCurrencyPill amount={beans} size="md" />}
+              src={FIGMA_ASSETS.currency.bellBagLight}
+              alt="Beans"
+              className="h-6 w-6 shrink-0 object-contain drop-shadow-[0_1.5px_0_rgba(74,53,37,0.35)]"
+              fallback={<BeanIcon size={22} />}
             />
-            <div className="pointer-events-none absolute inset-0 flex items-center gap-1.5 pr-4 pl-2">
-              <UiAssetImg
-                src={UI_ASSETS.beanMedallion}
-                alt=""
-                className="h-8 w-8 shrink-0 object-contain drop-shadow-[0_1.5px_0_rgba(74,53,37,0.35)]"
-                fallback={<BeanIcon size={24} />}
-              />
-              <div className="flex items-baseline gap-1">
-                <span className="font-display text-lg font-extrabold tracking-tight text-[#4A3525] tabular-nums drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]">
-                  {Math.max(0, Math.round(beans)).toLocaleString()}
-                </span>
-                <span className="text-[10px] font-black tracking-wide text-[#7D6452] uppercase">
-                  Beans
-                </span>
-              </div>
+            <div className="flex items-baseline gap-1">
+              <span
+                style={{ color: FIGMA_COLORS.offWhite }}
+                className="font-display text-lg font-extrabold tracking-tight tabular-nums drop-shadow-[0_1px_0_rgba(74,53,37,0.4)]"
+              >
+                {Math.max(0, Math.round(beans)).toLocaleString()}
+              </span>
+              <span
+                style={{ color: FIGMA_COLORS.eggshell }}
+                className="text-[10px] font-black tracking-wide uppercase"
+              >
+                Beans
+              </span>
             </div>
           </div>
 
           <div
-            className="cafe-pill flex items-center gap-1.5 bg-[#FFFBF0]/96 px-3 py-1.5 text-xs font-extrabold text-[#4A3525]"
+            style={{
+              backgroundColor: FIGMA_COLORS.eggshell,
+              boxShadow: FIGMA_SHADOWS.cardBacking,
+            }}
+            className="cafe-pill flex items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold text-[#4A3525]"
             title={`Steepy Hotel Star Rating ${hotel.stars.toFixed(1)} · Barista Lv.${cafeLevel}`}
           >
-            <StarBadgeIcon size={21} />
+            <UiAssetImg
+              src={FIGMA_ASSETS.hud.starBadge}
+              alt="Stars"
+              className="h-5 w-5 shrink-0 object-contain"
+              fallback={<StarBadgeIcon size={21} />}
+            />
             <span className="font-display text-sm font-bold tabular-nums">
               {hotel.stars.toFixed(1)}★
             </span>

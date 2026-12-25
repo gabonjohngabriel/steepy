@@ -17,10 +17,16 @@ import type {
   DecorItemId,
 } from '../../types/wellness';
 import { BeanIcon } from './CafeIcons';
+import {
+  FIGMA_ASSETS,
+  FIGMA_COLORS,
+  FIGMA_PATTERNS,
+  FIGMA_RADII,
+  FIGMA_SHADOWS,
+} from './figmaTokens';
 import { UI_ASSETS, UiAssetImg } from './UiAssetImg';
 import {
   AcDialogueBox,
-  CrCurrencyPill,
   type AcDialogueChoice,
 } from './UiPrimitives';
 
@@ -471,7 +477,7 @@ export function DecorShopModal({
             className="fixed inset-0 bg-[#2A1C12]/55 backdrop-blur-[2px]"
           />
 
-          {/* AC Shopping Espresso-Wood Cabinet Drawer */}
+          {/* AC Shopping Cabinet Drawer (Figma Shopping Palette) */}
           <motion.div
             role="dialog"
             aria-modal="true"
@@ -481,30 +487,86 @@ export function DecorShopModal({
             exit={{ opacity: 0, scale: 0.95, y: 14 }}
             transition={{ type: 'spring', stiffness: 360, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[28px] border-[3.5px] border-[#2E1E14] bg-[#4B3524] text-[#FFFBF0] shadow-[0_14px_40px_rgba(24,14,8,0.52),inset_0_2px_0_rgba(255,229,190,0.2)]"
+            style={{
+              backgroundColor: FIGMA_COLORS.warmCreamYellow,
+              boxShadow: FIGMA_SHADOWS.softFloat,
+            }}
+            className="relative z-10 flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[28px] border-[3.5px] border-[#4A3525] text-[#4A3525]"
           >
-            {/* Top Espresso Cabinet Header + Beans Wallet Pill */}
-            <div className="border-b-[3px] border-[#382619] bg-gradient-to-b from-[#5A402C] to-[#4B3524] px-5 pt-4 pb-3.5 sm:px-6">
+            {/* Scalloped top trim from Figma kit */}
+            <UiAssetImg
+              src={FIGMA_ASSETS.decorative.scallopTopDark}
+              alt=""
+              fallback={null}
+              className="pointer-events-none absolute top-0 right-0 left-0 z-10 h-3 w-full object-cover opacity-75"
+            />
+
+            {/* Top Shopping Header + Bell Gold Wallet Pill */}
+            <div
+              style={{
+                backgroundColor: FIGMA_COLORS.eggshell,
+                borderColor: FIGMA_COLORS.parchment,
+              }}
+              className="relative border-b-[3px] px-5 pt-5 pb-3.5 sm:px-6"
+            >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-[2.5px] border-[#2E1E14] bg-[#FFF1B8] text-2xl shadow-[0_3px_0_#2E1E14]">
-                    <span aria-hidden="true">🐱</span>
+                  <div
+                    style={{
+                      backgroundColor: FIGMA_COLORS.warmYellow,
+                      boxShadow: FIGMA_SHADOWS.cardBacking,
+                    }}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-[2.5px] border-[#4A3525]"
+                  >
+                    <UiAssetImg
+                      src={FIGMA_ASSETS.decorative.leafDeco}
+                      alt=""
+                      className="h-7 w-7 object-contain"
+                      fallback={<span aria-hidden="true" className="text-2xl">🐱</span>}
+                    />
                   </div>
                   <div>
-                    <div className="inline-flex items-center gap-2 rounded-full border-2 border-[#2E1E14] bg-[#F6C453] px-3.5 py-0.5 text-[#4A3525] shadow-[0_2px_0_#2E1E14]">
+                    <div
+                      style={{
+                        backgroundColor: FIGMA_COLORS.bellGold,
+                        color: FIGMA_COLORS.offWhite,
+                      }}
+                      className="inline-flex items-center gap-2 rounded-full border-2 border-[#4A3525] px-3.5 py-0.5 shadow-[0_2px_0_#4A3525]"
+                    >
                       <h2 className="font-display text-base font-bold sm:text-lg">
                         Cat Cart Decor Shop
                       </h2>
                     </div>
-                    <p className="mt-1 text-xs font-semibold text-[#EAD9C3]">
-                      Tap any wooden shelf piece to inspect &amp; place on
-                      Steepy Hotel’s terrace.
+                    <p
+                      style={{ color: FIGMA_COLORS.dialogTextBrown }}
+                      className="mt-1 text-xs font-semibold"
+                    >
+                      Tap any shelf piece to inspect &amp; place on Steepy
+                      Hotel&apos;s terrace.
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2.5">
-                  <CrCurrencyPill amount={beans} size="sm" />
+                  <div
+                    style={{
+                      backgroundColor: FIGMA_COLORS.bellGold,
+                      color: FIGMA_COLORS.offWhite,
+                      borderColor: FIGMA_COLORS.eggshell,
+                      boxShadow: FIGMA_SHADOWS.cardBacking,
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-extrabold"
+                  >
+                    <UiAssetImg
+                      src={FIGMA_ASSETS.currency.bellBagLight}
+                      alt="Beans"
+                      className="h-4 w-4 object-contain"
+                      fallback={<BeanIcon size={16} />}
+                    />
+                    <span className="font-display text-sm font-bold tabular-nums">
+                      {Math.max(0, Math.round(beans)).toLocaleString()}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -524,7 +586,10 @@ export function DecorShopModal({
 
               {/* Scalloped Category Tabs */}
               <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="ac-scalloped-tabs bg-[#3A271A]">
+                <div
+                  style={{ backgroundColor: FIGMA_COLORS.parchment }}
+                  className="ac-scalloped-tabs"
+                >
                   {(
                     ['all', 'hanging', 'tabletop', 'ground', 'arch'] as const
                   ).map((cat) => {
@@ -537,10 +602,19 @@ export function DecorShopModal({
                           playTapSound(soundEnabled);
                           setCategoryFilter(cat);
                         }}
+                        style={
+                          active
+                            ? {
+                                backgroundImage:
+                                  FIGMA_PATTERNS.selectedRowStripes,
+                                color: FIGMA_COLORS.selectedTextCharcoal,
+                              }
+                            : undefined
+                        }
                         className={`cursor-pointer rounded-2xl px-3 py-1 text-xs font-extrabold transition-all ${
                           active
-                            ? 'border-2 border-[#2E1E14] bg-[#FFF1B8] text-[#4A3525] shadow-[0_2px_0_#2E1E14]'
-                            : 'text-[#E7D5BC] hover:text-[#FFFBF0]'
+                            ? 'border-2 border-[#4A3525] shadow-[0_2px_0_#4A3525]'
+                            : 'text-[#725C4E] hover:text-[#44373C]'
                         }`}
                       >
                         {cat === 'all'
@@ -552,14 +626,14 @@ export function DecorShopModal({
                 </div>
 
                 {shopNotice && (
-                  <span className="rounded-full border-2 border-[#2E1E14] bg-[#6FB07B] px-3 py-1 text-xs font-extrabold text-[#FFFBF0]">
+                  <span className="rounded-full border-2 border-[#4A3525] bg-[#6FB07B] px-3 py-1 text-xs font-extrabold text-[#FFFBF0]">
                     ✓ {shopNotice}
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Espresso-Wood Cabinet Shelves Grid */}
+            {/* Shopping Shelves Grid */}
             <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6">
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                 {filteredItems.map((item) => {
@@ -577,11 +651,21 @@ export function DecorShopModal({
                         setSelectedItemId(item.id);
                         setShopNotice(null);
                       }}
-                      className={`group relative flex cursor-pointer flex-col justify-between rounded-[22px] border-[2.5px] p-3.5 text-left transition-all hover:-translate-y-0.5 ${
+                      style={{
+                        borderRadius: FIGMA_RADII.selectedListRow,
+                        backgroundColor: isSelected
+                          ? FIGMA_COLORS.highlightYellow
+                          : FIGMA_COLORS.eggshell,
+                        backgroundImage: isSelected
+                          ? FIGMA_PATTERNS.selectedRowStripes
+                          : undefined,
+                        boxShadow: FIGMA_SHADOWS.cardBacking,
+                      }}
+                      className={`group relative flex cursor-pointer flex-col justify-between border-[2.5px] p-3.5 text-left transition-all hover:-translate-y-0.5 ${
                         isSelected
-                          ? 'border-[#F6C453] bg-[#FFF8E2] ring-3 ring-[#F6C453]/70'
-                          : 'border-[#2E1E14] bg-[#FFFBF0] hover:bg-[#FFFDF7]'
-                      } text-[#4A3525] shadow-[0_5px_0_#2E1E14]`}
+                          ? 'border-[#44373C] ring-2 ring-[#FFB400]'
+                          : 'border-[#4A3525]/70 hover:border-[#4A3525]'
+                      } text-[#44373C]`}
                     >
                       {/* Wood shelf rail shadow accent under card */}
                       <div className="flex items-start gap-3">
@@ -632,8 +716,19 @@ export function DecorShopModal({
                             {isPlaced ? 'Placed' : 'Owned'}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#4A3525] bg-[#FFF1B8] px-2.5 py-0.5 text-xs font-extrabold text-[#4A3525]">
-                            <span aria-hidden="true">☕</span>
+                          <span
+                            style={{
+                              backgroundColor: FIGMA_COLORS.bellGold,
+                              color: FIGMA_COLORS.offWhite,
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full border-2 border-[#4A3525] px-2.5 py-0.5 text-xs font-extrabold"
+                          >
+                            <UiAssetImg
+                              src={FIGMA_ASSETS.currency.bellBagLight}
+                              alt=""
+                              className="h-3.5 w-3.5 object-contain"
+                              fallback={<span aria-hidden="true">☕</span>}
+                            />
                             <span>{item.cost}</span>
                           </span>
                         )}

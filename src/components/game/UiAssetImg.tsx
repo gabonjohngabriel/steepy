@@ -2,6 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import type { VisitorId } from '../../types/wellness';
 import type { OwlAppId } from './CafeIcons';
+import { FIGMA_ASSETS } from './figmaTokens';
+
+export { FIGMA_ASSETS };
 
 /**
  * Central registry of editable Nano Banana UI PNGs in `public/ui/`.
