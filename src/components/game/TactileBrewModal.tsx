@@ -142,7 +142,7 @@ export function TactileBrewModal({
         setNoteIndex(0);
       }
     }
-  }, [open, guestId, pinnedNoteId, studyNotes]);
+  }, [open, guestId, guest?.id, pinnedNoteId, studyNotes]);
 
   // Smooth requestAnimationFrame fill loop while holding the Pour Kettle
   useEffect(() => {
@@ -857,14 +857,14 @@ export function TactileBrewModal({
                                         : FIGMA_COLORS.lightOffWhite,
                                       boxShadow: FIGMA_SHADOWS.cardBacking,
                                     }}
-                                    className={`flex cursor-pointer items-center gap-1.5 border-2 px-2.5 py-1.5 text-left text-xs font-extrabold transition-colors ${
+                                    className={`flex cursor-pointer items-center gap-1.5 border-2 px-2 py-1.5 text-left text-[11px] font-extrabold transition-colors ${
                                       active
                                         ? 'border-[#44373C] text-[#44211D]'
                                         : 'border-[#E7DDB9] text-[#4A3525] hover:border-[#725C4E]'
                                     }`}
                                   >
-                                    <span>{mod.emoji}</span>
-                                    <span className="truncate">{mod.label}</span>
+                                    <span className="shrink-0">{mod.emoji}</span>
+                                    <span className="leading-tight">{mod.label}</span>
                                     {active && (
                                       <UiAssetImg
                                         src={FIGMA_ASSETS.hud.checkBrown}

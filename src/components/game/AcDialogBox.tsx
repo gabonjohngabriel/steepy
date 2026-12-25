@@ -36,16 +36,16 @@ export function AcDialogBox({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 14, scale: 0.97 }}
       transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-      className="pointer-events-auto fixed bottom-6 left-1/2 z-40 w-[min(860px,92vw)] -translate-x-1/2"
+      className="pointer-events-auto fixed bottom-20 left-1/2 z-40 w-[min(780px,90vw)] -translate-x-1/2"
     >
       {/* Cream rounded AC "blob" dialog body (Figma node 630:22537) */}
       <div
         style={{
           backgroundColor: FIGMA_COLORS.eggshell,
-          borderRadius: '38px 42px 36px 40px / 30px 34px 36px 32px',
-          boxShadow: FIGMA_SHADOWS.softFloat,
+          borderRadius: '44px 48px 42px 46px / 34px 38px 40px 36px',
+          boxShadow: '0 8px 24px rgba(59, 38, 28, 0.18), 0 2px 0 rgba(74, 53, 37, 0.14)',
         }}
-        className="relative border-[3px] border-[#4A3525] px-6 pt-7 pb-6 text-center sm:px-8"
+        className="relative px-6 pt-7 pb-6 text-center sm:px-8"
       >
         {/* Subtle Figma organic bubble silhouette backing */}
         <UiAssetImg

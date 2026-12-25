@@ -138,7 +138,7 @@ export function OwlPhoneDrawer({
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center sm:justify-start sm:pl-8">
+        <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center sm:justify-end sm:pr-6">
           {/* Click-outside warm scrim */}
           <motion.div
             aria-hidden="true"

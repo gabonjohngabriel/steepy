@@ -1201,31 +1201,14 @@ export function Steep3DWorld({
           </div>
         ))}
 
-        {/* Projected Floating [E] Station Prompt Badge */}
+        {/* Projected Floating [E] Station Prompt Badge (hidden; 3D E sprite handles desktop prompt) */}
         <button
           ref={stationBadgeElRef}
           type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            if (nearestStation) {
-              onInteractStation(nearestStation.id);
-            }
-          }}
-          style={{ opacity: 0, willChange: 'transform, opacity' }}
-          className="ac-pill-btn absolute top-0 left-0 flex cursor-pointer items-center gap-1.5 bg-[#FFFDF7] px-3 py-1.5 text-[#3B261C] hover:bg-[#FEF6DE]"
-        >
-          <span
-            className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#3B261C] font-mono text-[11px] font-black text-[#FFFDF7]"
-            style={{
-              backgroundColor: nearestStation?.accentHex ?? '#C86A4B',
-            }}
-          >
-            E
-          </span>
-          <span className="font-display whitespace-nowrap text-xs font-bold">
-            {getStationDisplayLabel(nearestStation)}
-          </span>
-        </button>
+          aria-hidden="true"
+          tabIndex={-1}
+          style={{ display: 'none' }}
+        />
       </div>
 
       {/* Coarse-Pointer / Mobile Virtual Thumbstick + Action Button */}

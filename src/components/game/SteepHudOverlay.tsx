@@ -359,40 +359,29 @@ export function SteepHudOverlay({
 
         {/* TOP-RIGHT (shrink-0): Calm Bar · Breathe [B] · Audio/Ambience · ⋯ Quick Menu · Phone [Tab] */}
         <div className="pointer-events-auto flex shrink-0 flex-nowrap items-center gap-1.5">
-          {/* Compact Cookie Run Nano Banana Calm Bar */}
+          {/* Compact Calm Bar */}
           <div
-            className="relative flex h-9 w-[124px] shrink-0 items-center"
+            className="cafe-pill flex h-9 w-[132px] shrink-0 items-center gap-2 bg-[#FFFBF0]/96 px-2.5"
             title={`Calm ${Math.round(calm)} / 100 (${calmStyle.label}) — read notes or breathe to refill`}
           >
-            <UiAssetImg
-              src={UI_ASSETS.calmBar}
-              alt=""
-              className="pointer-events-none h-9 w-[124px] object-contain drop-shadow-[0_2px_0_rgba(74,53,37,0.3)]"
-              fallback={
-                <div className="cafe-pill flex h-9 w-[124px] items-center gap-1 bg-[#FFFBF0]/96 px-2">
-                  <CalmLeafIcon size={18} className="shrink-0" />
-                </div>
-              }
-            />
-            <div className="pointer-events-none absolute inset-0 flex items-center pr-2.5 pl-8">
-              <div className="flex-1">
-                <div className="flex items-center justify-between text-[9px] leading-none font-black text-[#4A3525]">
-                  <span>{calmStyle.label}</span>
-                  <span className="tabular-nums">{Math.round(calm)}</span>
-                </div>
+            <CalmLeafIcon size={16} className="shrink-0" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between text-[10px] leading-none font-black text-[#4A3525]">
+                <span>{calmStyle.label}</span>
+                <span className="tabular-nums">{Math.round(calm)}</span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Calm"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(calm)}
+                className="mt-1 h-1.5 overflow-hidden rounded-full border-[1.5px] border-[#4A3525] bg-[#EDE2CE]"
+              >
                 <div
-                  role="progressbar"
-                  aria-label="Calm"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(calm)}
-                  className="mt-0.5 h-1.5 overflow-hidden rounded-full border-[1.5px] border-[#4A3525] bg-[#EDE2CE]"
-                >
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${calmStyle.bar}`}
-                    style={{ width: `${Math.round(calm)}%` }}
-                  />
-                </div>
+                  className={`h-full rounded-full transition-all duration-500 ${calmStyle.bar}`}
+                  style={{ width: `${Math.round(calm)}%` }}
+                />
               </div>
             </div>
           </div>
