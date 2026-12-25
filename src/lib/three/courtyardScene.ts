@@ -37,6 +37,12 @@ import type {
 import type { CarryingCupState } from '../../types/quiz';
 import { loadStyledGlb } from './glbLoader';
 import {
+  GuestIndicator,
+  createInteractKeySprite,
+  type IndicatorState,
+} from './guestIndicators';
+import { findOverlaps, type AuditBoxItem } from './overlapAudit';
+import {
   applyThickToonOutline,
   createWarmToonGradientMap,
   disposeObject3D,
@@ -369,6 +375,10 @@ export class CourtyardSceneController {
   private readonly loadingVisitorIds = new Set<string>();
   private activeGuestIds = new Set<string>();
   private latestGuestSnapshots = new Map<string, ActiveGuestOrder>();
+  private readonly guestIndicators = new Map<string, GuestIndicator>();
+  private readonly desiredGuestIndicators = new Map<string, IndicatorState>();
+  private readonly interactPrompt: { sprite: THREE.Sprite; dispose: () => void };
+  private interactPromptBasePos: THREE.Vector3 | null = null;
 
   private disposed = false;
 
@@ -474,6 +484,14 @@ export class CourtyardSceneController {
 
     this.starPoints = this.createStarfieldParticles();
     this.worldGroup.add(this.starPoints);
+
+    // Floating 3D "E" key prompt sprite
+    this.interactPrompt = createInteractKeySprite();
+    this.worldGroup.add(this.interactPrompt.sprite);
+
+    if (import.meta.env.DEV) {
+      this.runDevOverlapAudit();
+    }
 
     // Async load hero GLB assets
     void this.loadHeroModels();
@@ -689,10 +707,12 @@ export class CourtyardSceneController {
 
     // Compact Indoor Hotel Brew Bar & Reception Counter (x: -1.55..0.45, z: -4.2..-3.0)
     const barGroup = new THREE.Group();
+    barGroup.name = 'prop_brew_bar';
     const counterBase = new THREE.Mesh(
       new THREE.BoxGeometry(2.05, 0.96, 1.1),
       timberMat
     );
+    counterBase.name = 'brew_counter_base';
     counterBase.position.set(-0.55, 0.48, -3.55);
     barGroup.add(counterBase);
 
@@ -700,7 +720,8 @@ export class CourtyardSceneController {
       new THREE.BoxGeometry(2.18, 0.1, 1.22),
       new THREE.MeshStandardMaterial({ color: 0xf6ead6 })
     );
-    counterTop.position.set(-0.55, 0.99, -3.55);
+    counterTop.name = 'brew_counter_top';
+    counterTop.position.set(-0.55, 1.01, -3.55);
     barGroup.add(counterTop);
 
     // Gleaming brass espresso machine & tea kettle on counter
@@ -708,14 +729,16 @@ export class CourtyardSceneController {
       new THREE.BoxGeometry(0.46, 0.44, 0.36),
       brassMat
     );
-    espressoBody.position.set(-1.15, 1.24, -3.72);
+    espressoBody.name = 'brew_espresso_machine';
+    espressoBody.position.set(-1.15, 1.28, -3.72);
     barGroup.add(espressoBody);
 
     const kettle = new THREE.Mesh(
       new THREE.SphereGeometry(0.16, 10, 8),
       new THREE.MeshStandardMaterial({ color: 0xd47452 })
     );
-    kettle.position.set(-0.42, 1.18, -3.48);
+    kettle.name = 'brew_kettle';
+    kettle.position.set(-0.42, 1.22, -3.48);
     barGroup.add(kettle);
 
     // Menu chalkboard on the back wall behind Brew Bar
@@ -866,52 +889,57 @@ export class CourtyardSceneController {
 
   private buildJournalTable(): void {
     const group = new THREE.Group();
+    group.name = 'prop_journal_table';
     group.position.set(5.8, 0, 4.1);
 
     const top = new THREE.Mesh(
       new THREE.CylinderGeometry(0.62, 0.62, 0.09, 14),
       new THREE.MeshStandardMaterial({ color: 0xb6845c })
     );
+    top.name = 'journal_table_top';
     top.position.set(0, 0.74, 0);
     group.add(top);
 
     const leg = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.1, 0.16, 0.72, 10),
+      new THREE.CylinderGeometry(0.1, 0.16, 0.695, 10),
       new THREE.MeshStandardMaterial({ color: 0x7e573d })
     );
-    leg.position.set(0, 0.36, 0);
+    leg.name = 'journal_table_leg';
+    leg.position.set(0, 0.3475, 0);
     group.add(leg);
 
     // Open illustrated journal book
-    const bookLeft = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 0.04, 0.42),
-      new THREE.MeshStandardMaterial({ color: 0xfbf4e4 })
-    );
-    bookLeft.position.set(-0.15, 0.81, 0.02);
-    bookLeft.rotation.z = 0.08;
-    group.add(bookLeft);
-
-    const bookRight = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 0.04, 0.42),
-      new THREE.MeshStandardMaterial({ color: 0xfbf4e4 })
-    );
-    bookRight.position.set(0.15, 0.81, 0.02);
-    bookRight.rotation.z = -0.08;
-    group.add(bookRight);
-
     const cover = new THREE.Mesh(
       new THREE.BoxGeometry(0.68, 0.03, 0.46),
       new THREE.MeshStandardMaterial({ color: 0x8e75b0 })
     );
-    cover.position.set(0, 0.79, 0.02);
+    cover.name = 'journal_cover';
+    cover.position.set(0, 0.8, 0.02);
     group.add(cover);
+
+    const bookLeft = new THREE.Mesh(
+      new THREE.BoxGeometry(0.3, 0.035, 0.42),
+      new THREE.MeshStandardMaterial({ color: 0xfbf4e4 })
+    );
+    bookLeft.name = 'journal_page_left';
+    bookLeft.position.set(-0.16, 0.835, 0.02);
+    group.add(bookLeft);
+
+    const bookRight = new THREE.Mesh(
+      new THREE.BoxGeometry(0.3, 0.035, 0.42),
+      new THREE.MeshStandardMaterial({ color: 0xfbf4e4 })
+    );
+    bookRight.name = 'journal_page_right';
+    bookRight.position.set(0.16, 0.835, 0.02);
+    group.add(bookRight);
 
     // Small ceramic mug beside journal
     const mug = new THREE.Mesh(
       new THREE.CylinderGeometry(0.08, 0.07, 0.14, 10),
       new THREE.MeshStandardMaterial({ color: 0xf2b84b })
     );
-    mug.position.set(0.38, 0.85, -0.18);
+    mug.name = 'journal_mug';
+    mug.position.set(0.42, 0.855, -0.22);
     group.add(mug);
 
     applyThickToonOutline(group, this.toonMap, { thickness: 0.022 });
@@ -921,28 +949,32 @@ export class CourtyardSceneController {
 
   private buildCheckInLectern(): void {
     const group = new THREE.Group();
+    group.name = 'prop_checkin_lectern';
     group.position.set(-2.8, 0, -3.8);
 
     const stand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.07, 0.14, 1.02, 8),
+      new THREE.CylinderGeometry(0.07, 0.14, 0.9, 8),
       new THREE.MeshStandardMaterial({ color: 0x855a3c })
     );
-    stand.position.set(0, 0.51, 0);
+    stand.name = 'lectern_stand';
+    stand.position.set(0, 0.45, 0);
     group.add(stand);
 
     const board = new THREE.Mesh(
       new THREE.BoxGeometry(0.56, 0.06, 0.42),
       new THREE.MeshStandardMaterial({ color: 0xb6845c })
     );
+    board.name = 'lectern_board';
     board.position.set(0, 1.04, 0.02);
     board.rotation.x = 0.42;
     group.add(board);
 
     const paper = new THREE.Mesh(
-      new THREE.BoxGeometry(0.44, 0.03, 0.34),
+      new THREE.BoxGeometry(0.44, 0.02, 0.34),
       new THREE.MeshStandardMaterial({ color: 0xfbf6ec })
     );
-    paper.position.set(0, 1.07, 0.04);
+    paper.name = 'lectern_paper';
+    paper.position.set(0, 1.09, -0.004);
     paper.rotation.x = 0.42;
     group.add(paper);
 
@@ -1359,6 +1391,7 @@ export class CourtyardSceneController {
 
   private createIndoorLobbyTable(): THREE.Group {
     const group = new THREE.Group();
+    group.name = 'prop_indoor_lobby_table';
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x9c6238 });
     const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x6e4226 });
     const clothMat = new THREE.MeshStandardMaterial({ color: 0xfbf3df });
@@ -1368,29 +1401,33 @@ export class CourtyardSceneController {
       new THREE.CylinderGeometry(0.56, 0.54, 0.08, 16),
       woodMat
     );
+    top.name = 'indoor_table_top';
     top.position.y = 0.74;
     group.add(top);
 
-    // Small cream linen runner centerpiece
+    // Small cream linen runner centerpiece (offset above tabletop to prevent z-fighting)
     const doily = new THREE.Mesh(
       new THREE.CylinderGeometry(0.28, 0.28, 0.015, 14),
       clothMat
     );
-    doily.position.y = 0.785;
+    doily.name = 'indoor_table_doily';
+    doily.position.y = 0.79;
     group.add(doily);
 
     // Pedestal leg & cross base
     const leg = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.07, 0.1, 0.7, 10),
+      new THREE.CylinderGeometry(0.07, 0.1, 0.64, 10),
       darkWoodMat
     );
-    leg.position.y = 0.36;
+    leg.name = 'indoor_table_leg';
+    leg.position.y = 0.38;
     group.add(leg);
 
     const base = new THREE.Mesh(
       new THREE.CylinderGeometry(0.32, 0.36, 0.06, 12),
       darkWoodMat
     );
+    base.name = 'indoor_table_base';
     base.position.y = 0.03;
     group.add(base);
 
@@ -1400,13 +1437,15 @@ export class CourtyardSceneController {
         new THREE.CylinderGeometry(0.2, 0.18, 0.07, 12),
         woodMat
       );
-      seat.position.set(sx, 0.44, 0.08);
+      seat.name = sx < 0 ? 'indoor_stool_left_seat' : 'indoor_stool_right_seat';
+      seat.position.set(sx, 0.455, 0.08);
       group.add(seat);
 
       const stoolLeg = new THREE.Mesh(
         new THREE.CylinderGeometry(0.05, 0.08, 0.42, 8),
         darkWoodMat
       );
+      stoolLeg.name = sx < 0 ? 'indoor_stool_left_leg' : 'indoor_stool_right_leg';
       stoolLeg.position.set(sx, 0.21, 0.08);
       group.add(stoolLeg);
     }
@@ -1647,6 +1686,7 @@ export class CourtyardSceneController {
           disposeObject3D(record.cupGroup);
         }
         this.activeVisitors.delete(orderId);
+        this.setGuestIndicator(orderId, null);
       }
     }
 
@@ -1733,6 +1773,11 @@ export class CourtyardSceneController {
 
           this.positionVisitorForPhase(record, 0.016, 0, true);
           this.activeVisitors.set(latest.id, record);
+
+          const pendingIndicator = this.desiredGuestIndicators.get(latest.id);
+          if (pendingIndicator) {
+            this.setGuestIndicator(latest.id, pendingIndicator);
+          }
         })
         .catch(() => {
           this.loadingVisitorIds.delete(guest.id);
@@ -1765,6 +1810,63 @@ export class CourtyardSceneController {
       servedQuality: order.servedQuality,
     }));
     await this.syncActiveGuests(adapted);
+  }
+
+  public setGuestIndicator(visitorKey: string, s: IndicatorState | null): void {
+    if (s === null) {
+      this.desiredGuestIndicators.delete(visitorKey);
+      const existing = this.guestIndicators.get(visitorKey);
+      if (existing) {
+        this.visitorsRoot.remove(existing.object);
+        existing.dispose();
+        this.guestIndicators.delete(visitorKey);
+      }
+      return;
+    }
+
+    this.desiredGuestIndicators.set(visitorKey, s);
+    let indicator = this.guestIndicators.get(visitorKey);
+    if (!indicator) {
+      indicator = new GuestIndicator();
+      this.visitorsRoot.add(indicator.object);
+      this.guestIndicators.set(visitorKey, indicator);
+    }
+    indicator.setState(s);
+
+    const visitor = this.activeVisitors.get(visitorKey);
+    if (visitor) {
+      indicator.object.position.copy(visitor.bubbleAnchor);
+      indicator.object.visible = true;
+    } else {
+      const hotelGuest = this.hotelGuestMeshes.get(visitorKey);
+      if (hotelGuest) {
+        indicator.object.position.set(
+          hotelGuest.position.x,
+          hotelGuest.position.y + 1.25,
+          hotelGuest.position.z
+        );
+        indicator.object.visible = hotelGuest.visible;
+      } else {
+        indicator.object.visible = false;
+      }
+    }
+  }
+
+  public setInteractPrompt(
+    target: { x: number; y: number; z: number } | null
+  ): void {
+    if (!target) {
+      this.interactPromptBasePos = null;
+      this.interactPrompt.sprite.visible = false;
+      return;
+    }
+    if (!this.interactPromptBasePos) {
+      this.interactPromptBasePos = new THREE.Vector3(target.x, target.y, target.z);
+    } else {
+      this.interactPromptBasePos.set(target.x, target.y, target.z);
+    }
+    this.interactPrompt.sprite.position.copy(this.interactPromptBasePos);
+    this.interactPrompt.sprite.visible = true;
   }
 
   public getVisitorBubbleAnchors(): VisitorBubbleAnchor[] {
@@ -1882,6 +1984,7 @@ export class CourtyardSceneController {
       }
     }
 
+    let rebuiltAnyRoom = false;
     for (const room of hotel.rooms) {
       // Floor 1 is represented by the Grand Hotel Lobby & Brew Bar;
       // Floors 2..6 stack as the open-front cutaway boutique hotel tower above Floor 1.
@@ -1904,6 +2007,11 @@ export class CourtyardSceneController {
       this.hotelRoomsRoot.add(bay);
       this.roomGroups.set(room.id, bay);
       this.roomSignatures.set(room.id, sig);
+      rebuiltAnyRoom = true;
+    }
+
+    if (import.meta.env.DEV && rebuiltAnyRoom) {
+      this.runDevOverlapAudit();
     }
 
     // 3. Sync 3D Hotel Guests & 3D Woodland Helpers
@@ -2269,24 +2377,27 @@ export class CourtyardSceneController {
       group.add(clock);
     } else if (room.type === 'rest_room') {
       const rug = new THREE.Mesh(
-        new THREE.BoxGeometry(1.3, 0.03, 1.0),
+        new THREE.BoxGeometry(1.3, 0.03, 0.72),
         new THREE.MeshStandardMaterial({ color: 0xe6c79c })
       );
-      rug.position.set(0, 0.09, 0.12);
+      rug.name = `${room.id}_rug`;
+      rug.position.set(0, 0.095, 0.52);
       group.add(rug);
 
       const bedFrame = new THREE.Mesh(
         new THREE.BoxGeometry(1.15, 0.34, 0.72),
         new THREE.MeshStandardMaterial({ color: 0x8d5e3c })
       );
+      bedFrame.name = `${room.id}_bed_frame`;
       bedFrame.position.set(-0.12, 0.25, -0.25);
       group.add(bedFrame);
 
       const quilt = new THREE.Mesh(
-        new THREE.BoxGeometry(0.86, 0.16, 0.66),
+        new THREE.BoxGeometry(0.76, 0.16, 0.66),
         new THREE.MeshStandardMaterial({ color: 0xe89c78 })
       );
-      quilt.position.set(0.02, 0.46, -0.25);
+      quilt.name = `${room.id}_quilt`;
+      quilt.position.set(0.06, 0.51, -0.25);
       group.add(quilt);
 
       const pillow = new THREE.Mesh(
@@ -2297,8 +2408,8 @@ export class CourtyardSceneController {
           emissiveIntensity: room.needsFluff ? 0.35 : 0,
         })
       );
-      pillow.position.set(-0.48, 0.48, -0.25);
-      pillow.userData.basePillowY = 0.48;
+      pillow.name = `${room.id}_pillow`;
+      pillow.position.set(-0.5, 0.5, -0.25);
       group.add(pillow);
       if (room.needsFluff) {
         this.fluffPillows.set(room.id, pillow);
@@ -2308,7 +2419,8 @@ export class CourtyardSceneController {
         new THREE.BoxGeometry(0.32, 0.42, 0.32),
         new THREE.MeshStandardMaterial({ color: 0x9c6e4b })
       );
-      nightstand.position.set(0.62, 0.28, -0.45);
+      nightstand.name = `${room.id}_nightstand`;
+      nightstand.position.set(0.64, 0.29, -0.45);
       group.add(nightstand);
 
       const lamp = new THREE.Mesh(
@@ -2319,14 +2431,16 @@ export class CourtyardSceneController {
           emissiveIntensity: 0.7,
         })
       );
-      lamp.position.set(0.62, 0.64, -0.45);
+      lamp.name = `${room.id}_lamp`;
+      lamp.position.set(0.64, 0.62, -0.45);
       group.add(lamp);
     } else if (room.type === 'study_lounge') {
       const shelf = new THREE.Mesh(
         new THREE.BoxGeometry(0.68, 1.35, 0.32),
         new THREE.MeshStandardMaterial({ color: 0x8d5e3c })
       );
-      shelf.position.set(-0.45, 0.75, -0.62);
+      shelf.name = `${room.id}_shelf`;
+      shelf.position.set(-0.45, 0.76, -0.62);
       group.add(shelf);
 
       const bookColors = [0xd47452, 0x6fb07b, 0x5b8fb9, 0xf6c453];
@@ -2335,7 +2449,8 @@ export class CourtyardSceneController {
           new THREE.BoxGeometry(0.12, 0.22, 0.24),
           new THREE.MeshStandardMaterial({ color: bookColors[bi] })
         );
-        book.position.set(-0.66 + bi * 0.14, 0.96, -0.58);
+        book.name = `${room.id}_book_${bi}`;
+        book.position.set(-0.66 + bi * 0.14, 1.555, -0.62);
         group.add(book);
       }
 
@@ -2343,6 +2458,7 @@ export class CourtyardSceneController {
         new THREE.BoxGeometry(0.84, 0.56, 0.46),
         new THREE.MeshStandardMaterial({ color: 0xb6845c })
       );
+      desk.name = `${room.id}_desk`;
       desk.position.set(0.35, 0.36, -0.35);
       group.add(desk);
 
@@ -2354,25 +2470,28 @@ export class CourtyardSceneController {
           emissiveIntensity: 0.65,
         })
       );
-      lamp.position.set(0.58, 0.78, -0.42);
+      lamp.name = `${room.id}_lamp`;
+      lamp.position.set(0.58, 0.77, -0.42);
       group.add(lamp);
     } else if (room.type === 'breathing_spa') {
       const tub = new THREE.Mesh(
         new THREE.CylinderGeometry(0.56, 0.52, 0.5, 14),
         new THREE.MeshStandardMaterial({ color: 0xb6845c })
       );
-      tub.position.set(-0.1, 0.32, -0.2);
+      tub.name = `${room.id}_tub`;
+      tub.position.set(-0.1, 0.33, -0.2);
       group.add(tub);
 
       const water = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.48, 0.48, 0.06, 14),
+        new THREE.CylinderGeometry(0.48, 0.48, 0.02, 14),
         new THREE.MeshStandardMaterial({
           color: 0x7fd2d0,
           emissive: 0x4ca6a8,
           emissiveIntensity: 0.3,
         })
       );
-      water.position.set(-0.1, 0.56, -0.2);
+      water.name = `${room.id}_water`;
+      water.position.set(-0.1, 0.6, -0.2);
       group.add(water);
 
       const lantern = new THREE.Mesh(
@@ -2426,17 +2545,19 @@ export class CourtyardSceneController {
         new THREE.BoxGeometry(1.15, 0.38, 0.82),
         new THREE.MeshStandardMaterial({ color: 0x5b6fa8 })
       );
+      bed.name = `${room.id}_starlight_bed`;
       bed.position.set(-0.08, 0.28, -0.25);
       group.add(bed);
 
-      // Four canopy posts
+      // Four canopy posts resting cleanly on top of the bed corners
       for (const px of [-0.62, 0.46]) {
         for (const pz of [-0.62, 0.12]) {
           const post = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.03, 0.03, 1.35, 6),
+            new THREE.CylinderGeometry(0.03, 0.03, 0.96, 6),
             new THREE.MeshStandardMaterial({ color: 0xf6c453 })
           );
-          post.position.set(px, 0.82, pz);
+          post.name = `${room.id}_canopy_post`;
+          post.position.set(px, 0.96, pz);
           group.add(post);
         }
       }
@@ -2445,7 +2566,8 @@ export class CourtyardSceneController {
         new THREE.BoxGeometry(1.16, 0.08, 0.82),
         new THREE.MeshStandardMaterial({ color: 0x3b4880 })
       );
-      canopy.position.set(-0.08, 1.48, -0.25);
+      canopy.name = `${room.id}_canopy`;
+      canopy.position.set(-0.08, 1.49, -0.25);
       group.add(canopy);
 
       // Glowing golden crescent moon lamp on the starry indigo back wall
@@ -2485,25 +2607,30 @@ export class CourtyardSceneController {
       // Visual Lv.2 & Lv.3 boutique upgrades
       const level = room.level ?? 1;
       if (level >= 2) {
-        const goldRug = new THREE.Mesh(
-          new THREE.BoxGeometry(1.38, 0.035, 0.95),
-          new THREE.MeshStandardMaterial({ color: 0xf6c453 })
-        );
-        goldRug.position.set(0, 0.1, 0.25);
-        group.add(goldRug);
+        if (room.type !== 'rest_room') {
+          const goldRug = new THREE.Mesh(
+            new THREE.BoxGeometry(1.16, 0.03, 0.56),
+            new THREE.MeshStandardMaterial({ color: 0xf6c453 })
+          );
+          goldRug.name = `${room.id}_gold_rug`;
+          goldRug.position.set(0.08, 0.095, 0.62);
+          group.add(goldRug);
+        }
 
         const plantPot = new THREE.Mesh(
           new THREE.CylinderGeometry(0.11, 0.08, 0.2, 8),
           new THREE.MeshStandardMaterial({ color: 0xc86448 })
         );
-        plantPot.position.set(-0.72, 0.2, 0.52);
+        plantPot.name = `${room.id}_plant_pot`;
+        plantPot.position.set(-0.74, 0.18, 0.62);
         group.add(plantPot);
 
         const foliage = new THREE.Mesh(
-          new THREE.SphereGeometry(0.18, 8, 6),
+          new THREE.SphereGeometry(0.16, 8, 6),
           new THREE.MeshStandardMaterial({ color: 0x628c5c })
         );
-        foliage.position.set(-0.72, 0.42, 0.52);
+        foliage.name = `${room.id}_plant_foliage`;
+        foliage.position.set(-0.74, 0.45, 0.62);
         group.add(foliage);
       }
       if (level >= 3) {
@@ -2897,9 +3024,37 @@ export class CourtyardSceneController {
     }
 
     for (const pillow of this.fluffPillows.values()) {
-      const basePillowY = (pillow.userData.basePillowY as number | undefined) ?? 0.48;
-      pillow.position.y = basePillowY + Math.abs(Math.sin(elapsedSec * 4.2)) * 0.08;
-      pillow.rotation.z = Math.sin(elapsedSec * 4.2) * 0.12;
+      pillow.scale.y = 1 - 0.08 * Math.abs(Math.sin(elapsedSec * 3));
+    }
+
+    // 5d. Update 3D guest indicators and floating "E" interact prompt
+    for (const [visitorKey, indicator] of this.guestIndicators.entries()) {
+      const visitor = this.activeVisitors.get(visitorKey);
+      if (visitor) {
+        indicator.object.position.copy(visitor.bubbleAnchor);
+        indicator.object.visible = true;
+      } else {
+        const hotelGuest = this.hotelGuestMeshes.get(visitorKey);
+        if (hotelGuest) {
+          indicator.object.position.set(
+            hotelGuest.position.x,
+            hotelGuest.position.y + 1.25,
+            hotelGuest.position.z
+          );
+          indicator.object.visible = hotelGuest.visible;
+        } else {
+          indicator.object.visible = false;
+        }
+      }
+      indicator.update(elapsedSec);
+    }
+
+    if (this.interactPromptBasePos && this.interactPrompt.sprite.visible) {
+      this.interactPrompt.sprite.position.set(
+        this.interactPromptBasePos.x,
+        this.interactPromptBasePos.y + Math.sin(elapsedSec * 4) * 0.06,
+        this.interactPromptBasePos.z
+      );
     }
 
     const charAlpha = 1 - Math.exp(-7 * dt);
@@ -3046,8 +3201,32 @@ export class CourtyardSceneController {
     return null;
   }
 
+  private runDevOverlapAudit(): void {
+    this.worldGroup.updateMatrixWorld(true);
+    const items: AuditBoxItem[] = [];
+    this.worldGroup.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      if (!obj.name || obj.userData.isOutlineMesh) return;
+      const box = new THREE.Box3().setFromObject(obj);
+      if (!box.isEmpty()) {
+        items.push({ id: obj.name, box });
+      }
+    });
+    const overlaps = findOverlaps(items);
+    if (overlaps.length > 0) {
+      console.warn('[overlapAudit] Overlapping scene props:', overlaps);
+    }
+  }
+
   public dispose(): void {
     this.disposed = true;
+    for (const indicator of this.guestIndicators.values()) {
+      this.visitorsRoot.remove(indicator.object);
+      indicator.dispose();
+    }
+    this.guestIndicators.clear();
+    this.desiredGuestIndicators.clear();
+    this.interactPrompt.dispose();
     disposeObject3D(this.worldGroup);
     this.toonMap.dispose();
     this.particleTex.dispose();

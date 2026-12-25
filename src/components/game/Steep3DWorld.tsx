@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { pickInteractTarget, type InteractTarget } from '../../lib/interactTargets';
 import { getRecipeById } from '../../lib/recipes';
 import { CourtyardSceneController } from '../../lib/three/courtyardScene';
+import type { IndicatorState } from '../../lib/three/guestIndicators';
 import {
   COURTYARD_BOUNDS,
   COURTYARD_STATIONS,
@@ -19,11 +21,12 @@ import {
   useSteepStore,
 } from '../../store/useSteepStore';
 import type {
+  ActiveGuestOrder,
   AnchorSlotId,
   CameraFocusMode,
   DecorItemId,
 } from '../../types/wellness';
-import { DrinkCupSvg } from './CafeIcons';
+import type { CarryingCupState } from '../../types/quiz';
 import { TouchControlsOverlay } from './TouchControlsOverlay';
 
 export interface Steep3DWorldProps {
@@ -38,6 +41,8 @@ export interface Steep3DWorldProps {
   walkToGuestTick?: { guestId: string; tick: number } | null;
   onSelectAnchorSlot: (anchorId: AnchorSlotId) => void;
   onInteractStation: (station: StationId) => void;
+  onInteractGuest?: (guestId: string) => void;
+  onInteractHotelDesk?: () => void;
   onSelectOrder?: (orderId: string) => void;
   onClickSeatedGuest?: (guestId: string) => void;
   onClickHotelRoom?: (roomId: string, action: 'quiz' | 'fluff' | 'select') => void;
@@ -69,6 +74,44 @@ const GUEST_APPROACH_SPOTS: Record<0 | 1 | 2, { x: number; z: number }> = {
   2: { x: 2.1, z: 1.9 },
 };
 
+const GUEST_SEAT_POSITIONS: Record<0 | 1 | 2, { x: number; z: number }> = {
+  0: { x: -2.65, z: 1.9 },
+  1: { x: 1.55, z: -2.42 },
+  2: { x: 2.65, z: 1.9 },
+};
+
+function syncGuestIndicators(
+  controller: CourtyardSceneController,
+  guests: readonly ActiveGuestOrder[],
+  mode: string,
+  carryingCup: CarryingCupState | null
+): void {
+  const isReviewMode = mode === 'review';
+  for (const guest of guests) {
+    let indicator: IndicatorState | null = null;
+    if (guest.phase === 'seated_unordered') {
+      indicator = { kind: 'order' };
+    } else if (guest.phase === 'seated_ordered') {
+      if (carryingCup?.guestId === guest.id) {
+        indicator = { kind: 'deliver' };
+      } else {
+        const recipe = getRecipeById(guest.recipeId);
+        const ratio = isReviewMode
+          ? guest.maxSec > 0
+            ? clamp(1 - guest.elapsedSec / guest.maxSec, 0, 1)
+            : 1
+          : null;
+        indicator = {
+          kind: 'drink',
+          base: recipe?.base ?? 'chamomile',
+          ratio,
+        };
+      }
+    }
+    controller.setGuestIndicator(guest.id, indicator);
+  }
+}
+
 function getStationDisplayLabel(station: CourtyardStation | null): string {
   if (!station) return '';
   return STATION_DISPLAY_LABELS[station.id] ?? station.label;
@@ -97,6 +140,8 @@ export function Steep3DWorld({
   walkToGuestTick,
   onSelectAnchorSlot,
   onInteractStation,
+  onInteractGuest,
+  onInteractHotelDesk,
   onSelectOrder,
   onClickSeatedGuest,
   onClickHotelRoom,
@@ -110,14 +155,6 @@ export function Steep3DWorld({
   const carryingCup = useSteepStore((s) => s.carryingCup);
   const tickHotelSimulation = useSteepStore((s) => s.tickHotelSimulation);
   const checkIns = useSteepStore((s) => s.checkIns);
-
-  const seatedGuests = useMemo(
-    () =>
-      cafeFlow.guests.filter(
-        (g) => g.phase === 'seated_unordered' || g.phase === 'seated_ordered'
-      ),
-    [cafeFlow.guests]
-  );
 
   const gardenBloomStage = useMemo(
     () => computeGardenBloomStage(getActiveLoggedDaysCount(checkIns)),
@@ -147,6 +184,8 @@ export function Steep3DWorld({
     tickHotelSimulation,
     onSelectAnchorSlot,
     onInteractStation,
+    onInteractGuest,
+    onInteractHotelDesk,
     onSelectOrder,
     onClickSeatedGuest,
     onClickHotelRoom,
@@ -164,6 +203,8 @@ export function Steep3DWorld({
     tickHotelSimulation,
     onSelectAnchorSlot,
     onInteractStation,
+    onInteractGuest,
+    onInteractHotelDesk,
     onSelectOrder,
     onClickSeatedGuest,
     onClickHotelRoom,
@@ -174,6 +215,7 @@ export function Steep3DWorld({
   const playerRef = useRef<PlayerWorldState>({ ...INITIAL_PLAYER_STATE });
   const walkTargetRef = useRef<WalkTarget | null>(null);
   const nearestStationRef = useRef<CourtyardStation | null>(null);
+  const interactTargetRef = useRef<InteractTarget | null>(null);
   const keysPressedRef = useRef<Set<string>>(new Set());
   const touchInputRef = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
   const zoomRef = useRef<number>(1.0);
@@ -182,7 +224,6 @@ export function Steep3DWorld({
 
   // DOM refs for 60fps projected overlays without React re-renders
   const stationBadgeElRef = useRef<HTMLButtonElement | null>(null);
-  const bubbleElMapRef = useRef<Map<string, HTMLButtonElement>>(new Map());
   const hotelBadgeElMapRef = useRef<Map<string, HTMLButtonElement>>(new Map());
   const hotelPopupElMapRef = useRef<Map<string, HTMLDivElement>>(new Map());
 
@@ -259,6 +300,12 @@ export function Steep3DWorld({
   }, [cafeFlow.guests]);
 
   useEffect(() => {
+    const controller = controllerRef.current;
+    if (!controller) return;
+    syncGuestIndicators(controller, cafeFlow.guests, cafeFlow.mode, carryingCup);
+  }, [cafeFlow.guests, cafeFlow.mode, carryingCup]);
+
+  useEffect(() => {
     controllerRef.current?.syncHotelState(hotel);
   }, [hotel]);
 
@@ -300,11 +347,30 @@ export function Steep3DWorld({
         walkTargetRef.current = null;
         keysPressedRef.current.add(key);
       } else if (key === 'e' && !e.repeat) {
-        const nearest = nearestStationRef.current;
-        if (nearest) {
+        const target = interactTargetRef.current;
+        if (target) {
           e.preventDefault();
           walkTargetRef.current = null;
-          p.onInteractStation(nearest.id);
+          if (target.kind === 'guest') {
+            if (p.onInteractGuest) {
+              p.onInteractGuest(target.id);
+            } else {
+              invokeSeatedGuestHandler(target.id);
+            }
+          } else if (target.kind === 'station') {
+            p.onInteractStation(target.id as StationId);
+          } else if (target.kind === 'hotel_desk') {
+            p.onInteractHotelDesk?.();
+          } else if (target.kind === 'hotel_room') {
+            p.onClickHotelRoom?.(target.id, 'select');
+          }
+        } else {
+          const nearest = nearestStationRef.current;
+          if (nearest) {
+            e.preventDefault();
+            walkTargetRef.current = null;
+            p.onInteractStation(nearest.id);
+          }
         }
       }
     };
@@ -325,7 +391,7 @@ export function Steep3DWorld({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, []);
+  }, [invokeSeatedGuestHandler]);
 
   // Teleport the Owl directly behind the Indoor Lobby Brew Bar whenever requested
   useEffect(() => {
@@ -415,6 +481,12 @@ export function Steep3DWorld({
       snap.placedDecor
     );
     void controller.syncActiveGuests(snap.cafeFlow.guests);
+    syncGuestIndicators(
+      controller,
+      snap.cafeFlow.guests,
+      snap.cafeFlow.mode,
+      snap.carryingCup
+    );
     controller.syncHotelState(snap.hotel);
     controller.setCarryingCup(snap.carryingCup);
     controller.setBedtimeLocked(Boolean(propsRef.current.isBedtimeLocked));
@@ -741,7 +813,13 @@ export function Steep3DWorld({
 
       controller.syncPlayer(playerRef.current, elapsedSec);
 
-      // 2. Nearest station detection
+      // 2. Nearest station & unified interact target detection
+      const canInteract =
+        !p.isTitleScreen &&
+        !p.isBedtimeLocked &&
+        !p.buildMode &&
+        !p.isPaused &&
+        p.cameraFocus === 'roam';
       const nearest =
         !p.isTitleScreen &&
         !p.isBedtimeLocked &&
@@ -754,6 +832,58 @@ export function Steep3DWorld({
         setNearestStation(nearest);
       }
       controller.highlightNearestStation(nearest?.id ?? null, elapsedSec);
+
+      if (canInteract) {
+        const targets: InteractTarget[] = [];
+        for (const guest of currentFlow.guests) {
+          if (
+            guest.phase === 'seated_unordered' ||
+            guest.phase === 'seated_ordered'
+          ) {
+            const seat = GUEST_SEAT_POSITIONS[guest.tableIndex];
+            if (seat) {
+              targets.push({
+                kind: 'guest',
+                id: guest.id,
+                x: seat.x,
+                z: seat.z,
+              });
+            }
+          }
+        }
+        for (const station of COURTYARD_STATIONS) {
+          targets.push({
+            kind: 'station',
+            id: station.id,
+            x: station.x,
+            z: station.z,
+          });
+        }
+        if (
+          p.onInteractHotelDesk &&
+          useSteepStore
+            .getState()
+            .hotel.guests.some(
+              (g) => (g.phase as string) === 'awaiting_checkin'
+            )
+        ) {
+          targets.push({
+            kind: 'hotel_desk',
+            id: 'front_desk',
+            x: -2.65,
+            z: -2.55,
+          });
+        }
+
+        const picked = pickInteractTarget(playerRef.current, targets);
+        interactTargetRef.current = picked;
+        controller.setInteractPrompt(
+          picked ? { x: picked.x, y: 1.9, z: picked.z } : null
+        );
+      } else {
+        interactTargetRef.current = null;
+        controller.setInteractPrompt(null);
+      }
 
       // 3. Smooth cinematic camera glide
       const zoom = zoomRef.current;
@@ -842,39 +972,6 @@ export function Steep3DWorld({
           stationEl.style.opacity = '0';
           stationEl.style.pointerEvents = 'none';
         }
-      }
-
-      const showCafeBubbles =
-        !p.isTitleScreen &&
-        !p.isBedtimeLocked &&
-        !p.buildMode &&
-        !p.isPaused &&
-        p.cameraFocus !== 'tower';
-      const guestAnchors = controller.getVisitorBubbleAnchors();
-      const guestAnchorById = new Map(
-        guestAnchors.map((a) => [a.orderId, a.worldPos])
-      );
-
-      for (const [orderId, el] of bubbleElMapRef.current.entries()) {
-        const worldPos = guestAnchorById.get(orderId);
-        if (!showCafeBubbles || !worldPos) {
-          el.style.opacity = '0';
-          el.style.pointerEvents = 'none';
-          continue;
-        }
-        projVec.copy(worldPos).project(camera);
-        if (projVec.z >= 1) {
-          el.style.opacity = '0';
-          el.style.pointerEvents = 'none';
-          continue;
-        }
-        const sx = (projVec.x * 0.5 + 0.5) * viewW;
-        const sy = (-projVec.y * 0.5 + 0.5) * viewH;
-        const onScreen =
-          sx > -40 && sx < viewW + 40 && sy > 20 && sy < viewH + 20;
-        el.style.opacity = onScreen ? '1' : '0';
-        el.style.pointerEvents = onScreen ? 'auto' : 'none';
-        el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
       }
 
       // Project 3D Hotel room badges ONLY when cameraFocus === 'tower' (zero overlap in roam/lobby mode!)
@@ -997,113 +1094,6 @@ export function Steep3DWorld({
 
       {/* Projected In-World 3D Overlays */}
       <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-        {/* Seated Café Guest Speech Bubbles (both seated_unordered & seated_ordered) */}
-        {seatedGuests.map((guest) => {
-          const recipe = getRecipeById(guest.recipeId);
-          const shortName = guest.visitorName.split(' ')[0];
-          const isUnordered = guest.phase === 'seated_unordered';
-          const isDeliveryTarget = carryingCup?.guestId === guest.id;
-          const remainingRatio =
-            guest.maxSec > 0
-              ? clamp(1 - guest.elapsedSec / guest.maxSec, 0, 1)
-              : 1;
-          const isReviewMode = cafeFlow.mode === 'review';
-          const barColor =
-            remainingRatio > 0.5
-              ? '#6A9C78'
-              : remainingRatio > 0.2
-                ? '#F2B84B'
-                : '#D96B52';
-          const isLowPatience =
-            !isUnordered && isReviewMode && remainingRatio <= 0.2;
-
-          return (
-            <button
-              key={guest.id}
-              type="button"
-              ref={(el) => {
-                if (el) {
-                  bubbleElMapRef.current.set(guest.id, el);
-                } else {
-                  bubbleElMapRef.current.delete(guest.id);
-                }
-              }}
-              onClick={(e) => {
-                e.stopPropagation();
-                startWalkToGuest(guest.id);
-              }}
-              style={{ opacity: 0, willChange: 'transform, opacity' }}
-              className={`ac-card absolute top-0 left-0 flex cursor-pointer flex-col gap-1 overflow-visible px-2.5 py-1.5 text-left text-[#3B261C] ${
-                isDeliveryTarget
-                  ? 'animate-bounce bg-[#FFF3C4] ring-2 ring-[#F6C453]'
-                  : isUnordered
-                    ? 'animate-float bg-[#FFF8DC] hover:bg-[#FEF0B8]'
-                    : 'bg-[#FFFDF7] hover:bg-[#FEF6DE]'
-              } ${isLowPatience ? 'animate-patience-pulse' : ''}`}
-            >
-              {isUnordered ? (
-                <div className="flex items-center gap-1.5">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#3B261C] bg-[#F6C453] font-display text-sm font-black text-[#3B261C]">
-                    ?
-                  </span>
-                  <div className="flex flex-col leading-tight">
-                    <span className="font-display text-[10px] font-bold tracking-wide text-[#7A5944] uppercase">
-                      {shortName}
-                    </span>
-                    <span className="text-[11px] font-extrabold text-[#3B261C]">
-                      Take Order!
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="flex items-center gap-1.5">
-                    <DrinkCupSvg
-                      base={recipe?.base ?? 'chamomile'}
-                      size={22}
-                      className="shrink-0"
-                    />
-                    <div className="flex flex-col leading-tight">
-                      <span className="font-display text-[10px] font-bold tracking-wide text-[#7A5944] uppercase">
-                        {shortName}
-                      </span>
-                      <span className="max-w-[120px] truncate text-[11px] font-extrabold text-[#3B261C]">
-                        {isDeliveryTarget
-                          ? 'Deliver! ☕'
-                          : recipe?.name ?? 'Warm Tea'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {isReviewMode && (
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAE0CE]">
-                      <div
-                        className="h-full rounded-full transition-[width,background-color] duration-200"
-                        style={{
-                          width: `${Math.round(remainingRatio * 100)}%`,
-                          backgroundColor: barColor,
-                        }}
-                      />
-                    </div>
-                  )}
-                </>
-              )}
-
-              {/* Little cream speech tail */}
-              <span
-                aria-hidden="true"
-                className={`absolute -bottom-[6px] left-1/2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-[#3B261C] ${
-                  isDeliveryTarget
-                    ? 'bg-[#FFF3C4]'
-                    : isUnordered
-                      ? 'bg-[#FFF8DC]'
-                      : 'bg-[#FFFDF7]'
-                }`}
-              />
-            </button>
-          );
-        })}
-
         {/* Projected 3D Steepy Hotel Room Badges (shown ONLY in 'tower' mode) */}
         {hotel.rooms.map((room) => {
           const action: 'quiz' | 'fluff' | 'select' = room.quizBellActive
