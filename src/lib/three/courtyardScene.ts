@@ -950,15 +950,16 @@ export class CourtyardSceneController {
   private buildCheckInLectern(): void {
     const group = new THREE.Group();
     group.name = 'prop_checkin_lectern';
-    group.position.set(-2.8, 0, -3.8);
+    group.position.set(-2.7, 0.06, -3.85);
 
+    const fallback = new THREE.Group();
     const stand = new THREE.Mesh(
       new THREE.CylinderGeometry(0.07, 0.14, 0.9, 8),
       new THREE.MeshStandardMaterial({ color: 0x855a3c })
     );
     stand.name = 'lectern_stand';
     stand.position.set(0, 0.45, 0);
-    group.add(stand);
+    fallback.add(stand);
 
     const board = new THREE.Mesh(
       new THREE.BoxGeometry(0.56, 0.06, 0.42),
@@ -967,7 +968,7 @@ export class CourtyardSceneController {
     board.name = 'lectern_board';
     board.position.set(0, 1.04, 0.02);
     board.rotation.x = 0.42;
-    group.add(board);
+    fallback.add(board);
 
     const paper = new THREE.Mesh(
       new THREE.BoxGeometry(0.44, 0.02, 0.34),
@@ -976,11 +977,20 @@ export class CourtyardSceneController {
     paper.name = 'lectern_paper';
     paper.position.set(0, 1.09, -0.004);
     paper.rotation.x = 0.42;
-    group.add(paper);
+    fallback.add(paper);
 
-    applyThickToonOutline(group, this.toonMap, { thickness: 0.02 });
+    applyThickToonOutline(fallback, this.toonMap, { thickness: 0.02 });
+    group.add(fallback);
     tagInteractiveRecursive(group, 'stationId', 'check_in_desk');
     this.worldGroup.add(group);
+
+    void this.swapInBlenderProp(group, fallback, 'prop_front_desk.glb', {
+      position: [0, 0, 0],
+      scale: 0.85,
+      thickness: 0.022,
+      tagKey: 'stationId',
+      tagValue: 'check_in_desk',
+    });
   }
 
   private buildStationProximityRings(): void {
@@ -1191,29 +1201,24 @@ export class CourtyardSceneController {
       this.worldGroup.add(cart);
     });
 
-    // 3. Café Tables: Outdoor West/East Patio use umbrella GLB; Indoor Lobby Lounge uses a clean umbrella-free bistro table
+    // 3. Café Tables & Stools: Blender prop_table_stool.glb with procedural fallback
     const tablePromises = CAFE_TABLE_POSITIONS.map((pos, idx) => {
-      if (idx === 1) {
-        const indoorTable = this.createIndoorLobbyTable();
-        // Rest cleanly on top of the Grand Lobby floor (top surface y = 0.06) to prevent z-fighting
-        indoorTable.position.set(pos[0], 0.06, pos[2]);
-        this.worldGroup.add(indoorTable);
-        return Promise.resolve();
-      }
-      return loadStyledGlb('cafe_table.glb', this.toonMap, { thickness: 0.026 }).then(
-        (table) => {
-          if (this.disposed) {
-            disposeObject3D(table);
-            return;
-          }
-          table.position.set(pos[0], pos[1], pos[2]);
-          table.rotation.y = idx === 0 ? 0.3 : -0.3;
-          this.worldGroup.add(table);
-        }
-      );
+      const container = new THREE.Group();
+      const baseY = idx === 1 ? 0.06 : pos[1];
+      container.position.set(pos[0], baseY, pos[2]);
+      container.rotation.y = idx === 0 ? 0.25 : idx === 2 ? -0.25 : 0;
+      const fallbackTable = this.createIndoorLobbyTable();
+      container.add(fallbackTable);
+      this.worldGroup.add(container);
+
+      return this.swapInBlenderProp(container, fallbackTable, 'prop_table_stool.glb', {
+        position: [0, 0, 0],
+        scale: idx === 1 ? 0.92 : 1.0,
+        thickness: 0.022,
+      });
     });
 
-    // 4. Tall Woodland Cypress & Pine Trees framing the Boutique Hotel wings & patio
+    // 4. Animal-Crossing-style Puffy Woodland Trees (3 Blender variants) framing the Hotel & patio
     const treePlacements: { pos: [number, number, number]; scale: number; rotY: number }[] = [
       { pos: [-7.4, 0, -4.6], scale: 1.22, rotY: 0.4 },
       { pos: [7.4, 0, -4.6], scale: 1.18, rotY: -0.7 },
@@ -1224,21 +1229,50 @@ export class CourtyardSceneController {
       { pos: [-6.4, 0, -7.2], scale: 1.28, rotY: 0.9 },
       { pos: [6.4, 0, -7.2], scale: 1.24, rotY: -0.9 },
     ];
+    const treeVariants = ['nature_tree_1.glb', 'nature_tree_2.glb', 'nature_tree_3.glb'] as const;
 
     const treePromises = treePlacements.map((cfg, idx) =>
-      loadStyledGlb('sapient_tree.glb', this.toonMap, { thickness: 0.04 }).then(
-        (tree) => {
-          if (this.disposed) {
-            disposeObject3D(tree);
-            return;
-          }
-          tree.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
-          tree.scale.setScalar(cfg.scale);
-          tree.rotation.y = cfg.rotY;
-          this.worldGroup.add(tree);
-          this.trees.push({ group: tree, phase: idx * 0.9 });
+      loadStyledGlb(treeVariants[idx % treeVariants.length], this.toonMap, {
+        thickness: 0.035,
+      }).then((tree) => {
+        if (this.disposed) {
+          disposeObject3D(tree);
+          return;
         }
-      )
+        tree.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+        tree.scale.setScalar(cfg.scale);
+        tree.rotation.y = cfg.rotY;
+        this.worldGroup.add(tree);
+        this.trees.push({ group: tree, phase: idx * 0.9 });
+      })
+    );
+
+    // 5. Smooth Garden Boulders (2 Blender variants) framing the meadow edges
+    const rockPlacements: {
+      file: 'nature_rock_1.glb' | 'nature_rock_2.glb';
+      pos: [number, number, number];
+      scale: number;
+      rotY: number;
+    }[] = [
+      { file: 'nature_rock_1.glb', pos: [-7.5, 0, 1.4], scale: 0.85, rotY: 0.5 },
+      { file: 'nature_rock_2.glb', pos: [7.5, 0, 1.8], scale: 0.8, rotY: -0.8 },
+      { file: 'nature_rock_2.glb', pos: [-6.8, 0, 5.2], scale: 0.78, rotY: 1.2 },
+      { file: 'nature_rock_1.glb', pos: [6.8, 0, 5.2], scale: 0.82, rotY: -1.1 },
+      { file: 'nature_rock_1.glb', pos: [-5.5, 0, -5.2], scale: 0.9, rotY: 0.3 },
+      { file: 'nature_rock_2.glb', pos: [5.5, 0, -5.2], scale: 0.88, rotY: -0.4 },
+    ];
+
+    const rockPromises = rockPlacements.map((cfg) =>
+      loadStyledGlb(cfg.file, this.toonMap, { thickness: 0.024 }).then((rock) => {
+        if (this.disposed) {
+          disposeObject3D(rock);
+          return;
+        }
+        rock.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+        rock.scale.setScalar(cfg.scale);
+        rock.rotation.y = cfg.rotY;
+        this.worldGroup.add(rock);
+      })
     );
 
     await Promise.allSettled([
@@ -1246,6 +1280,7 @@ export class CourtyardSceneController {
       cartPromise,
       ...tablePromises,
       ...treePromises,
+      ...rockPromises,
     ]);
   }
 
@@ -2347,12 +2382,22 @@ export class CourtyardSceneController {
       plusV.position.set(0, 0.12, 0.05);
       group.add(plusV);
     } else if (room.type === 'lobby') {
+      const deskFallback = new THREE.Group();
       const desk = new THREE.Mesh(
         new THREE.BoxGeometry(0.95, 0.65, 0.45),
         new THREE.MeshStandardMaterial({ color: 0x9c6e4b })
       );
       desk.position.set(-0.15, 0.4, -0.15);
-      group.add(desk);
+      deskFallback.add(desk);
+      group.add(deskFallback);
+
+      void this.swapInBlenderProp(group, deskFallback, 'prop_front_desk.glb', {
+        position: [-0.15, 0.08, -0.15],
+        scale: 0.62,
+        thickness: 0.018,
+        tagKey: 'hotelRoomId',
+        tagValue: room.id,
+      });
 
       const pot = new THREE.Mesh(
         new THREE.CylinderGeometry(0.14, 0.1, 0.24, 8),
@@ -2384,13 +2429,14 @@ export class CourtyardSceneController {
       rug.position.set(0, 0.095, 0.52);
       group.add(rug);
 
+      const bedFallback = new THREE.Group();
       const bedFrame = new THREE.Mesh(
         new THREE.BoxGeometry(1.15, 0.34, 0.72),
         new THREE.MeshStandardMaterial({ color: 0x8d5e3c })
       );
       bedFrame.name = `${room.id}_bed_frame`;
       bedFrame.position.set(-0.12, 0.25, -0.25);
-      group.add(bedFrame);
+      bedFallback.add(bedFrame);
 
       const quilt = new THREE.Mesh(
         new THREE.BoxGeometry(0.76, 0.16, 0.66),
@@ -2398,7 +2444,7 @@ export class CourtyardSceneController {
       );
       quilt.name = `${room.id}_quilt`;
       quilt.position.set(0.06, 0.51, -0.25);
-      group.add(quilt);
+      bedFallback.add(quilt);
 
       const pillow = new THREE.Mesh(
         new THREE.BoxGeometry(0.28, 0.14, 0.46),
@@ -2410,10 +2456,27 @@ export class CourtyardSceneController {
       );
       pillow.name = `${room.id}_pillow`;
       pillow.position.set(-0.5, 0.5, -0.25);
-      group.add(pillow);
+      bedFallback.add(pillow);
+      group.add(bedFallback);
       if (room.needsFluff) {
         this.fluffPillows.set(room.id, pillow);
       }
+
+      void this.swapInBlenderProp(group, bedFallback, 'prop_bed.glb', {
+        position: [-0.14, 0.08, -0.26],
+        scale: 0.88,
+        thickness: 0.018,
+        tagKey: 'hotelRoomId',
+        tagValue: room.id,
+        onLoaded: (loadedBed) => {
+          if (room.needsFluff) {
+            const glbPillow = loadedBed.getObjectByName('Pillow');
+            if (glbPillow) {
+              this.fluffPillows.set(room.id, glbPillow);
+            }
+          }
+        },
+      });
 
       const nightstand = new THREE.Mesh(
         new THREE.BoxGeometry(0.32, 0.42, 0.32),
@@ -2435,13 +2498,14 @@ export class CourtyardSceneController {
       lamp.position.set(0.64, 0.62, -0.45);
       group.add(lamp);
     } else if (room.type === 'study_lounge') {
+      const shelfFallback = new THREE.Group();
       const shelf = new THREE.Mesh(
         new THREE.BoxGeometry(0.68, 1.35, 0.32),
         new THREE.MeshStandardMaterial({ color: 0x8d5e3c })
       );
       shelf.name = `${room.id}_shelf`;
       shelf.position.set(-0.45, 0.76, -0.62);
-      group.add(shelf);
+      shelfFallback.add(shelf);
 
       const bookColors = [0xd47452, 0x6fb07b, 0x5b8fb9, 0xf6c453];
       for (let bi = 0; bi < 4; bi++) {
@@ -2451,16 +2515,26 @@ export class CourtyardSceneController {
         );
         book.name = `${room.id}_book_${bi}`;
         book.position.set(-0.66 + bi * 0.14, 1.555, -0.62);
-        group.add(book);
+        shelfFallback.add(book);
       }
+      group.add(shelfFallback);
 
+      void this.swapInBlenderProp(group, shelfFallback, 'prop_bookshelf.glb', {
+        position: [-0.48, 0.08, -0.68],
+        scale: 0.82,
+        thickness: 0.018,
+        tagKey: 'hotelRoomId',
+        tagValue: room.id,
+      });
+
+      const deskFallback = new THREE.Group();
       const desk = new THREE.Mesh(
         new THREE.BoxGeometry(0.84, 0.56, 0.46),
         new THREE.MeshStandardMaterial({ color: 0xb6845c })
       );
       desk.name = `${room.id}_desk`;
       desk.position.set(0.35, 0.36, -0.35);
-      group.add(desk);
+      deskFallback.add(desk);
 
       const lamp = new THREE.Mesh(
         new THREE.SphereGeometry(0.12, 8, 6),
@@ -2472,7 +2546,16 @@ export class CourtyardSceneController {
       );
       lamp.name = `${room.id}_lamp`;
       lamp.position.set(0.58, 0.77, -0.42);
-      group.add(lamp);
+      deskFallback.add(lamp);
+      group.add(deskFallback);
+
+      void this.swapInBlenderProp(group, deskFallback, 'prop_desk.glb', {
+        position: [0.38, 0.08, -0.35],
+        scale: 0.84,
+        thickness: 0.018,
+        tagKey: 'hotelRoomId',
+        tagValue: room.id,
+      });
     } else if (room.type === 'breathing_spa') {
       const tub = new THREE.Mesh(
         new THREE.CylinderGeometry(0.56, 0.52, 0.5, 14),
@@ -2541,13 +2624,31 @@ export class CourtyardSceneController {
         group.add(pendant);
       }
     } else if (room.type === 'starlight_suite') {
+      const starBedFallback = new THREE.Group();
       const bed = new THREE.Mesh(
         new THREE.BoxGeometry(1.15, 0.38, 0.82),
         new THREE.MeshStandardMaterial({ color: 0x5b6fa8 })
       );
       bed.name = `${room.id}_starlight_bed`;
       bed.position.set(-0.08, 0.28, -0.25);
-      group.add(bed);
+      starBedFallback.add(bed);
+      group.add(starBedFallback);
+
+      void this.swapInBlenderProp(group, starBedFallback, 'prop_bed.glb', {
+        position: [-0.08, 0.08, -0.25],
+        scale: 0.86,
+        thickness: 0.018,
+        tagKey: 'hotelRoomId',
+        tagValue: room.id,
+        onLoaded: (loadedBed) => {
+          if (room.needsFluff) {
+            const glbPillow = loadedBed.getObjectByName('Pillow');
+            if (glbPillow) {
+              this.fluffPillows.set(room.id, glbPillow);
+            }
+          }
+        },
+      });
 
       // Four canopy posts resting cleanly on top of the bed corners
       for (const px of [-0.62, 0.46]) {
@@ -3231,6 +3332,49 @@ export class CourtyardSceneController {
     }
 
     return null;
+  }
+
+  private async swapInBlenderProp(
+    parent: THREE.Object3D,
+    fallbackGroup: THREE.Object3D,
+    filename: string,
+    opts: {
+      position: [number, number, number];
+      scale?: number;
+      rotationY?: number;
+      thickness?: number;
+      tagKey?: string;
+      tagValue?: unknown;
+      onLoaded?: (loaded: THREE.Group) => void;
+    }
+  ): Promise<void> {
+    const loaded = await loadStyledGlb(filename, this.toonMap, {
+      thickness: opts.thickness ?? 0.02,
+    });
+    if (
+      this.disposed ||
+      !parent.parent ||
+      loaded.name.startsWith('fallback_')
+    ) {
+      disposeObject3D(loaded);
+      return;
+    }
+
+    loaded.position.set(opts.position[0], opts.position[1], opts.position[2]);
+    if (opts.scale !== undefined) {
+      loaded.scale.setScalar(opts.scale);
+    }
+    if (opts.rotationY !== undefined) {
+      loaded.rotation.y = opts.rotationY;
+    }
+    if (opts.tagKey !== undefined) {
+      tagInteractiveRecursive(loaded, opts.tagKey, opts.tagValue);
+    }
+
+    parent.remove(fallbackGroup);
+    disposeObject3D(fallbackGroup);
+    parent.add(loaded);
+    opts.onLoaded?.(loaded);
   }
 
   private runDevOverlapAudit(): void {
