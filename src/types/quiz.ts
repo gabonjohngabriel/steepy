@@ -18,7 +18,8 @@ export interface NoteQuizQuestion {
   choices?: string[];
   sourceTitle: string;
   sourceExcerpt: string;
-  sourceKind: 'note' | 'schedule';
+  sourceKind: 'note' | 'schedule' | 'pdf';
+  sourcePage?: number;
 }
 
 export type DailySleepHoursBucket = '<5h' | '5-6h' | '7-8h' | '8h+';

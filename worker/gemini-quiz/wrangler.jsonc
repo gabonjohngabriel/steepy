@@ -1,0 +1,20 @@
+{
+  // Cloudflare Worker proxy for Gemini PDF quiz generation.
+  //
+  // Local development:
+  //   1. Create worker/gemini-quiz/.dev.vars (gitignored) with:
+  //        GEMINI_API_KEY=your-key-here
+  //   2. Run: npx wrangler dev --config worker/gemini-quiz/wrangler.jsonc
+  //
+  // Production secret:
+  //   npx wrangler secret put GEMINI_API_KEY --config worker/gemini-quiz/wrangler.jsonc
+  //
+  // NEVER put GEMINI_API_KEY in .env, VITE_*, or client code.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "steepy-gemini-quiz",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-25",
+  "vars": {
+    "ALLOWED_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173"
+  }
+}

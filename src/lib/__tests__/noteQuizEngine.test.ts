@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  STOP_WORDS,
   checkQuizAnswer,
   extractAllQuizQuestions,
   normalizeQuizAnswer,
@@ -136,5 +137,29 @@ describe('noteQuizEngine (strict user-grounded study & schedule quizzes)', () =>
       recentIds
     );
     expect(picked?.id).toBe(all[all.length - 1].id);
+  });
+
+  it('exports STOP_WORDS and draws from moduleQuestions when notes and schedule are empty', () => {
+    expect(STOP_WORDS.has('between')).toBe(true);
+    const picked = pickRandomQuizQuestion([], [], () => 0, [], [
+      {
+        id: 'pdf-mod-1-0',
+        format: 'multiple_choice',
+        prompt: 'What is div?',
+        answer: 'a block-level container element.',
+        choices: [
+          'a block-level container element.',
+          'an inline span',
+          'a table row',
+          'a meta tag',
+        ],
+        sourceTitle: 'HTML',
+        sourceExcerpt: 'A div is a block-level container element.',
+        sourceKind: 'pdf',
+        sourcePage: 1,
+      },
+    ]);
+    expect(picked?.id).toBe('pdf-mod-1-0');
+    expect(picked?.sourceKind).toBe('pdf');
   });
 });

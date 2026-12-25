@@ -1,9 +1,10 @@
 import type { TaskOrder } from '../types/brew';
 import type { NoteQuizQuestion, StudyQaCard } from '../types/quiz';
 import type { StudyNote } from '../types/wellness';
+import { questionWeight, type QuizStat } from './reviewScheduler';
 import { TASK_TYPE_LABEL, friendlyDue } from './taskOrders';
 
-const STOP_WORDS = new Set([
+export const STOP_WORDS = new Set([
   'the',
   'and',
   'for',
@@ -374,17 +375,23 @@ export function extractAllQuizQuestions(
 }
 
 /**
- * Picks a grounded quiz question from the user's notes or schedule.
- * Returns `null` if the user has zero notes and zero open schedule tasks.
+ * Picks a grounded quiz question from the user's notes, schedule, or PDF modules.
+ * Returns `null` if the combined pool is empty.
+ * Applies Leitner-box weighting when `stats` is provided.
  */
 export function pickRandomQuizQuestion(
   notes: readonly StudyNote[],
   orders: readonly TaskOrder[],
   rng: () => number = Math.random,
   recentIds: readonly string[] = [],
+  moduleQuestions?: readonly NoteQuizQuestion[],
+  stats?: Record<string, QuizStat>,
   now: Date = new Date()
 ): NoteQuizQuestion | null {
-  const all = extractAllQuizQuestions(notes, orders, now);
+  const all = [
+    ...extractAllQuizQuestions(notes, orders, now),
+    ...(moduleQuestions ?? []),
+  ];
   if (all.length === 0) return null;
 
   const recentSet = new Set(recentIds);
@@ -393,6 +400,22 @@ export function pickRandomQuizQuestion(
 
   const raw = rng();
   const safeRng = Number.isFinite(raw) ? Math.max(0, Math.min(0.999999, raw)) : 0;
-  const idx = Math.floor(safeRng * pool.length);
-  return pool[idx] ?? pool[0];
+
+  let totalWeight = 0;
+  for (const q of pool) {
+    totalWeight += questionWeight(stats?.[q.id]);
+  }
+  if (totalWeight <= 0) {
+    const idx = Math.floor(safeRng * pool.length);
+    return pool[idx] ?? pool[0];
+  }
+
+  let cursor = safeRng * totalWeight;
+  for (const q of pool) {
+    cursor -= questionWeight(stats?.[q.id]);
+    if (cursor < 0) {
+      return q;
+    }
+  }
+  return pool[pool.length - 1] ?? pool[0];
 }
