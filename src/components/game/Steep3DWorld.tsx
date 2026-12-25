@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { pickInteractTarget, type InteractTarget } from '../../lib/interactTargets';
 import { getRecipeById } from '../../lib/recipes';
-import { CourtyardSceneController } from '../../lib/three/courtyardScene';
+import {
+  CourtyardSceneController,
+  HOTEL_FLOOR_HEIGHT,
+} from '../../lib/three/courtyardScene';
 import type { IndicatorState } from '../../lib/three/guestIndicators';
 import {
   COURTYARD_BOUNDS,
@@ -79,6 +82,10 @@ const GUEST_SEAT_POSITIONS: Record<0 | 1 | 2, { x: number; z: number }> = {
   1: { x: 1.55, z: -2.42 },
   2: { x: 2.65, z: 1.9 },
 };
+
+const HOTEL_ROOM_SLOT_XS: readonly number[] = [-2.75, -0.75, 1.25, 3.25];
+const HOTEL_ROOM_INTERACT_Z = -1.975;
+const HOTEL_FRONT_DESK_POS = { x: -2.65, z: -2.55 };
 
 function syncGuestIndicators(
   controller: CourtyardSceneController,
@@ -362,7 +369,7 @@ export function Steep3DWorld({
           } else if (target.kind === 'hotel_desk') {
             p.onInteractHotelDesk?.();
           } else if (target.kind === 'hotel_room') {
-            p.onClickHotelRoom?.(target.id, 'select');
+            p.onClickHotelRoom?.(target.id, 'fluff');
           }
         } else {
           const nearest = nearestStationRef.current;
@@ -608,14 +615,12 @@ export function Steep3DWorld({
             .getState()
             .hotel.rooms.find((r) => r.id === hit.roomId);
           if (room && p.onClickHotelRoom) {
-            if (p.cameraFocus === 'tower') {
-              if (room.quizBellActive) {
-                p.onClickHotelRoom(room.id, 'quiz');
-              } else if (room.needsFluff) {
-                p.onClickHotelRoom(room.id, 'fluff');
-              } else {
-                p.onClickHotelRoom(room.id, 'select');
-              }
+            if (room.quizBellActive) {
+              p.onClickHotelRoom(room.id, 'quiz');
+            } else if (room.needsFluff) {
+              p.onClickHotelRoom(room.id, 'fluff');
+            } else if (p.cameraFocus === 'tower') {
+              p.onClickHotelRoom(room.id, 'select');
             }
           }
         } else if (hit.type === 'station' && hit.stationId) {
@@ -835,6 +840,11 @@ export function Steep3DWorld({
 
       if (canInteract) {
         const targets: InteractTarget[] = [];
+        const currentHotel = useSteepStore.getState().hotel;
+        const hasAwaitingCheckin = currentHotel.guests.some(
+          (g) => g.phase === 'awaiting_checkin'
+        );
+
         for (const guest of currentFlow.guests) {
           if (
             guest.phase === 'seated_unordered' ||
@@ -851,7 +861,32 @@ export function Steep3DWorld({
             }
           }
         }
+
+        if (hasAwaitingCheckin) {
+          targets.push({
+            kind: 'hotel_desk',
+            id: 'front_desk',
+            x: HOTEL_FRONT_DESK_POS.x,
+            z: HOTEL_FRONT_DESK_POS.z,
+          });
+        }
+
+        for (const room of currentHotel.rooms) {
+          if (room.needsFluff) {
+            const rx = HOTEL_ROOM_SLOT_XS[room.slotIndex] ?? 0;
+            targets.push({
+              kind: 'hotel_room',
+              id: room.id,
+              x: rx,
+              z: HOTEL_ROOM_INTERACT_Z,
+            });
+          }
+        }
+
         for (const station of COURTYARD_STATIONS) {
+          if (hasAwaitingCheckin && station.id === 'check_in_desk') {
+            continue;
+          }
           targets.push({
             kind: 'station',
             id: station.id,
@@ -859,27 +894,25 @@ export function Steep3DWorld({
             z: station.z,
           });
         }
-        if (
-          p.onInteractHotelDesk &&
-          useSteepStore
-            .getState()
-            .hotel.guests.some(
-              (g) => (g.phase as string) === 'awaiting_checkin'
-            )
-        ) {
-          targets.push({
-            kind: 'hotel_desk',
-            id: 'front_desk',
-            x: -2.65,
-            z: -2.55,
-          });
-        }
 
         const picked = pickInteractTarget(playerRef.current, targets);
         interactTargetRef.current = picked;
-        controller.setInteractPrompt(
-          picked ? { x: picked.x, y: 1.9, z: picked.z } : null
-        );
+        if (picked) {
+          let promptY = 1.9;
+          if (picked.kind === 'hotel_room') {
+            const room = currentHotel.rooms.find((r) => r.id === picked.id);
+            if (room && room.floor >= 2) {
+              promptY = (room.floor - 1) * HOTEL_FLOOR_HEIGHT + 1.9;
+            }
+          }
+          controller.setInteractPrompt({
+            x: picked.x,
+            y: promptY,
+            z: picked.z,
+          });
+        } else {
+          controller.setInteractPrompt(null);
+        }
       } else {
         interactTargetRef.current = null;
         controller.setInteractPrompt(null);
@@ -974,13 +1007,13 @@ export function Steep3DWorld({
         }
       }
 
-      // Project 3D Hotel room badges ONLY when cameraFocus === 'tower' (zero overlap in roam/lobby mode!)
-      const showHotelBadges =
+      // Project 3D Hotel room badges: show all in 'tower' mode, and always show dirty/quiz rooms when visible
+      const canShowOverlays =
         !p.isTitleScreen &&
         !p.isBedtimeLocked &&
         !p.buildMode &&
-        !p.isPaused &&
-        p.cameraFocus === 'tower';
+        !p.isPaused;
+      const isTowerFocus = p.cameraFocus === 'tower';
       const roomAnchors = controller.getHotelRoomAnchors();
       const roomAnchorById = new Map(
         roomAnchors.map((a) => [a.roomId, a])
@@ -988,7 +1021,11 @@ export function Steep3DWorld({
 
       for (const [roomId, el] of hotelBadgeElMapRef.current.entries()) {
         const anchor = roomAnchorById.get(roomId);
-        if (!showHotelBadges || !anchor) {
+        const visibleInMode =
+          canShowOverlays &&
+          Boolean(anchor) &&
+          (isTowerFocus || Boolean(anchor?.needsFluff || anchor?.quizBellActive));
+        if (!visibleInMode || !anchor) {
           el.style.opacity = '0';
           el.style.pointerEvents = 'none';
           continue;
@@ -1011,7 +1048,7 @@ export function Steep3DWorld({
       for (const el of hotelPopupElMapRef.current.values()) {
         const roomId = el.dataset.roomId;
         const anchor = roomId ? roomAnchorById.get(roomId) : undefined;
-        if (!showHotelBadges || !anchor) {
+        if (!canShowOverlays || !anchor) {
           el.style.opacity = '0';
           continue;
         }

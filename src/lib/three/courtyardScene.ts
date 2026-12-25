@@ -2759,9 +2759,11 @@ export class CourtyardSceneController {
         this.hotelCharactersRoot.remove(mesh);
         disposeObject3D(mesh);
         this.hotelGuestMeshes.delete(id);
+        this.setGuestIndicator(id, null);
       }
     }
 
+    let awaitingIndex = 0;
     for (const g of guests) {
       let fig = this.hotelGuestMeshes.get(g.id);
       if (!fig) {
@@ -2773,17 +2775,43 @@ export class CourtyardSceneController {
       }
       const inElevator =
         g.phase === 'riding_elevator' || g.phase === 'riding_down';
-      const targetX = inElevator
-        ? HOTEL_ELEVATOR_X
-        : this.mapHotelNormalizedX(g.x);
-      const targetY = Math.max(0, (g.floor - 1) * HOTEL_FLOOR_HEIGHT + 0.08);
+      let targetX: number;
+      let targetY: number;
+      let targetZ: number;
+
+      if (g.phase === 'awaiting_checkin') {
+        targetX = -2.65 + awaitingIndex * 0.55;
+        targetY = 0.06;
+        targetZ = -3.15;
+        awaitingIndex++;
+      } else if (g.phase === 'lobby_wait') {
+        targetX = this.mapHotelNormalizedX(g.x);
+        targetY = 0.08;
+        targetZ = HOTEL_TOWER_Z + 0.35;
+      } else {
+        targetX = inElevator
+          ? HOTEL_ELEVATOR_X
+          : this.mapHotelNormalizedX(g.x);
+        targetY = Math.max(0.08, (g.floor - 1) * HOTEL_FLOOR_HEIGHT + 0.08);
+        targetZ = HOTEL_TOWER_Z + 0.25;
+      }
+
       fig.userData.targetX = targetX;
       fig.userData.targetY = targetY;
+      fig.userData.targetZ = targetZ;
       fig.userData.inElevator = inElevator;
-      fig.visible = g.floor >= 2 || inElevator;
+      fig.visible = true;
       if (fig.userData.initialized !== true) {
-        fig.position.set(targetX, targetY, HOTEL_TOWER_Z + 0.25);
+        fig.position.set(targetX, targetY, targetZ);
         fig.userData.initialized = true;
+      }
+
+      if (g.phase === 'awaiting_checkin') {
+        this.setGuestIndicator(g.id, { kind: 'order' });
+      } else if (g.phase === 'staying') {
+        this.setGuestIndicator(g.id, { kind: 'sleep' });
+      } else {
+        this.setGuestIndicator(g.id, null);
       }
     }
 
@@ -3064,9 +3092,13 @@ export class CourtyardSceneController {
         fig.userData.inElevator && this.elevatorCarGroup
           ? this.elevatorCarGroup.position.y + 0.14
           : ((fig.userData.targetY as number | undefined) ?? fig.position.y);
+      const tz = (fig.userData.targetZ as number | undefined) ?? fig.position.z;
       const dx = tx - fig.position.x;
+      const dz = tz - fig.position.z;
       fig.position.x += dx * charAlpha;
-      const hop = Math.abs(dx) > 0.05 ? Math.abs(Math.sin(elapsedSec * 10)) * 0.06 : 0;
+      fig.position.z += dz * charAlpha;
+      const hop =
+        Math.hypot(dx, dz) > 0.05 ? Math.abs(Math.sin(elapsedSec * 10)) * 0.06 : 0;
       fig.position.y += (ty + hop - fig.position.y) * charAlpha;
     }
 
