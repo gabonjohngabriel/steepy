@@ -119,8 +119,8 @@ export function LiveCupPreview({
             cy="196"
             rx="68"
             ry="10"
-            fill="#241C18"
-            opacity="0.11"
+            fill="#3B261C"
+            opacity="0.18"
           />
 
           {/* Gentle rising steam wisps when fill01 > 0.25 */}
@@ -516,8 +516,8 @@ export function LiveCupPreview({
               {/* Saucer beneath the mug */}
               <path
                 d="M 38 178 C 46 194 166 194 174 178 C 162 183 50 183 38 178 Z"
-                fill="#F3EAD9"
-                stroke="#241C18"
+                fill="#FFF8E7"
+                stroke="#3B261C"
                 strokeWidth="2.6"
                 strokeLinejoin="round"
               />

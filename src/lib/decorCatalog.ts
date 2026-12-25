@@ -1,5 +1,18 @@
 import type { AnchorSlot, AnchorSlotId, DecorItem, DecorItemId } from '../types/wellness';
 
+export interface DecorFootprint {
+  w: number;
+  d: number;
+}
+
+export interface DecorCatalogItem extends DecorItem {
+  footprint: DecorFootprint;
+}
+
+export type PlaceDecorResult =
+  | { ok: true }
+  | { ok: false; reason: 'occupied' | 'overlaps'; withAnchorId?: AnchorSlotId };
+
 /**
  * 12 curated, physically grounded 3D anchor slots anchored onto the Steepy Hotel
  * Floor 1 Grand Lobby & Outdoor Garden Patio layout:
@@ -99,7 +112,7 @@ export const ANCHOR_SLOTS: readonly AnchorSlot[] = [
 /**
  * 12 hero decor props matching the Blender 5.2 `.glb` models in `public/models/`.
  */
-export const DECOR_CATALOG: readonly DecorItem[] = [
+export const DECOR_CATALOG: readonly DecorCatalogItem[] = [
   {
     id: 'parol',
     name: 'Starlight Capiz Lantern',
@@ -110,6 +123,7 @@ export const DECOR_CATALOG: readonly DecorItem[] = [
     allowedSlots: ['porch_hook_left', 'porch_hook_right'],
     seasonal: 'night',
     emoji: '⭐',
+    footprint: { w: 0.7, d: 0.7 },
   },
   {
     id: 'wind_chime',
@@ -120,6 +134,7 @@ export const DECOR_CATALOG: readonly DecorItem[] = [
     category: 'hanging',
     allowedSlots: ['porch_hook_left', 'porch_hook_right'],
     emoji: '🎐',
+    footprint: { w: 0.5, d: 0.5 },
   },
   {
     id: 'teapot',
@@ -130,6 +145,7 @@ export const DECOR_CATALOG: readonly DecorItem[] = [
     category: 'tabletop',
     allowedSlots: ['counter_corner', 'table_center', 'reading_nook'],
     emoji: '🫖',
+    footprint: { w: 0.45, d: 0.45 },
   },
   {
     id: 'book_stack',
@@ -140,6 +156,7 @@ export const DECOR_CATALOG: readonly DecorItem[] = [
     category: 'tabletop',
     allowedSlots: ['reading_nook', 'table_center', 'counter_corner'],
     emoji: '📚',
+    footprint: { w: 0.45, d: 0.45 },
   },
   {
     id: 'cat_plush',
@@ -150,6 +167,7 @@ export const DECOR_CATALOG: readonly DecorItem[] = [
     category: 'tabletop',
     allowedSlots: ['counter_corner', 'table_center', 'reading_nook'],
     emoji: '🐱',
+    footprint: { w: 0.4, d: 0.4 },
   },
   {
     id: 'poinsettia',
@@ -167,6 +185,7 @@ export const DECOR_CATALOG: readonly DecorItem[] = [
     ],
     seasonal: 'night',
     emoji: '🌺',
+    footprint: { w: 0.65, d: 0.65 },
   },
   {
     id: 'lantern_post',
@@ -177,6 +196,7 @@ export const DECOR_CATALOG: readonly DecorItem[] = [
     category: 'ground',
     allowedSlots: ['path_lantern_left', 'path_lantern_right', 'cottage_sign'],
     emoji: '🏮',
+    footprint: { w: 0.65, d: 0.65 },
   },
   {
     id: 'herb_rack',
@@ -187,6 +207,7 @@ export const DECOR_CATALOG: readonly DecorItem[] = [
     category: 'ground',
     allowedSlots: ['garden_edge_left', 'garden_edge_right'],
     emoji: '🌿',
+    footprint: { w: 1.0, d: 0.8 },
   },
   {
     id: 'flower_box',
@@ -197,6 +218,7 @@ export const DECOR_CATALOG: readonly DecorItem[] = [
     category: 'ground',
     allowedSlots: ['garden_edge_left', 'garden_edge_right', 'cottage_sign'],
     emoji: '🪻',
+    footprint: { w: 1.0, d: 0.75 },
   },
   {
     id: 'rug',
@@ -207,6 +229,7 @@ export const DECOR_CATALOG: readonly DecorItem[] = [
     category: 'ground',
     allowedSlots: ['patio_rug'],
     emoji: '🧶',
+    footprint: { w: 2.0, d: 1.4 },
   },
   {
     id: 'tea_sign',
@@ -217,6 +240,7 @@ export const DECOR_CATALOG: readonly DecorItem[] = [
     category: 'ground',
     allowedSlots: ['cottage_sign', 'path_lantern_right', 'path_lantern_left'],
     emoji: '🪧',
+    footprint: { w: 0.75, d: 0.6 },
   },
   {
     id: 'fairy_arch',
@@ -227,10 +251,11 @@ export const DECOR_CATALOG: readonly DecorItem[] = [
     category: 'arch',
     allowedSlots: ['garden_arch'],
     emoji: '✨',
+    footprint: { w: 1.4, d: 0.9 },
   },
 ] as const;
 
-export function getDecorById(id: DecorItemId | string): DecorItem | undefined {
+export function getDecorById(id: DecorItemId | string): DecorCatalogItem | undefined {
   return DECOR_CATALOG.find((item) => item.id === id);
 }
 
@@ -251,4 +276,47 @@ export function getValidAnchorsForDecor(decorId: DecorItemId): AnchorSlot[] {
   const item = getDecorById(decorId);
   if (!item) return [];
   return ANCHOR_SLOTS.filter((slot) => item.allowedSlots.includes(slot.id));
+}
+
+export function canPlaceDecor(
+  decorId: DecorItemId,
+  anchorId: AnchorSlotId,
+  placed: Partial<Record<AnchorSlotId, DecorItemId | null>>
+): PlaceDecorResult {
+  if (placed[anchorId]) {
+    return { ok: false, reason: 'occupied' };
+  }
+
+  const item = getDecorById(decorId);
+  const targetAnchor = getAnchorById(anchorId);
+  if (!item || !targetAnchor) {
+    return { ok: false, reason: 'occupied' };
+  }
+
+  const [tx, ty, tz] = targetAnchor.position;
+
+  for (const [otherIdRaw, otherDecorId] of Object.entries(placed)) {
+    if (!otherDecorId) continue;
+    const otherAnchorId = otherIdRaw as AnchorSlotId;
+    if (otherAnchorId === anchorId) continue;
+
+    const otherAnchor = getAnchorById(otherAnchorId);
+    const otherItem = getDecorById(otherDecorId);
+    if (!otherAnchor || !otherItem) continue;
+
+    const [ox, oy, oz] = otherAnchor.position;
+    // Ignore items on clearly separated vertical layers (e.g. hanging archway hooks vs ground)
+    if (Math.abs(ty - oy) >= 1.5) continue;
+
+    const overlapX =
+      Math.abs(tx - ox) < (item.footprint.w + otherItem.footprint.w) / 2;
+    const overlapZ =
+      Math.abs(tz - oz) < (item.footprint.d + otherItem.footprint.d) / 2;
+
+    if (overlapX && overlapZ) {
+      return { ok: false, reason: 'overlaps', withAnchorId: otherAnchorId };
+    }
+  }
+
+  return { ok: true };
 }

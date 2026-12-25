@@ -15,12 +15,6 @@ import {
   X,
 } from 'lucide-react';
 import { calmBand } from '../../lib/calm';
-import { getVisitorInfo } from '../../lib/cafeEngine';
-import {
-  getDrinkBaseMeta,
-  getDrinkModifierMeta,
-  getRecipeById,
-} from '../../lib/recipes';
 import { evaluateMilestones } from '../../lib/sleepEngine';
 import { type AmbienceMode, playTapSound } from '../../lib/sound';
 import { useSteepStore } from '../../store/useSteepStore';
@@ -28,14 +22,14 @@ import {
   BeanIcon,
   BreatheWindIcon,
   CalmLeafIcon,
-  DrinkCupSvg,
-  GuestPortraitSvg,
   NotesBookIcon,
   OwlPhoneIcon,
   SleepMoonIcon,
   StarBadgeIcon,
   StopwatchIcon,
 } from './CafeIcons';
+import { HintPill } from './HintPill';
+import { OrderStack } from './OrderStack';
 import { UI_ASSETS, UiAssetImg } from './UiAssetImg';
 import { CrCurrencyPill } from './UiPrimitives';
 
@@ -131,16 +125,6 @@ export function SteepHudOverlay({
     [cafeFlow.guests]
   );
 
-  const seatedUnorderedGuests = useMemo(
-    () => cafeFlow.guests.filter((g) => g.phase === 'seated_unordered'),
-    [cafeFlow.guests]
-  );
-
-  const walkingInGuests = useMemo(
-    () => cafeFlow.guests.filter((g) => g.phase === 'walking_in'),
-    [cafeFlow.guests]
-  );
-
   const activeQuizBellsCount = useMemo(
     () => hotel.rooms.filter((r) => r.floor >= 2 && r.quizBellActive).length,
     [hotel.rooms]
@@ -210,10 +194,13 @@ export function SteepHudOverlay({
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-2.5 sm:p-3.5">
+      {/* Top-center HintPill directly under the hotel bar */}
+      <HintPill message={owlToast} onDone={onDismissOwlToast} />
+
       {/* SINGLE-ROW NON-WRAPPING 3-ZONE TOP HUD (Zero wrapping on 1280×800) */}
       <div className="flex flex-nowrap items-start justify-between gap-2">
-        {/* TOP-LEFT (max-w-[34vw]): Compact Order Tickets / '?' Waiting Chips / Idle Hint */}
-        <div className="flex min-w-0 max-w-[34vw] flex-col items-start gap-1.5">
+        {/* TOP-LEFT (fixed 220px): Vertical OrderStack (max 3 + "+N more") or Idle Hint */}
+        <div className="flex w-[220px] shrink-0 flex-col items-start gap-1.5">
           {cafeFlow.mode === 'idle' && cameraViewMode === 'cafe' && (
             <button
               type="button"
@@ -227,165 +214,13 @@ export function SteepHudOverlay({
             </button>
           )}
 
-          {cafeFlow.mode !== 'idle' && seatedOrderedGuests.length > 0 && (
-            <div className="pointer-events-auto flex max-w-full items-start gap-1.5 overflow-x-auto pb-1">
-              {seatedOrderedGuests.map((guest) => {
-                const recipe = getRecipeById(guest.recipeId);
-                if (!recipe) return null;
-                const baseMeta = getDrinkBaseMeta(recipe.base);
-                const remainingRatio =
-                  guest.maxSec > 0
-                    ? Math.max(
-                        0,
-                        Math.min(1, 1 - guest.elapsedSec / guest.maxSec)
-                      )
-                    : 1;
-                const isRelax = cafeFlow.mode === 'relax';
-                const isLowPatience = !isRelax && remainingRatio < 0.2;
-                const isMidPatience =
-                  !isRelax && remainingRatio >= 0.2 && remainingRatio <= 0.5;
-                const barColor = isLowPatience
-                  ? 'bg-[#D47452]'
-                  : isMidPatience
-                    ? 'bg-[#F6C453]'
-                    : 'bg-[#6FB07B]';
-
-                return (
-                  <button
-                    key={guest.id}
-                    type="button"
-                    onClick={tap(() => onOpenBrewGuest(guest.id))}
-                    className={`cr-ticket group flex w-[148px] shrink-0 cursor-pointer flex-col text-left ${
-                      isLowPatience ? 'animate-patience-pulse' : ''
-                    }`}
-                  >
-                    {/* Thick top patience bar */}
-                    <div className="h-2.5 w-full overflow-hidden border-b-2 border-[#4A3525] bg-[#EDE2CE]">
-                      {isRelax ? (
-                        <div
-                          className="animate-cozy-flow h-full w-full"
-                          style={{
-                            backgroundImage:
-                              'linear-gradient(90deg, #6FB07B, #F6C453, #6FB07B)',
-                          }}
-                        />
-                      ) : (
-                        <div
-                          className={`h-full transition-all duration-300 ${barColor}`}
-                          style={{
-                            width: `${Math.round(remainingRatio * 100)}%`,
-                          }}
-                        />
-                      )}
-                    </div>
-
-                    {/* Upper Tier: Portrait + Drink + +1m badge + Recipe name */}
-                    <div className="flex flex-col gap-0.5 px-2 pt-1.5 pb-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <div className="flex items-center gap-1">
-                          <GuestPortraitSvg
-                            visitorId={guest.visitorId}
-                            size={28}
-                            className="shrink-0"
-                          />
-                          <DrinkCupSvg
-                            base={recipe.base}
-                            size={28}
-                            className="shrink-0"
-                          />
-                        </div>
-                        {guest.patienceTier === 'patient' && (
-                          <span
-                            title="Patient woodland friend (+1 extra minute)"
-                            className="inline-flex shrink-0 items-center rounded-full border-[1.6px] border-[#4A3525] bg-[#FFF1B8] px-1.5 py-0.2 text-[9px] font-black text-[#4A3525]"
-                          >
-                            +1m
-                          </span>
-                        )}
-                      </div>
-                      <div className="font-display truncate text-[11px] font-bold text-[#4A3525]">
-                        {recipe.name}
-                      </div>
-                    </div>
-
-                    {/* Lower Tier: Ingredient-dot tray */}
-                    <div className="flex flex-wrap items-center gap-1 border-t-2 border-dashed border-[#4A3525]/25 bg-[#F7EFE0] px-2 py-1">
-                      <span
-                        title={`Base: ${baseMeta.label}`}
-                        className="h-3 w-3 rounded-full border-[1.6px] border-[#4A3525]"
-                        style={{ backgroundColor: baseMeta.colorHex }}
-                      />
-                      {recipe.modifiers.map((modId) => {
-                        const mod = getDrinkModifierMeta(modId);
-                        return (
-                          <span
-                            key={modId}
-                            title={mod.label}
-                            className="inline-flex h-4 min-w-4 items-center justify-center rounded-full border border-[#4A3525]/60 bg-[#FFFDF7] px-0.5 text-[9px] leading-none"
-                          >
-                            {mod.emoji}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Compact Seated Unordered '?' Chips */}
-          {cafeFlow.mode !== 'idle' && seatedUnorderedGuests.length > 0 && (
-            <div className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5">
-              {seatedUnorderedGuests.map((guest) => {
-                const info = getVisitorInfo(guest.visitorId);
-                return (
-                  <button
-                    key={guest.id}
-                    type="button"
-                    onClick={tap(() => onClickSeatedGuest(guest.id))}
-                    className="ac-pill-btn animate-patience-pulse inline-flex max-w-full cursor-pointer items-center gap-1.5 bg-[#FFF1B8] px-2.5 py-1 text-[11px] font-extrabold text-[#4A3525]"
-                  >
-                    <span className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border-[1.8px] border-[#4A3525] bg-[#F6C453] text-[10px] font-black text-[#4A3525]">
-                      ?
-                    </span>
-                    <GuestPortraitSvg
-                      visitorId={guest.visitorId}
-                      size={20}
-                      className="shrink-0"
-                    />
-                    <span className="truncate">
-                      {info.name.split(' ')[0]} · Take Order
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Subtle Walking-In Chips */}
-          {cafeFlow.mode !== 'idle' && walkingInGuests.length > 0 && (
-            <div className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1">
-              {walkingInGuests.map((guest) => {
-                const info = getVisitorInfo(guest.visitorId);
-                return (
-                  <div
-                    key={guest.id}
-                    className="cafe-pill inline-flex max-w-full items-center gap-1 bg-[#FFFBF0]/92 px-2 py-0.5 text-[10px] font-extrabold text-[#4A3525]"
-                  >
-                    <GuestPortraitSvg
-                      visitorId={guest.visitorId}
-                      size={18}
-                      className="shrink-0"
-                    />
-                    <span className="truncate">
-                      {info.name.split(' ')[0]} walking in…
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <OrderStack
+            guests={cafeFlow.guests}
+            mode={cafeFlow.mode}
+            soundEnabled={soundEnabled}
+            onClickSeatedGuest={onClickSeatedGuest}
+            onOpenBrewGuest={onOpenBrewGuest}
+          />
 
           {/* Active Focus Sip Resume Pill */}
           {focusSip && (
@@ -799,7 +634,7 @@ export function SteepHudOverlay({
         </div>
       </div>
 
-      {/* CENTER-LOWER FLOATING ALERTS: Carrying Cup Banner + Fleeting Owl Toast */}
+      {/* CENTER-LOWER FLOATING ALERTS: Carrying Cup Banner */}
       <div className="flex flex-col items-center gap-2">
         {carryingCup && (
           <button
@@ -813,28 +648,6 @@ export function SteepHudOverlay({
               <strong>{carryingCup.guestName}&apos;s</strong> table to deliver!
             </span>
           </button>
-        )}
-
-        {owlToast && (
-          <div className="pointer-events-auto mx-auto max-w-md animate-pop-in">
-            <div className="ac-card flex items-start gap-2.5 bg-[#FFFBF0]/96 px-4 py-2.5 text-xs font-semibold text-[#4A3525]">
-              <span
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#4A3525] bg-[#FFF1B8] text-sm"
-                aria-hidden="true"
-              >
-                🦉
-              </span>
-              <p className="flex-1 pt-0.5 leading-relaxed">{owlToast}</p>
-              <button
-                type="button"
-                onClick={onDismissOwlToast}
-                aria-label="Dismiss tip"
-                className="cursor-pointer rounded-full p-1 text-[#7D6452] hover:bg-[#F7EFE0] hover:text-[#4A3525]"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
         )}
       </div>
 

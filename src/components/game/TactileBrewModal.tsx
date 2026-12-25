@@ -514,7 +514,7 @@ export function TactileBrewModal({
                           )}
                         </div>
 
-                        {/* Illustrated Warm Wooden Countertop & Ceramic Coaster Backdrop */}
+                        {/* Illustrated Warm Wooden Countertop Backdrop */}
                         <div className="relative mt-2 overflow-hidden rounded-2xl border-2 border-[#4A3525] bg-gradient-to-b from-[#FBF4E4] via-[#F3E4CB] to-[#D8AE7E] px-3 pt-2 pb-3 shadow-[inset_0_2px_0_rgba(255,255,255,0.75)]">
                           {/* Wood grain countertop ledge */}
                           <div
@@ -524,11 +524,6 @@ export function TactileBrewModal({
                               backgroundImage:
                                 'repeating-linear-gradient(0deg, rgba(74,53,37,0.08) 0px, rgba(74,53,37,0.08) 2px, transparent 2px, transparent 8px)',
                             }}
-                          />
-                          {/* Ceramic coaster oval under the cup */}
-                          <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute bottom-3 left-1/2 h-5 w-44 -translate-x-1/2 rounded-full border-2 border-[#4A3525]/55 bg-[#FFFBF0] shadow-[0_2px_0_rgba(74,53,37,0.22)]"
                           />
                           <div className="relative z-10">
                             <LiveCupPreview

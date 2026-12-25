@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Eraser, Hammer, Moon, Store, X } from 'lucide-react';
-import { DECOR_CATALOG, getDecorById } from '../../lib/decorCatalog';
+import {
+  canPlaceDecor,
+  DECOR_CATALOG,
+  getAnchorById,
+  getDecorById,
+  getValidAnchorsForDecor,
+} from '../../lib/decorCatalog';
 import { playDecorPlace, playTapSound } from '../../lib/sound';
 import { useSteepStore } from '../../store/useSteepStore';
 import type {
@@ -62,6 +68,7 @@ export function BuildModeBar({
   const ownedDecorIds = useSteepStore((s) => s.ownedDecorIds);
   const placedDecor = useSteepStore((s) => s.placedDecor);
   const soundEnabled = useSteepStore((s) => s.soundEnabled);
+  const placeDecorAtAnchor = useSteepStore((s) => s.placeDecorAtAnchor);
 
   const placedSet = new Set(Object.values(placedDecor).filter(Boolean));
   const ownedItems = ownedDecorIds
@@ -69,6 +76,50 @@ export function BuildModeBar({
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
   const selectedItem = selectedDecorId ? getDecorById(selectedDecorId) : null;
+  const validAnchors = selectedItem
+    ? getValidAnchorsForDecor(selectedItem.id)
+    : [];
+
+  const [hoveredAnchorId, setHoveredAnchorId] = useState<AnchorSlotId | null>(
+    null
+  );
+  const [selectedAnchorId, setSelectedAnchorId] = useState<AnchorSlotId | null>(
+    null
+  );
+
+  useEffect(() => {
+    setHoveredAnchorId(null);
+    setSelectedAnchorId(validAnchors[0]?.id ?? null);
+  }, [selectedDecorId]);
+
+  const previewAnchorId = hoveredAnchorId ?? selectedAnchorId;
+  const previewAnchor = previewAnchorId
+    ? getAnchorById(previewAnchorId)
+    : undefined;
+  const placementCheck =
+    selectedItem && previewAnchorId
+      ? canPlaceDecor(selectedItem.id, previewAnchorId, placedDecor)
+      : null;
+
+  const invalidReason =
+    placementCheck && !placementCheck.ok
+      ? placementCheck.reason === 'occupied'
+        ? 'Slot occupied'
+        : `Overlaps ${
+            placementCheck.withAnchorId
+              ? (getAnchorById(placementCheck.withAnchorId)?.label ??
+                placementCheck.withAnchorId)
+              : 'neighbor'
+          }`
+      : null;
+
+  const handleConfirmPlace = () => {
+    if (!selectedItem || !previewAnchorId || !placementCheck?.ok) return;
+    const placedOk = placeDecorAtAnchor(previewAnchorId, selectedItem.id);
+    if (placedOk) {
+      playDecorPlace(soundEnabled);
+    }
+  };
 
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2.5 p-3 sm:p-4">
@@ -76,10 +127,89 @@ export function BuildModeBar({
         <Hammer className="h-4 w-4 text-[#F6C453]" />
         <span>
           {selectedItem
-            ? `Placing ${selectedItem.emoji} ${selectedItem.name} — Tap a glowing ${CATEGORY_LABEL[selectedItem.category].toLowerCase()} anchor ring on the Hotel terrace!`
+            ? `Placing ${selectedItem.emoji} ${selectedItem.name} — Pick a ${CATEGORY_LABEL[selectedItem.category].toLowerCase()} anchor slot below or tap a glowing ring!`
             : 'Remove Mode — Tap any occupied anchor ring on the Hotel terrace to clear it.'}
         </span>
       </div>
+
+      {/* Ghost preview & anchor placement bar when placing a decor item */}
+      {selectedItem && validAnchors.length > 0 && (
+        <div
+          className={`pointer-events-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-2 rounded-2xl border-[2.5px] px-3.5 py-2 shadow-[0_4px_0_rgba(74,53,37,0.22)] transition-colors ${
+            placementCheck && !placementCheck.ok
+              ? 'border-[#D96B52] bg-[#FCE4DF]/96 text-[#8E2A1B]'
+              : 'border-[#4A3525] bg-[#FFFBF0]/96 text-[#4A3525]'
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Ghost preview badge */}
+            <span
+              aria-label={
+                placementCheck && !placementCheck.ok
+                  ? 'Invalid placement ghost preview'
+                  : 'Valid placement ghost preview'
+              }
+              className={`inline-flex items-center gap-1.5 rounded-xl border-2 border-dashed px-2.5 py-1 text-xs font-extrabold ${
+                placementCheck && !placementCheck.ok
+                  ? 'border-[#D96B52] bg-[#D96B52]/20 text-[#8E2A1B]'
+                  : 'border-[#6A9C78] bg-[#6A9C78]/15 text-[#245130]'
+              }`}
+            >
+              <span className="opacity-80" aria-hidden="true">
+                {selectedItem.emoji}
+              </span>
+              <span>
+                {previewAnchor ? previewAnchor.label : 'Choose slot'} (
+                {selectedItem.footprint.w}m × {selectedItem.footprint.d}m)
+              </span>
+            </span>
+
+            {validAnchors.map((slot) => {
+              const check = canPlaceDecor(selectedItem.id, slot.id, placedDecor);
+              const isSelectedSlot = previewAnchorId === slot.id;
+              return (
+                <button
+                  key={slot.id}
+                  type="button"
+                  onMouseEnter={() => setHoveredAnchorId(slot.id)}
+                  onMouseLeave={() => setHoveredAnchorId(null)}
+                  onClick={() => {
+                    playTapSound(soundEnabled);
+                    setSelectedAnchorId(slot.id);
+                  }}
+                  className={`cursor-pointer rounded-full border-2 px-2.5 py-0.5 text-[11px] font-extrabold transition-colors ${
+                    !check.ok
+                      ? isSelectedSlot
+                        ? 'border-[#D96B52] bg-[#D96B52] text-[#FFFBF0]'
+                        : 'border-[#D96B52]/60 bg-[#FCE4DF] text-[#8E2A1B]'
+                      : isSelectedSlot
+                        ? 'border-[#4A3525] bg-[#6A9C78] text-[#FFFBF0]'
+                        : 'border-[#4A3525]/40 bg-[#FFFDF7] text-[#4A3525] hover:border-[#4A3525]'
+                  }`}
+                >
+                  {slot.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {invalidReason && (
+              <span className="text-[11px] font-extrabold text-[#B23A22]">
+                {invalidReason}
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={!placementCheck?.ok}
+              onClick={handleConfirmPlace}
+              className="ac-pill-btn cursor-pointer bg-[#6A9C78] px-3.5 py-1 text-xs font-extrabold text-[#FFFBF0] disabled:cursor-not-allowed disabled:bg-[#D96B52]/40 disabled:text-[#8E2A1B]"
+            >
+              Place
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="ac-panel pattern-cafe-beans pointer-events-auto flex w-full max-w-4xl flex-col gap-2.5 p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
