@@ -10,6 +10,7 @@ import { WOODLAND_VISITORS, getVisitorInfo } from './cafeEngine';
 import { DRINK_RECIPES, getRecipeById } from './recipes';
 
 export const REVIEW_SHIFT_DURATION_SEC = 240;
+export const WRONG_ANSWER_TIP_MULTIPLIER = 0.6;
 export const REGULAR_PATIENCE_SEC = 120;
 export const FULL_REWARD_CUTOFF_REGULAR = 90;
 export const PATIENT_PATIENCE_SEC = 180;
@@ -26,6 +27,12 @@ export const REVIEW_NO_SPAWN_TAIL_SEC = 12;
 
 export const TABLE_INDICES: readonly (0 | 1 | 2)[] = [0, 1, 2] as const;
 
+export type OrderQuizResult = 'correct' | 'wrong' | 'skipped';
+
+export type CafeFlowGuest = ActiveGuestOrder & {
+  orderQuizResult?: OrderQuizResult;
+};
+
 export interface CafeFlowState {
   mode: ShiftMode;
   dayNumber: number;
@@ -33,7 +40,7 @@ export interface CafeFlowState {
   /** 240 in 'review' mode, 0 in 'relax' or 'idle' (untimed) */
   shiftDurationSec: number;
   isComplete: boolean;
-  guests: ActiveGuestOrder[];
+  guests: CafeFlowGuest[];
   unlockedRecipeIds: string[];
   nextSpawnInSec: number;
   spawnCounter: number;
@@ -266,7 +273,8 @@ export function spawnGuestAtBottom(
  */
 export function takeGuestOrder(
   state: CafeFlowState,
-  guestId: string
+  guestId: string,
+  orderQuizResult: OrderQuizResult = 'skipped'
 ): CafeFlowState {
   const idx = state.guests.findIndex((g) => g.id === guestId);
   if (idx === -1) return state;
@@ -279,6 +287,7 @@ export function takeGuestOrder(
     phase: 'seated_ordered',
     phaseElapsedSec: 0,
     elapsedSec: 0,
+    orderQuizResult,
   };
 
   return {
@@ -292,10 +301,14 @@ export function takeGuestOrder(
  * - 100% in full reward window (<= 90s regular, <= 120s patient) or in 'relax' mode
  * - 50% in late window (final 30s regular, final 60s patient)
  * - 0 on timeout
+ * - Multiplies by WRONG_ANSWER_TIP_MULTIPLIER (0.6) when orderQuizResult === 'wrong'
  */
 export function computeGuestBeans(
   baseBeans: number,
-  guest: Pick<ActiveGuestOrder, 'elapsedSec' | 'maxSec' | 'fullRewardSec' | 'phase'>,
+  guest: Pick<
+    CafeFlowGuest,
+    'elapsedSec' | 'maxSec' | 'fullRewardSec' | 'phase' | 'orderQuizResult'
+  >,
   mode: ShiftMode
 ): GuestBeansComputation {
   const safeBase = Math.max(0, Math.round(baseBeans));
@@ -304,8 +317,15 @@ export function computeGuestBeans(
     return { beans: 0, tier: 'timeout' };
   }
 
+  const applyQuizMultiplier = (beans: number): number => {
+    if (guest.orderQuizResult === 'wrong' && beans > 0) {
+      return Math.max(1, Math.round(beans * WRONG_ANSWER_TIP_MULTIPLIER));
+    }
+    return beans;
+  };
+
   if (mode === 'relax') {
-    return { beans: safeBase, tier: 'full' };
+    return { beans: applyQuizMultiplier(safeBase), tier: 'full' };
   }
 
   if (guest.elapsedSec >= guest.maxSec) {
@@ -313,11 +333,11 @@ export function computeGuestBeans(
   }
 
   if (guest.elapsedSec <= guest.fullRewardSec) {
-    return { beans: safeBase, tier: 'full' };
+    return { beans: applyQuizMultiplier(safeBase), tier: 'full' };
   }
 
   const lateBeans = safeBase > 0 ? Math.max(1, Math.round(baseBeans * 0.5)) : 0;
-  return { beans: lateBeans, tier: 'late' };
+  return { beans: applyQuizMultiplier(lateBeans), tier: 'late' };
 }
 
 /**

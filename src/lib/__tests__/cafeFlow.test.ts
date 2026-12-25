@@ -8,6 +8,7 @@ import {
   SIP_DELIGHT_SEC,
   WALK_IN_DURATION_SEC,
   WALK_OUT_DURATION_SEC,
+  WRONG_ANSWER_TIP_MULTIPLIER,
   buildShiftSummary,
   computeGuestBeans,
   createInitialCafeFlowState,
@@ -248,5 +249,46 @@ describe('cafeFlow simulation engine (v5 order-taking & cup delivery)', () => {
     expect(summary.starsEarned).toBe(1);
     expect(summary.beansEarned).toBe(0);
     expect(summary.walkOuts).toBe(4);
+  });
+
+  it('wrong answer pays 60%', () => {
+    expect(WRONG_ANSWER_TIP_MULTIPLIER).toBe(0.6);
+    let state = createInitialCafeFlowState('review', ['chamomile-honey'], 1);
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'hedgehog' });
+    state = stepShiftSimulation(state, WALK_IN_DURATION_SEC + 0.1, { paused: false });
+    const guestId = state.guests[0].id;
+
+    state = takeGuestOrder(state, guestId, 'wrong');
+    expect(state.guests[0].orderQuizResult).toBe('wrong');
+
+    const prepared = prepareCupForGuest(state, guestId, MOCK_PERFECT_BREW);
+    expect(prepared?.beansAwarded).toBe(15); // 25 * 0.6
+  });
+
+  it('correct pays 100%', () => {
+    let state = createInitialCafeFlowState('review', ['chamomile-honey'], 1);
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'hedgehog' });
+    state = stepShiftSimulation(state, WALK_IN_DURATION_SEC + 0.1, { paused: false });
+    const guestId = state.guests[0].id;
+
+    state = takeGuestOrder(state, guestId, 'correct');
+    expect(state.guests[0].orderQuizResult).toBe('correct');
+
+    const prepared = prepareCupForGuest(state, guestId, MOCK_PERFECT_BREW);
+    expect(prepared?.beansAwarded).toBe(25);
+  });
+
+  it('skips quiz when pool empty', () => {
+    let state = createInitialCafeFlowState('review', ['chamomile-honey'], 1);
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'hedgehog' });
+    state = stepShiftSimulation(state, WALK_IN_DURATION_SEC + 0.1, { paused: false });
+    const guestId = state.guests[0].id;
+
+    state = takeGuestOrder(state, guestId, 'skipped');
+    expect(state.guests[0].phase).toBe('seated_ordered');
+    expect(state.guests[0].orderQuizResult).toBe('skipped');
+
+    const prepared = prepareCupForGuest(state, guestId, MOCK_PERFECT_BREW);
+    expect(prepared?.beansAwarded).toBe(25);
   });
 });

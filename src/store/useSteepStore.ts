@@ -32,12 +32,15 @@ import type {
   CarryingCupState,
   DailyPlanState,
   DailySleepHoursBucket,
+  NoteQuizQuestion,
   StudyQaCard,
 } from '../types/quiz';
 import { computeCafeLevel, evaluateBrewCraft } from '../lib/cafeEngine';
 import {
   type CafeFlowState,
   type GuestRewardTier,
+  type OrderQuizResult,
+  WRONG_ANSWER_TIP_MULTIPLIER,
   buildShiftSummary,
   createInitialCafeFlowState,
   deliverCupToGuest,
@@ -50,6 +53,7 @@ import {
   HOTEL_QUIZ_BASE_BEANS,
   HOTEL_QUIZ_CALM_BOOST,
   buildHotelRoom as buildHotelRoomInEngine,
+  checkInHotelGuest as checkInHotelGuestInEngine,
   computeHotelBuffs,
   computeHotelStars,
   computeMorningHotelBonus,
@@ -62,7 +66,11 @@ import {
   unlockNextFloor as unlockNextFloorInEngine,
   upgradeHotelRoom as upgradeHotelRoomInEngine,
 } from '../lib/hotelEngine';
+import { loadModuleBlob } from '../lib/moduleStorage';
 import { extractAllQuizQuestions } from '../lib/noteQuizEngine';
+import { extractPdfText } from '../lib/pdfText';
+import { buildModuleQuestions } from '../lib/quizClient';
+import { recordAnswer, type QuizStat } from '../lib/reviewScheduler';
 import {
   DEFAULT_SLEEP_SETTINGS,
   SLEEP_CHECKIN_BEANS,
@@ -229,6 +237,9 @@ export function createV5Slices(
     studyNotes: [] as StudyNote[],
     readNoteIds: [] as string[],
     totalNotesRead: 0,
+    moduleQuestions: {} as Record<string, NoteQuizQuestion[]>,
+    moduleTextless: {} as Record<string, boolean>,
+    quizStats: {} as Record<string, QuizStat>,
 
     sleepSettings: { ...DEFAULT_SLEEP_SETTINGS } satisfies SleepSettings,
     sleepCheckIns: [] as SleepCheckIn[],
@@ -460,6 +471,7 @@ export interface ServeActiveGuestResult {
   beansAwarded: number;
   rewardTier: GuestRewardTier;
   wantsHotelStay: boolean;
+  hotelFull?: boolean;
 }
 
 export interface CompleteMorningRitualInput {
@@ -539,6 +551,9 @@ export interface SteepStoreState {
   studyNotes: StudyNote[];
   readNoteIds: string[];
   totalNotesRead: number;
+  moduleQuestions: Record<string, NoteQuizQuestion[]>;
+  moduleTextless: Record<string, boolean>;
+  quizStats: Record<string, QuizStat>;
 
   // Sleep & Curfew state
   sleepSettings: SleepSettings;
@@ -578,7 +593,7 @@ export interface SteepStoreState {
   // ─── Café Shift & Physical Order-Taking / Cup Delivery Actions ─────
   startCafeShift: (mode: 'review' | 'relax') => void;
   tickCafeShift: (deltaSec: number, paused: boolean) => void;
-  takeGuestOrder: (guestId: string) => void;
+  takeGuestOrder: (guestId: string, orderQuizResult?: OrderQuizResult) => void;
   pickUpBrewedCup: (
     guestId: string,
     chosenBase: DrinkBaseId,
@@ -601,9 +616,14 @@ export interface SteepStoreState {
     beansAwarded: number;
     calmDelta: number;
   };
+  generateModuleQuestions: (
+    moduleId: string
+  ) => Promise<{ count: number; textless: boolean }>;
+  recordQuizAnswer: (qid: string, correct: boolean) => void;
 
   // ─── Steepy Hotel Actions ──────────────────────────────────────────
   tickHotelSimulation: (deltaSec: number, paused: boolean) => void;
+  checkInHotelGuest: (guestId: string) => { ok: boolean };
   buildHotelRoom: (
     roomId: string,
     type: BuildableHotelRoomType
@@ -617,7 +637,10 @@ export interface SteepStoreState {
   ) => { ok: boolean; reason?: string };
   unlockHotelFloor: () => { ok: boolean; floor: number };
   hireHotelStaff: (staffId: HotelStaffId) => boolean;
-  fluffHotelRoom: (roomId: string) => { ok: boolean; beansEarned: number };
+  fluffHotelRoom: (
+    roomId: string,
+    options?: { wrongQuizAnswer?: boolean }
+  ) => { ok: boolean; beansEarned: number };
   setHotelSpeed: (speed: 0 | 1 | 2) => void;
   renameHotel: (name: string) => void;
 
@@ -1006,9 +1029,9 @@ export const useSteepStore = create<SteepStoreState>()(
         }
       },
 
-      takeGuestOrder: (guestId) =>
+      takeGuestOrder: (guestId, orderQuizResult = 'skipped') =>
         set((state) => ({
-          cafeFlow: takeGuestOrderInFlow(state.cafeFlow, guestId),
+          cafeFlow: takeGuestOrderInFlow(state.cafeFlow, guestId, orderQuizResult),
         })),
 
       pickUpBrewedCup: (guestId, chosenBase, steepFill01, chosenModifiers) => {
@@ -1083,6 +1106,8 @@ export const useSteepStore = create<SteepStoreState>()(
           state.customerEventId ?? pickCustomer(state.taskOrders, new Date());
 
         let nextHotel = state.hotel;
+        let sentToHotel = false;
+        let hotelFull = false;
         if (outcome.wantsHotelStay) {
           const sent = sendCafeGuestToHotel(
             state.hotel,
@@ -1091,6 +1116,9 @@ export const useSteepStore = create<SteepStoreState>()(
           );
           if (sent.ok) {
             nextHotel = sent.hotel;
+            sentToHotel = true;
+          } else {
+            hotelFull = true;
           }
         }
 
@@ -1121,7 +1149,8 @@ export const useSteepStore = create<SteepStoreState>()(
           brewResult: cup.brewResult,
           beansAwarded: outcome.beansAwarded,
           rewardTier: outcome.rewardTier,
-          wantsHotelStay: outcome.wantsHotelStay,
+          wantsHotelStay: sentToHotel,
+          hotelFull,
         };
       },
 
@@ -1210,10 +1239,61 @@ export const useSteepStore = create<SteepStoreState>()(
         return { beansAwarded, calmDelta };
       },
 
+      generateModuleQuestions: async (moduleId) => {
+        const mod = get().shelf.find((m) => m.id === moduleId);
+        if (!mod) return { count: 0, textless: false };
+        try {
+          const blob = await loadModuleBlob(moduleId);
+          if (!blob) {
+            set((state) => ({
+              moduleQuestions: { ...state.moduleQuestions, [moduleId]: [] },
+              moduleTextless: { ...state.moduleTextless, [moduleId]: true },
+            }));
+            return { count: 0, textless: true };
+          }
+          const buffer = await blob.arrayBuffer();
+          const pages = await extractPdfText(buffer);
+          if (pages.length === 0) {
+            set((state) => ({
+              moduleQuestions: { ...state.moduleQuestions, [moduleId]: [] },
+              moduleTextless: { ...state.moduleTextless, [moduleId]: true },
+            }));
+            return { count: 0, textless: true };
+          }
+          const questions = await buildModuleQuestions(mod.name, pages);
+          set((state) => ({
+            moduleQuestions: {
+              ...state.moduleQuestions,
+              [moduleId]: questions,
+            },
+            moduleTextless: {
+              ...state.moduleTextless,
+              [moduleId]: false,
+            },
+          }));
+          return { count: questions.length, textless: false };
+        } catch {
+          set((state) => ({
+            moduleQuestions: { ...state.moduleQuestions, [moduleId]: [] },
+            moduleTextless: { ...state.moduleTextless, [moduleId]: true },
+          }));
+          return { count: 0, textless: true };
+        }
+      },
+
+      recordQuizAnswer: (qid, correct) =>
+        set((state) => ({
+          quizStats: recordAnswer(state.quizStats, qid, correct),
+        })),
+
       // ─── Steepy Hotel Actions ────────────────────────────────────────
       tickHotelSimulation: (deltaSec, paused) => {
         const state = get();
+        const hasPdfQuestions = Object.values(state.moduleQuestions).some(
+          (qs) => qs.length > 0
+        );
         const hasQuizMaterial =
+          hasPdfQuestions ||
           extractAllQuizQuestions(state.studyNotes, state.taskOrders).length > 0;
         const outcome = stepHotelSimulation(state.hotel, deltaSec, {
           paused,
@@ -1233,6 +1313,17 @@ export const useSteepStore = create<SteepStoreState>()(
           beans: state.beans + outcome.beansEarned,
           calm: Math.min(100, state.calm + outcome.calmDelta),
         });
+      },
+
+      checkInHotelGuest: (guestId) => {
+        const state = get();
+        const res = checkInHotelGuestInEngine(state.hotel, guestId);
+        if (!res.ok) return { ok: false };
+        set({
+          hotel: res.hotel,
+          cafeStars: res.hotel.stars,
+        });
+        return { ok: true };
       },
 
       buildHotelRoom: (roomId, type) => {
@@ -1306,15 +1397,19 @@ export const useSteepStore = create<SteepStoreState>()(
         return true;
       },
 
-      fluffHotelRoom: (roomId) => {
+      fluffHotelRoom: (roomId, options) => {
         const state = get();
         const res = fluffHotelRoomInEngine(state.hotel, roomId, Date.now());
         if (!res.ok) return { ok: false, beansEarned: 0 };
+        const beansEarned =
+          options?.wrongQuizAnswer && res.beansEarned > 0
+            ? Math.max(1, Math.round(res.beansEarned * WRONG_ANSWER_TIP_MULTIPLIER))
+            : res.beansEarned;
         set({
           hotel: res.hotel,
-          beans: state.beans + res.beansEarned,
+          beans: state.beans + beansEarned,
         });
-        return { ok: true, beansEarned: res.beansEarned };
+        return { ok: true, beansEarned };
       },
 
       setHotelSpeed: (speed) =>
@@ -1658,13 +1753,21 @@ export const useSteepStore = create<SteepStoreState>()(
         })),
 
       removeModule: (moduleId) =>
-        set((state) => ({
-          shelf: state.shelf.filter((m) => m.id !== moduleId),
-          taskOrders: state.taskOrders.map((o) =>
-            o.moduleId === moduleId ? withoutModule(o) : o
-          ),
-          focusSip: state.focusSip?.moduleId === moduleId ? null : state.focusSip,
-        })),
+        set((state) => {
+          const nextModuleQuestions = { ...state.moduleQuestions };
+          delete nextModuleQuestions[moduleId];
+          const nextModuleTextless = { ...state.moduleTextless };
+          delete nextModuleTextless[moduleId];
+          return {
+            shelf: state.shelf.filter((m) => m.id !== moduleId),
+            moduleQuestions: nextModuleQuestions,
+            moduleTextless: nextModuleTextless,
+            taskOrders: state.taskOrders.map((o) =>
+              o.moduleId === moduleId ? withoutModule(o) : o
+            ),
+            focusSip: state.focusSip?.moduleId === moduleId ? null : state.focusSip,
+          };
+        }),
 
       completeTask: (eventId) => {
         const state = get();

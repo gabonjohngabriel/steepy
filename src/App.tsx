@@ -78,7 +78,7 @@ function isTypingElement(target: EventTarget | null): boolean {
 }
 
 interface ActiveQuizState {
-  mode: 'cafe_order' | 'hotel_bell';
+  mode: 'cafe_order' | 'hotel_bell' | 'hotel_fluff';
   guestId?: string;
   roomId?: string;
   visitorId: VisitorId;
@@ -103,6 +103,8 @@ export function App() {
   const shiftQuizBonusBeans = useSteepStore((s) => s.shiftQuizBonusBeans);
   const studyNotes = useSteepStore((s) => s.studyNotes);
   const taskOrders = useSteepStore((s) => s.taskOrders);
+  const moduleQuestions = useSteepStore((s) => s.moduleQuestions);
+  const quizStats = useSteepStore((s) => s.quizStats);
   const sleepSettings = useSteepStore((s) => s.sleepSettings);
   const simulateBedtimeLock = useSteepStore((s) => s.simulateBedtimeLock);
   const lightingMode = useSteepStore((s) => s.lightingMode);
@@ -130,6 +132,7 @@ export function App() {
   const deliverCarriedCup = useSteepStore((s) => s.deliverCarriedCup);
   const recordQuizResult = useSteepStore((s) => s.recordQuizResult);
   const fluffHotelRoom = useSteepStore((s) => s.fluffHotelRoom);
+  const checkInHotelGuest = useSteepStore((s) => s.checkInHotelGuest);
   const startCafeShift = useSteepStore((s) => s.startCafeShift);
   const dismissShiftSummary = useSteepStore((s) => s.dismissShiftSummary);
   const loadFinalsWeekDemo = useSteepStore((s) => s.loadFinalsWeekDemo);
@@ -246,7 +249,7 @@ export function App() {
   const [teleportToCounterTick, setTeleportToCounterTick] = useState(0);
   const [notesOpen, setNotesOpen] = useState(false);
   const [notesInitialTab, setNotesInitialTab] = useState<
-    'study' | 'pdfs' | 'calm'
+    'study' | 'pdfs' | 'practice' | 'calm'
   >('study');
   const [notesPickEventId, setNotesPickEventId] = useState<string | null>(null);
   const [sipPanelOpen, setSipPanelOpen] = useState(false);
@@ -368,6 +371,26 @@ export function App() {
     }
   }, [isBedtimeLocked, cafeFlow.mode, carryingCup, openBrewForGuest]);
 
+  const allModuleQuestions = useMemo(
+    () => Object.values(moduleQuestions).flat(),
+    [moduleQuestions]
+  );
+
+  const handleInteractHotelDesk = useCallback(() => {
+    const waiting = hotel.guests.find((g) => g.phase === 'awaiting_checkin');
+    if (!waiting) {
+      setOwlToast('No guests waiting at the front desk right now.');
+      return;
+    }
+    const res = checkInHotelGuest(waiting.id);
+    if (res.ok) {
+      playOrderDelight(soundEnabled);
+      setOwlToast(
+        `Checked in ${waiting.name}! They're riding the lift to their room.`
+      );
+    }
+  }, [hotel.guests, checkInHotelGuest, soundEnabled]);
+
   const handleClickSeatedGuest = useCallback(
     (guestId: string) => {
       const guest = cafeFlow.guests.find((g) => g.id === guestId);
@@ -378,30 +401,45 @@ export function App() {
         const res = deliverCarriedCup(guestId);
         if (res) {
           playOrderDelight(soundEnabled);
-          setOwlToast(
-            res.wantsHotelStay
-              ? `Served ${guest.visitorName} (+${res.beansAwarded} Beans)! They headed upstairs to Steepy Hotel!`
-              : `Served ${guest.visitorName} (+${res.beansAwarded} Beans)! ${res.brewResult.feedbackLine}`
-          );
+          if (res.hotelFull) {
+            setOwlToast('Hotel full — build or tidy a room');
+          } else if (res.wantsHotelStay) {
+            setOwlToast(
+              `Served ${guest.visitorName} (+${res.beansAwarded} Beans)! They walked to the front desk to check in!`
+            );
+          } else {
+            setOwlToast(
+              `Served ${guest.visitorName} (+${res.beansAwarded} Beans)! ${res.brewResult.feedbackLine}`
+            );
+          }
         }
         return;
       }
 
-      // 2. Taking order from a newly seated guest (optional strict Note/Schedule quiz)
+      // 2. Taking order from a newly seated guest (Review Mode asks a quiz when pool is non-empty)
       if (guest.phase === 'seated_unordered') {
         const recipe = getRecipeById(guest.recipeId);
-        const shouldQuiz = cafeFlow.mode === 'review' && Math.random() < 0.65;
-        const question = shouldQuiz
-          ? pickRandomQuizQuestion(
-              studyNotes,
-              taskOrders,
-              Math.random,
-              recentQuizIds
-            )
-          : null;
-        if (question) {
-          setRecentQuizIds((prev) => [...prev.slice(-8), question.id]);
+        const question =
+          cafeFlow.mode === 'review'
+            ? pickRandomQuizQuestion(
+                studyNotes,
+                taskOrders,
+                Math.random,
+                recentQuizIds,
+                allModuleQuestions,
+                quizStats
+              )
+            : null;
+
+        // Review Focus #1: skip quiz and go straight to brewing when pool is empty (or Relax Mode)
+        if (!question) {
+          takeGuestOrder(guest.id, 'skipped');
+          setBrewGuestId(guest.id);
+          setBrewOpen(true);
+          return;
         }
+
+        setRecentQuizIds((prev) => [...prev.slice(-8), question.id]);
         setActiveQuiz({
           mode: 'cafe_order',
           guestId: guest.id,
@@ -434,13 +472,36 @@ export function App() {
       soundEnabled,
       studyNotes,
       taskOrders,
+      allModuleQuestions,
+      quizStats,
       recentQuizIds,
+      takeGuestOrder,
     ]
   );
 
   const handleClickHotelRoom = useCallback(
     (roomId: string, action: 'quiz' | 'fluff' | 'select') => {
       if (action === 'fluff') {
+        const question = pickRandomQuizQuestion(
+          studyNotes,
+          taskOrders,
+          Math.random,
+          recentQuizIds,
+          allModuleQuestions,
+          quizStats
+        );
+        if (question) {
+          setRecentQuizIds((prev) => [...prev.slice(-8), question.id]);
+          playTapSound(soundEnabled);
+          setActiveQuiz({
+            mode: 'hotel_fluff',
+            roomId,
+            visitorId: 'rabbit',
+            guestName: 'Room Tidy Quiz',
+            question,
+          });
+          return;
+        }
         const res = fluffHotelRoom(roomId);
         if (res.ok) {
           playFluffChime(soundEnabled);
@@ -458,7 +519,9 @@ export function App() {
           studyNotes,
           taskOrders,
           Math.random,
-          recentQuizIds
+          recentQuizIds,
+          allModuleQuestions,
+          quizStats
         );
         if (question) {
           setRecentQuizIds((prev) => [...prev.slice(-8), question.id]);
@@ -485,6 +548,8 @@ export function App() {
       hotel.guests,
       studyNotes,
       taskOrders,
+      allModuleQuestions,
+      quizStats,
       recentQuizIds,
     ]
   );
@@ -698,6 +763,8 @@ export function App() {
         walkToGuestTick={walkToGuestTick}
         onSelectAnchorSlot={handleSelectAnchorSlot}
         onInteractStation={handleInteractStation}
+        onInteractGuest={handleClickSeatedGuest}
+        onInteractHotelDesk={handleInteractHotelDesk}
         onSelectOrder={handleClickSeatedGuest}
         onClickSeatedGuest={handleClickSeatedGuest}
         onClickHotelRoom={handleClickHotelRoom}
@@ -830,16 +897,32 @@ export function App() {
           if (!current) return;
 
           if (current.mode === 'cafe_order' && current.guestId) {
+            const quizOutcome =
+              current.question && result.answered
+                ? result.correct
+                  ? 'correct'
+                  : 'wrong'
+                : 'skipped';
             if (current.question && result.answered) {
               recordQuizResult({
                 source: 'cafe',
                 correct: result.correct,
               });
             }
-            takeGuestOrder(current.guestId);
-            setOwlToast(
-              `Order taken for ${current.guestName}! Walk to the Brew Counter to steep their cup.`
-            );
+            takeGuestOrder(current.guestId, quizOutcome);
+            setBrewGuestId(current.guestId);
+            setBrewOpen(true);
+          } else if (current.mode === 'hotel_fluff' && current.roomId) {
+            const wrongQuizAnswer = result.answered && !result.correct;
+            const res = fluffHotelRoom(current.roomId, { wrongQuizAnswer });
+            if (res.ok) {
+              playFluffChime(soundEnabled);
+              setOwlToast(
+                wrongQuizAnswer
+                  ? `Room tidied! +${res.beansEarned} Beans (60% quiz tip)`
+                  : `✨ Pillows fluffed! +${res.beansEarned} Beans`
+              );
+            }
           } else if (current.mode === 'hotel_bell') {
             const reward = recordQuizResult({
               source: 'hotel',

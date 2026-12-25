@@ -37,8 +37,37 @@ import {
   StudiesIcon,
 } from './CafeIcons';
 import { AcModalShell } from './UiPrimitives';
+import { PracticePanel } from './PracticePanel';
 
-export type NotesShelfTab = 'study' | 'pdfs' | 'calm';
+export type NotesShelfTab = 'study' | 'pdfs' | 'practice' | 'calm';
+
+const CALM_GUIDE_TIPS: Record<string, readonly string[]> = {
+  'curated-cyclic-sigh': [
+    'Inhale through your nose, then add one quick top-up sip of air.',
+    'Exhale slowly through your mouth for twice as long as you inhaled.',
+    'Repeat 3–5 cycles (~60s) between study blocks to drop heart rate.',
+  ],
+  'curated-bedtime-buffer': [
+    'Stop new study material 60–90 minutes before your target bedtime.',
+    'Switch to Relax Mode or 4-7-8 breathing instead of late-night cramming.',
+    'Let sleep consolidate what you already reviewed today.',
+  ],
+  'curated-non-punitive': [
+    'Treat missed days as neutral pauses, never broken streaks.',
+    'Celebrate tiny starts — one page or one breath still counts.',
+    'Keep goals gentle so returning tomorrow feels welcoming.',
+  ],
+  'curated-micro-breaks': [
+    'Step away for 3–5 minutes every 20–30 minutes of deep reading.',
+    'Stand up, stretch your shoulders, or look away from screens.',
+    'Use short shifts to pace energy before fatigue sets in.',
+  ],
+  'curated-cozy-adherence': [
+    'Pair a study review with a warm drink or calming ambient sound.',
+    'Personalize one small space so opening your notes feels inviting.',
+    'Anchor check-ins to an existing daily cue like morning tea.',
+  ],
+};
 
 export interface NotesShelfModalProps {
   open: boolean;
@@ -123,9 +152,14 @@ export function NotesShelfModal({
   // PDF modules & orders slice
   const shelf = useSteepStore((s) => s.shelf);
   const orders = useSteepStore((s) => s.taskOrders);
+  const moduleQuestions = useSteepStore((s) => s.moduleQuestions);
+  const moduleTextless = useSteepStore((s) => s.moduleTextless);
   const addModule = useSteepStore((s) => s.addModule);
   const removeModule = useSteepStore((s) => s.removeModule);
   const setModuleKeywords = useSteepStore((s) => s.setModuleKeywords);
+  const generateModuleQuestions = useSteepStore(
+    (s) => s.generateModuleQuestions
+  );
   const startFocusSip = useSteepStore((s) => s.startFocusSip);
 
   // Gratitude / future-self notes slice
@@ -164,6 +198,9 @@ export function NotesShelfModal({
   // PDF upload state
   const [minutes, setMinutes] = useState<number>(MIN_SIP_MINUTES);
   const [pdfMessage, setPdfMessage] = useState<string | null>(null);
+  const [generatingIds, setGeneratingIds] = useState<Record<string, boolean>>(
+    {}
+  );
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -179,6 +216,35 @@ export function NotesShelfModal({
     }
   }, [open, pickForEventId, initialTab]);
 
+  // Auto-generate questions for existing PDF modules on first open of the shelf
+  useEffect(() => {
+    if (!open || shelf.length === 0) return;
+    const missing = shelf.filter(
+      (m) =>
+        moduleQuestions[m.id] === undefined &&
+        !moduleTextless[m.id] &&
+        !generatingIds[m.id]
+    );
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    for (const mod of missing) {
+      setGeneratingIds((prev) => ({ ...prev, [mod.id]: true }));
+      void generateModuleQuestions(mod.id).finally(() => {
+        if (!cancelled) {
+          setGeneratingIds((prev) => {
+            const next = { ...prev };
+            delete next[mod.id];
+            return next;
+          });
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [open, shelf, moduleQuestions, moduleTextless, generatingIds, generateModuleQuestions]);
+
   const selectedNote = useMemo(
     () => studyNotes.find((n) => n.id === selectedNoteId) ?? null,
     [studyNotes, selectedNoteId]
@@ -189,9 +255,15 @@ export function NotesShelfModal({
     [selectedCuratedId]
   );
 
+  const pdfQuestionCount = useMemo(
+    () =>
+      Object.values(moduleQuestions).reduce((sum, qs) => sum + qs.length, 0),
+    [moduleQuestions]
+  );
+
   const quizQuestionCount = useMemo(
-    () => extractAllQuizQuestions(studyNotes, orders).length,
-    [studyNotes, orders]
+    () => extractAllQuizQuestions(studyNotes, orders).length + pdfQuestionCount,
+    [studyNotes, orders, pdfQuestionCount]
   );
 
   const order = pickForEventId
@@ -362,6 +434,16 @@ export function NotesShelfModal({
       keywords: keywordsFromName(name),
       addedAt: new Date().toISOString(),
     });
+    setGeneratingIds((prev) => ({ ...prev, [id]: true }));
+    try {
+      return await generateModuleQuestions(id);
+    } finally {
+      setGeneratingIds((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    }
   };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -369,18 +451,24 @@ export function NotesShelfModal({
     e.target.value = '';
     try {
       let added = 0;
+      let textlessCount = 0;
       for (const file of files) {
         if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) {
           continue;
         }
-        await addFile(file, file.name);
+        const res = await addFile(file, file.name);
         added += 1;
+        if (res.textless) textlessCount += 1;
       }
-      setPdfMessage(
-        added
-          ? `Added ${added} PDF module${added > 1 ? 's' : ''} to your shelf.`
-          : 'Please choose PDF files.'
-      );
+      if (added === 0) {
+        setPdfMessage('Please choose PDF files.');
+      } else if (textlessCount === added) {
+        setPdfMessage('No readable text in this PDF');
+      } else {
+        setPdfMessage(
+          `Added ${added} PDF module${added > 1 ? 's' : ''} to your shelf.`
+        );
+      }
     } catch (err) {
       setPdfMessage(
         err instanceof Error ? err.message : 'Could not store that file.'
@@ -392,7 +480,7 @@ export function NotesShelfModal({
     try {
       await addFile(makeSampleStatisticsPdf(), SAMPLE_PDF_NAME);
       playCareChime(soundEnabled);
-      setPdfMessage('Sample PDF added. Your files never leave this browser.');
+      setPdfMessage('Sample PDF added with quiz questions ready!');
     } catch (err) {
       setPdfMessage(
         err instanceof Error ? err.message : 'Could not store the sample.'
@@ -436,6 +524,12 @@ export function NotesShelfModal({
       label: 'PDF Modules',
       count: shelf.length,
       accent: '#FCE2D6',
+    },
+    {
+      id: 'practice',
+      label: 'Practice',
+      count: quizQuestionCount,
+      accent: '#E8E0FA',
     },
     {
       id: 'calm',
@@ -657,7 +751,7 @@ export function NotesShelfModal({
       <div
         role="tablist"
         aria-label="Notes shelf sections"
-        className="ac-scalloped-tabs mb-4 grid w-full grid-cols-3"
+        className="ac-scalloped-tabs mb-4 grid w-full grid-cols-4"
       >
         {tabs.map((t) => {
           const active = tab === t.id;
@@ -1199,6 +1293,20 @@ export function NotesShelfModal({
                         {m.id === suggestedId && order
                           ? ' · Suggested match'
                           : ''}
+                        {generatingIds[m.id] ? (
+                          <span className="ml-1.5 text-[#5E420E]">
+                            · Generating questions…
+                          </span>
+                        ) : moduleTextless[m.id] ? (
+                          <span className="ml-1.5 font-extrabold text-[#8E3C22]">
+                            · No readable text in this PDF
+                          </span>
+                        ) : (
+                          <span className="ml-1.5 font-extrabold text-[#245130]">
+                            · {(moduleQuestions[m.id] ?? []).length} quiz
+                            questions
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -1241,7 +1349,10 @@ export function NotesShelfModal({
         </div>
       )}
 
-      {/* ═══════════════════ TAB 3: CALM & SLEEP NOTES ═══════════════════ */}
+      {/* ═══════════════════ TAB 3: PRACTICE ═══════════════════ */}
+      {tab === 'practice' && <PracticePanel />}
+
+      {/* ═══════════════════ TAB 4: CALM & SLEEP NOTES ═══════════════════ */}
       {tab === 'calm' && (
         <div className="space-y-4">
           {calmToast && (
@@ -1303,9 +1414,20 @@ export function NotesShelfModal({
                   {selectedCurated.title}
                 </h4>
 
-                <p className="rounded-2xl border-2 border-[#4A3525]/15 bg-[#FFFBF0] p-3.5 text-sm leading-relaxed font-semibold text-[#4A3525]">
-                  {selectedCurated.content}
-                </p>
+                <ul className="list-disc space-y-1.5 rounded-2xl border-2 border-[#4A3525]/15 bg-[#FFFBF0] py-3 pr-4 pl-7 text-xs font-bold text-[#4A3525]">
+                  {(CALM_GUIDE_TIPS[selectedCurated.id] ?? []).slice(0, 3).map((tip, idx) => (
+                    <li key={idx}>{tip}</li>
+                  ))}
+                </ul>
+
+                <details className="rounded-xl border border-[#4A3525]/25 bg-[#FFFBF0] px-3.5 py-2 text-xs text-[#7D6452]">
+                  <summary className="cursor-pointer font-extrabold text-[#4A3525]">
+                    Why (evidence)
+                  </summary>
+                  <p className="mt-1.5 leading-relaxed font-semibold">
+                    {selectedCurated.content}
+                  </p>
+                </details>
 
                 <div className="flex justify-end">
                   <button
@@ -1362,9 +1484,13 @@ export function NotesShelfModal({
                           <h4 className="font-display mt-1 text-sm font-bold text-[#4A3525]">
                             {guide.title}
                           </h4>
-                          <p className="mt-0.5 line-clamp-2 text-xs font-semibold text-[#7D6452]">
-                            {guide.content}
-                          </p>
+                          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs font-semibold text-[#4A3525]">
+                            {(CALM_GUIDE_TIPS[guide.id] ?? [])
+                              .slice(0, 3)
+                              .map((tip, idx) => (
+                                <li key={idx}>{tip}</li>
+                              ))}
+                          </ul>
                         </button>
 
                         <button
@@ -1379,6 +1505,15 @@ export function NotesShelfModal({
                           </span>
                         </button>
                       </div>
+
+                      <details className="mt-2 rounded-xl border border-[#4A3525]/20 bg-[#FFFBF0] px-3 py-1.5 text-xs text-[#7D6452]">
+                        <summary className="cursor-pointer font-extrabold text-[#4A3525]">
+                          Why (evidence)
+                        </summary>
+                        <p className="mt-1 leading-relaxed font-semibold">
+                          {guide.content}
+                        </p>
+                      </details>
                     </li>
                   );
                 })}
