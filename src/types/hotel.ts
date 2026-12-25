@@ -29,6 +29,7 @@ export interface HotelRoomSlot {
 }
 
 export type HotelGuestPhase =
+  | 'awaiting_checkin'
   | 'lobby_wait'
   | 'riding_elevator'
   | 'walking_to_room'

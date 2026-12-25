@@ -12,7 +12,6 @@ import {
   type HotelState,
 } from '../types/hotel';
 import type { SleepQuality, VisitorId } from '../types/wellness';
-import { WOODLAND_VISITORS } from './cafeEngine';
 
 export { HOTEL_MAX_ROOM_LEVEL };
 export const MAX_HOTEL_FLOORS = 6;
@@ -22,6 +21,7 @@ export const FLUFF_ROOM_BEANS = 4;
 export const HOTEL_QUIZ_BASE_BEANS = 15;
 export const HOTEL_QUIZ_CALM_BOOST = 5;
 export const ROOM_BELL_TIMEOUT_SEC = 45;
+export const HOTEL_STAY_DURATION_SEC = 60;
 
 export const ROOM_LEVEL_MULTIPLIER: Record<HotelRoomLevel, number> = {
   1: 1.0,
@@ -62,7 +62,7 @@ export const HOTEL_ROOM_CATALOG: readonly HotelRoomCatalogItem[] = [
     name: 'Cozy Rest Room',
     cost: 45,
     stayBeans: 10,
-    stayDurationSec: 26,
+    stayDurationSec: HOTEL_STAY_DURATION_SEC,
     bellChance: 0.35,
     description: 'Plush quilt, warm bedside lamp, and peaceful pine-scented pillows.',
     buffSummary: '+10 Beans/stay · Gentle passive Calm',
@@ -74,7 +74,7 @@ export const HOTEL_ROOM_CATALOG: readonly HotelRoomCatalogItem[] = [
     name: 'Quiet Study Lounge',
     cost: 75,
     stayBeans: 14,
-    stayDurationSec: 30,
+    stayDurationSec: HOTEL_STAY_DURATION_SEC,
     bellChance: 0.65,
     description: 'Oak reading desks and warm green banker lamps for calm note reviews.',
     buffSummary: '+3 Quiz Beans · Higher Study Bell rate',
@@ -86,7 +86,7 @@ export const HOTEL_ROOM_CATALOG: readonly HotelRoomCatalogItem[] = [
     name: 'Steam & Breathing Spa',
     cost: 85,
     stayBeans: 16,
-    stayDurationSec: 30,
+    stayDurationSec: HOTEL_STAY_DURATION_SEC,
     bellChance: 0.35,
     description: 'Cedar hinoki steam and glowing lanterns that soften tense shoulders.',
     buffSummary: '+3 Calm/breath · +1.5 Calm/min regen',
@@ -98,7 +98,7 @@ export const HOTEL_ROOM_CATALOG: readonly HotelRoomCatalogItem[] = [
     name: 'Tea & Pastry Lounge',
     cost: 90,
     stayBeans: 18,
-    stayDurationSec: 28,
+    stayDurationSec: HOTEL_STAY_DURATION_SEC,
     bellChance: 0.4,
     description: 'Tiered pastry stands and endless decaf chamomile refills for guests.',
     buffSummary: '+15% Stay Beans across the hotel',
@@ -110,7 +110,7 @@ export const HOTEL_ROOM_CATALOG: readonly HotelRoomCatalogItem[] = [
     name: 'Starlight Sleep Suite',
     cost: 140,
     stayBeans: 25,
-    stayDurationSec: 34,
+    stayDurationSec: HOTEL_STAY_DURATION_SEC,
     bellChance: 0.45,
     minStars: 3,
     description: 'Glass skylight roof for stargazing and deep restorative woodland sleep.',
@@ -595,9 +595,9 @@ export function sendCafeGuestToHotel(
     targetRoomId: room.id,
     floor: 1,
     x: 0.08,
-    phase: 'lobby_wait',
+    phase: 'awaiting_checkin',
     stayElapsedSec: 0,
-    stayDurationSec: meta?.stayDurationSec ?? 26,
+    stayDurationSec: meta?.stayDurationSec ?? HOTEL_STAY_DURATION_SEC,
     hasTriggeredBell: false,
   };
 
@@ -612,6 +612,29 @@ export function sendCafeGuestToHotel(
       ...hotel,
       rooms: nextRooms,
       guests: [...hotel.guests, guest],
+    },
+  };
+}
+
+export function checkInHotelGuest(
+  hotel: HotelState,
+  guestId: string
+): { ok: boolean; hotel: HotelState } {
+  const idx = hotel.guests.findIndex((g) => g.id === guestId);
+  if (idx === -1) return { ok: false, hotel };
+  if (hotel.guests[idx].phase !== 'awaiting_checkin') {
+    return { ok: false, hotel };
+  }
+
+  const nextGuests = hotel.guests.map((g, i) =>
+    i === idx ? { ...g, phase: 'lobby_wait' as const } : g
+  );
+
+  return {
+    ok: true,
+    hotel: {
+      ...hotel,
+      guests: nextGuests,
     },
   };
 }
@@ -664,39 +687,9 @@ export function stepHotelSimulation(
   let popups = hotel.floatingPopups.filter((p) => nowMs - p.createdAtMs < 4000);
   let elevatorFloor = hotel.elevatorFloor;
 
-  // 1. Spawn a hotel guest at Floor 1 Elevator if a clean room on Floors 2..6 is available
-  let guests = hotel.guests.map((g) => ({ ...g }));
-  const openRoom = rooms.find(
-    (r) =>
-      r.floor >= 2 &&
-      r.type !== null &&
-      r.type !== 'lobby' &&
-      !r.needsFluff &&
-      r.occupantGuestId === null
-  );
-  const totalBuiltRooms = rooms.filter((r) => r.type && r.type !== 'lobby').length;
-  if (openRoom && guests.length < totalBuiltRooms) {
-    const spawnChance = hotel.hiredStaff.includes('concierge') ? 0.35 : 0.2;
-    if (guests.length === 0 || rng() < spawnChance * dt) {
-      const visitor =
-        WOODLAND_VISITORS[(totalCheckouts + guests.length) % WOODLAND_VISITORS.length];
-      const meta = getHotelRoomMeta(openRoom.type);
-      const guestId = `hg-${visitor.id}-${nowMs.toString(36)}-${guests.length + 1}`;
-      openRoom.occupantGuestId = guestId;
-      guests.push({
-        id: guestId,
-        visitorId: visitor.id,
-        name: visitor.name,
-        targetRoomId: openRoom.id,
-        floor: 1,
-        x: 0.08,
-        phase: 'lobby_wait',
-        stayElapsedSec: 0,
-        stayDurationSec: meta?.stayDurationSec ?? 26,
-        hasTriggeredBell: false,
-      });
-    }
-  }
+  // 1. Copy active hotel guests (guests enter exclusively via sendCafeGuestToHotel
+  //    so clean starter rooms are never silently occupied or dirtied before check-in)
+  const guests = hotel.guests.map((g) => ({ ...g }));
 
   // 2. Move elevator toward waiting/riding guests
   const elevatorRider = guests.find(
@@ -725,6 +718,11 @@ export function stepHotelSimulation(
     const room = rooms.find((r) => r.id === g.targetRoomId);
     if (!room) continue;
     const roomX = slotToNormalizedX(room.slotIndex);
+
+    if (g.phase === 'awaiting_checkin') {
+      remainingGuests.push(g);
+      continue;
+    }
 
     if (g.phase === 'lobby_wait') {
       if (Math.abs(elevatorFloor - 1) <= 0.08) {

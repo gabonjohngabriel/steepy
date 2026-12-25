@@ -10,6 +10,7 @@ import {
   ROOM_LEVEL_MULTIPLIER,
   ROOM_UPGRADE_COSTS,
   buildHotelRoom,
+  checkInHotelGuest,
   computeHotelBuffs,
   computeHotelStars,
   computeMorningHotelBonus,
@@ -119,12 +120,16 @@ describe('hotelEngine (Steepy Hotel v6 — Floor 2..6 + Lv.1..3 upgrades)', () =
     expect(tired).toBeGreaterThanOrEqual(8);
   });
 
-  it('steps hotel simulation: guests ride Floor 1 elevator to Floor 2+, ring Room Bell, check out with +Beans & needsFluff, and Housekeeper auto-fluffs', () => {
+  it('steps hotel simulation: guests check in, ride Floor 1 elevator to Floor 2+, ring Room Bell, check out with +Beans & needsFluff, and Housekeeper auto-fluffs', () => {
     let hotel = createInitialHotelState();
     const sent = sendCafeGuestToHotel(hotel, 'hedgehog', 'Pip the Hedgehog', 1000);
     expect(sent.ok).toBe(true);
     expect(sent.roomId).toBe('f2-s0');
     hotel = sent.hotel;
+
+    const checkedIn = checkInHotelGuest(hotel, hotel.guests[0].id);
+    expect(checkedIn.ok).toBe(true);
+    hotel = checkedIn.hotel;
 
     const pausedOut = stepHotelSimulation(hotel, 10, {
       paused: true,
@@ -136,7 +141,7 @@ describe('hotelEngine (Steepy Hotel v6 — Floor 2..6 + Lv.1..3 upgrades)', () =
 
     let totalBeans = 0;
     let sawBell = false;
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < 70; i++) {
       const step = stepHotelSimulation(hotel, 1, {
         paused: false,
         hasQuizMaterial: true,
@@ -193,5 +198,141 @@ describe('hotelEngine (Steepy Hotel v6 — Floor 2..6 + Lv.1..3 upgrades)', () =
     });
     expect(hkStep.hotel.rooms[0].needsFluff).toBe(false);
     expect(hkStep.beansEarned).toBeGreaterThanOrEqual(FLUFF_ROOM_BEANS);
+  });
+
+  it('regression: idle simulation ticks do not auto-spawn ghost guests or dirty starter rooms before café guests rent them', () => {
+    let hotel = createInitialHotelState();
+    for (let i = 0; i < 60; i++) {
+      const out = stepHotelSimulation(hotel, 1, {
+        paused: false,
+        hasQuizMaterial: false,
+        nowMs: 1000 + i * 1000,
+        rng: () => 0.01,
+      });
+      hotel = out.hotel;
+    }
+
+    expect(hotel.guests).toHaveLength(0);
+    expect(hotel.rooms.filter((r) => r.type !== null).every((r) => !r.needsFluff && r.occupantGuestId === null)).toBe(true);
+
+    const sent = sendCafeGuestToHotel(hotel, 'fox', 'Clover the Fox', 70_000);
+    expect(sent.ok).toBe(true);
+    expect(sent.roomId).toBe('f2-s0');
+  });
+
+  it('queued guest waits at awaiting_checkin until checkInHotelGuest moves them to lobby_wait', () => {
+    let hotel = createInitialHotelState();
+    const sent = sendCafeGuestToHotel(hotel, 'rabbit', 'Mochi the Rabbit', 5000);
+    expect(sent.ok).toBe(true);
+    hotel = sent.hotel;
+
+    expect(hotel.guests).toHaveLength(1);
+    const guest = hotel.guests[0];
+    expect(guest.phase).toBe('awaiting_checkin');
+    expect(guest.floor).toBe(1);
+
+    // Stepping simulation keeps guest waiting at front desk (not dropped, not riding elevator)
+    for (let i = 0; i < 10; i++) {
+      hotel = stepHotelSimulation(hotel, 1, {
+        paused: false,
+        hasQuizMaterial: false,
+        nowMs: 6000 + i * 1000,
+      }).hotel;
+    }
+    expect(hotel.guests).toHaveLength(1);
+    expect(hotel.guests[0].phase).toBe('awaiting_checkin');
+    expect(hotel.guests[0].floor).toBe(1);
+
+    // Checking in unknown guest fails safely
+    expect(checkInHotelGuest(hotel, 'nonexistent').ok).toBe(false);
+
+    // Checking in transitions to lobby_wait
+    const checkedIn = checkInHotelGuest(hotel, guest.id);
+    expect(checkedIn.ok).toBe(true);
+    expect(checkedIn.hotel.guests[0].phase).toBe('lobby_wait');
+
+    // Checking in again fails (already past awaiting_checkin)
+    expect(checkInHotelGuest(checkedIn.hotel, guest.id).ok).toBe(false);
+  });
+
+  it('stay lasts 60s for all room types then checks out with room beans and needsFluff', () => {
+    expect(HOTEL_ROOM_CATALOG.every((r) => r.stayDurationSec === 60)).toBe(true);
+
+    let hotel = createInitialHotelState();
+    const sent = sendCafeGuestToHotel(hotel, 'bear', 'Bramble the Bear', 10_000);
+    expect(sent.ok).toBe(true);
+    hotel = checkInHotelGuest(sent.hotel, sent.hotel.guests[0].id).hotel;
+
+    // Advance until guest enters 'staying' phase
+    let ticks = 0;
+    while (hotel.guests[0]?.phase !== 'staying' && ticks < 20) {
+      hotel = stepHotelSimulation(hotel, 1, {
+        paused: false,
+        hasQuizMaterial: false,
+        nowMs: 11_000 + ticks * 1000,
+      }).hotel;
+      ticks += 1;
+    }
+    expect(hotel.guests[0]?.phase).toBe('staying');
+    expect(hotel.guests[0]?.stayDurationSec).toBe(60);
+
+    // After 59s of staying, guest is still staying and has not checked out
+    let earnedBefore = 0;
+    for (let s = 0; s < 59; s++) {
+      const out = stepHotelSimulation(hotel, 1, {
+        paused: false,
+        hasQuizMaterial: false,
+        nowMs: 40_000 + s * 1000,
+      });
+      hotel = out.hotel;
+      earnedBefore += out.beansEarned;
+    }
+    expect(earnedBefore).toBe(0);
+    expect(hotel.totalCheckouts).toBe(0);
+    expect(hotel.guests[0]?.phase).toBe('staying');
+
+    // On the 60th second, guest checks out with rest_room's 10 beans and sets needsFluff
+    const checkoutOut = stepHotelSimulation(hotel, 1, {
+      paused: false,
+      hasQuizMaterial: false,
+      nowMs: 100_000,
+    });
+    expect(checkoutOut.beansEarned).toBe(10);
+    expect(checkoutOut.hotel.totalCheckouts).toBe(1);
+    const room = checkoutOut.hotel.rooms.find((r) => r.id === sent.roomId)!;
+    expect(room.needsFluff).toBe(true);
+    expect(room.occupantGuestId).toBeNull();
+    expect(checkoutOut.hotel.guests[0]?.phase).toBe('leaving_to_elevator');
+  });
+
+  it('no free room → no guest queued (both when occupied and when rooms need fluff)', () => {
+    let hotel = createInitialHotelState();
+
+    // Occupy both starter rooms
+    const s1 = sendCafeGuestToHotel(hotel, 'hedgehog', 'Pip', 1000);
+    expect(s1.ok).toBe(true);
+    hotel = s1.hotel;
+
+    const s2 = sendCafeGuestToHotel(hotel, 'fox', 'Clover', 2000);
+    expect(s2.ok).toBe(true);
+    hotel = s2.hotel;
+
+    // 3rd guest when all rooms are occupied -> rejected, no guest queued
+    const s3 = sendCafeGuestToHotel(hotel, 'rabbit', 'Mochi', 3000);
+    expect(s3.ok).toBe(false);
+    expect(s3.hotel).toBe(hotel);
+    expect(s3.hotel.guests).toHaveLength(2);
+
+    // Now test when rooms are unoccupied but all dirty (needsFluff: true)
+    const dirtyHotel = {
+      ...createInitialHotelState(),
+      rooms: createInitialHotelState().rooms.map((r) =>
+        r.type !== null ? { ...r, needsFluff: true } : r
+      ),
+    };
+    const s4 = sendCafeGuestToHotel(dirtyHotel, 'bear', 'Bramble', 4000);
+    expect(s4.ok).toBe(false);
+    expect(s4.hotel).toBe(dirtyHotel);
+    expect(s4.hotel.guests).toHaveLength(0);
   });
 });
