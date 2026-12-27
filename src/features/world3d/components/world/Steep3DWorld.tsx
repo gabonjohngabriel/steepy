@@ -1,3 +1,4 @@
+import { playFootstep } from '@/shared/utils/sound';
 import {
   useCallback,
   useEffect,
@@ -13,6 +14,8 @@ import {
   normalizeRotationDeg,
   snapRotationDeg45,
 } from '@/features/decor';
+import { toPlacedSeatInputs } from '@/features/decor/engine';
+import type { BuildToolMode } from '@/features/decor/types';
 import { pickInteractTarget, type InteractTarget } from '../../engine/interactTargets';
 import {
   CourtyardSceneController,
@@ -32,6 +35,7 @@ import {
   getDynamicCourtyardStations,
   getDynamicGuestApproachSpots,
   getDynamicGuestSeatPositions,
+  resolvePlacedCafeTables,
   stepPlayerMovement,
   stepWalkTowardTarget,
   type CourtyardStation,
@@ -57,6 +61,9 @@ export interface Steep3DWorldProps {
   cameraFocus: CameraFocusMode;
   buildMode: boolean;
   selectedBuildDecorId: DecorItemId | null;
+  buildToolMode?: BuildToolMode;
+  selectedPlacedId?: string | null;
+  movingPlacedId?: string | null;
   buildRotation?: GridRotation;
   buildRotationDeg?: number;
   buildRotationMode?: BuildRotationMode;
@@ -65,12 +72,20 @@ export interface Steep3DWorldProps {
   walkToGuestTick?: { guestId: string; tick: number } | null;
   walkToStationTick?: { stationId: StationId; tick: number } | null;
   onSelectAnchorSlot?: (anchorId: AnchorSlotId) => void;
+  onSelectPlacedDecor?: (id: string | null) => void;
   onPlaceGridDecor?: (
     decorId: DecorItemId,
     col: number,
     row: number,
     rotation: GridRotation,
     rotationDeg?: number
+  ) => void;
+  onMoveGridDecor?: (
+    id: string,
+    col: number,
+    row: number,
+    rotation: GridRotation,
+    rotationDeg: number
   ) => void;
   onRemoveGridDecor?: (id: string) => void;
   onInteractStation: (station: StationId) => void;
@@ -130,6 +145,9 @@ export function Steep3DWorld({
   cameraFocus,
   buildMode,
   selectedBuildDecorId,
+  buildToolMode,
+  selectedPlacedId,
+  movingPlacedId,
   buildRotation = 0,
   buildRotationDeg,
   buildRotationMode = 'snap45',
@@ -138,7 +156,9 @@ export function Steep3DWorld({
   walkToGuestTick,
   walkToStationTick,
   onSelectAnchorSlot,
+  onSelectPlacedDecor,
   onPlaceGridDecor,
+  onMoveGridDecor,
   onRemoveGridDecor,
   onInteractStation,
   onInteractGuest,
@@ -245,6 +265,9 @@ export function Steep3DWorld({
     cameraFocus,
     buildMode,
     selectedBuildDecorId,
+    buildToolMode,
+    selectedPlacedId,
+    movingPlacedId,
     buildRotation,
     buildRotationDeg: resolvedBuildRotationDeg,
     buildRotationMode,
@@ -253,7 +276,9 @@ export function Steep3DWorld({
     tickCafeShift,
     tickHotelSimulation,
     onSelectAnchorSlot,
+    onSelectPlacedDecor,
     onPlaceGridDecor,
+    onMoveGridDecor,
     onRemoveGridDecor,
     onInteractStation,
     onInteractGuest,
@@ -281,6 +306,9 @@ export function Steep3DWorld({
     cameraFocus,
     buildMode,
     selectedBuildDecorId,
+    buildToolMode,
+    selectedPlacedId,
+    movingPlacedId,
     buildRotation,
     buildRotationDeg: resolvedBuildRotationDeg,
     buildRotationMode,
@@ -289,7 +317,9 @@ export function Steep3DWorld({
     tickCafeShift,
     tickHotelSimulation,
     onSelectAnchorSlot,
+    onSelectPlacedDecor,
     onPlaceGridDecor,
+    onMoveGridDecor,
     onRemoveGridDecor,
     onInteractStation,
     onInteractGuest,
@@ -359,11 +389,17 @@ export function Steep3DWorld({
         return;
       }
       const plotTier = propsRef.current.cafePlotTier ?? storeState.cafePlotTier;
+      const resolvedTables = resolvePlacedCafeTables(
+        toPlacedSeatInputs(storeState.placedGridDecor),
+        storeState.hotel.slotsPerFloor
+      );
       const approachSpots = getDynamicGuestApproachSpots(
         plotTier,
         storeState.hotel.slotsPerFloor
       );
-      const spot = approachSpots[guest.tableIndex] ?? { x: 0, z: 1.5 };
+      const spot =
+        resolvedTables.get(guest.tableIndex)?.approachPos ??
+        approachSpots[guest.tableIndex] ?? { x: 0, z: 1.5 };
       const dist = Math.hypot(
         spot.x - playerRef.current.x,
         spot.z - playerRef.current.z
@@ -432,9 +468,20 @@ export function Steep3DWorld({
       placedDecor,
       degToGridRotation(liveDeg),
       placedGridDecor,
-      liveDeg
+      liveDeg,
+      buildToolMode,
+      selectedPlacedId,
+      movingPlacedId
     );
-  }, [buildMode, selectedBuildDecorId, placedDecor, placedGridDecor]);
+  }, [
+    buildMode,
+    selectedBuildDecorId,
+    placedDecor,
+    placedGridDecor,
+    buildToolMode,
+    selectedPlacedId,
+    movingPlacedId,
+  ]);
 
   useEffect(() => {
     void controllerRef.current?.syncActiveGuests(cafeFlow.guests);
@@ -768,7 +815,10 @@ export function Steep3DWorld({
       snap.placedDecor,
       degToGridRotation(initialBuildDeg),
       snap.placedGridDecor,
-      initialBuildDeg
+      initialBuildDeg,
+      propsRef.current.buildToolMode,
+      propsRef.current.selectedPlacedId,
+      propsRef.current.movingPlacedId
     );
     void controller.syncActiveGuests(snap.cafeFlow.guests);
     syncGuestIndicators(
@@ -876,7 +926,12 @@ export function Steep3DWorld({
     };
     const onPointerMove = (e: PointerEvent) => {
       const p = propsRef.current;
-      if (p.buildMode && !p.isTitleScreen && !p.isBedtimeLocked) {
+      if (
+        p.buildMode &&
+        (p.selectedBuildDecorId || p.movingPlacedId) &&
+        !p.isTitleScreen &&
+        !p.isBedtimeLocked
+      ) {
         controller.updateGridHover(e.clientX, e.clientY, renderer.domElement, camera);
       }
       if (
@@ -925,7 +980,7 @@ export function Steep3DWorld({
     const onPointerLeave = () => {
       lastDragY = null;
       const p = propsRef.current;
-      if (!(p.buildMode && p.selectedBuildDecorId)) {
+      if (!(p.buildMode && (p.selectedBuildDecorId || p.movingPlacedId))) {
         controller.clearGridHover();
       }
       controller.setHotelBuildHover(null, false, null);
@@ -953,14 +1008,44 @@ export function Steep3DWorld({
       );
 
       if (hit) {
+        const liveDeg = liveBuildRotationDegRef.current;
         if (
+          p.buildMode &&
+          p.movingPlacedId &&
+          hit.type === 'grid_cell' &&
+          hit.valid &&
+          hit.col !== undefined &&
+          hit.row !== undefined
+        ) {
+          p.onMoveGridDecor?.(
+            p.movingPlacedId,
+            hit.col,
+            hit.row,
+            degToGridRotation(liveDeg),
+            liveDeg
+          );
+        } else if (
+          p.buildMode &&
+          p.buildToolMode === 'select' &&
+          hit.type === 'placed_grid_decor' &&
+          hit.gridDecorId
+        ) {
+          p.onSelectPlacedDecor?.(hit.gridDecorId);
+        } else if (
+          p.buildMode &&
+          p.buildToolMode === 'remove' &&
+          hit.type === 'placed_grid_decor' &&
+          hit.gridDecorId
+        ) {
+          p.onRemoveGridDecor?.(hit.gridDecorId);
+        } else if (
           hit.type === 'grid_cell' &&
           hit.valid &&
           hit.col !== undefined &&
           hit.row !== undefined &&
-          p.selectedBuildDecorId
+          p.selectedBuildDecorId &&
+          (!p.buildToolMode || p.buildToolMode === 'place')
         ) {
-          const liveDeg = liveBuildRotationDegRef.current;
           p.onPlaceGridDecor?.(
             p.selectedBuildDecorId,
             hit.col,
@@ -968,8 +1053,6 @@ export function Steep3DWorld({
             degToGridRotation(liveDeg),
             liveDeg
           );
-        } else if (hit.type === 'placed_grid_decor' && hit.gridDecorId) {
-          p.onRemoveGridDecor?.(hit.gridDecorId);
         } else if (hit.type === 'anchor' && hit.anchorId) {
           p.onSelectAnchorSlot?.(hit.anchorId);
         } else if (hit.type === 'owl') {
@@ -977,16 +1060,23 @@ export function Steep3DWorld({
         } else if (hit.type === 'order' && hit.orderId) {
           startWalkToGuest(hit.orderId);
         } else if (hit.type === 'dirty_table' && hit.dirtyTableIndex !== undefined) {
-          const tableIdx = hit.dirtyTableIndex as 0 | 1 | 2;
-          const plotTier = propsRef.current.cafePlotTier ?? useSteepStore.getState().cafePlotTier;
+          const tableIdx = hit.dirtyTableIndex;
+          const snapStore = useSteepStore.getState();
+          const plotTier = propsRef.current.cafePlotTier ?? snapStore.cafePlotTier;
+          const resolvedTables = resolvePlacedCafeTables(
+            toPlacedSeatInputs(snapStore.placedGridDecor),
+            snapStore.hotel.slotsPerFloor
+          );
           const approachSpots = getDynamicGuestApproachSpots(
             plotTier,
-            useSteepStore.getState().hotel.slotsPerFloor
+            snapStore.hotel.slotsPerFloor
           );
-          const spot = approachSpots[tableIdx] ?? { x: 0, z: 1.5 };
+          const spot =
+            resolvedTables.get(tableIdx)?.approachPos ??
+            approachSpots[tableIdx] ?? { x: 0, z: 1.5 };
           const bus = () => {
             const st = useSteepStore.getState() as unknown as DynamicStoreKitchenSlice;
-            st.busDirtyTable?.(tableIdx);
+            st.busDirtyTable?.(tableIdx as 0 | 1 | 2);
           };
           if (Math.hypot(spot.x - playerRef.current.x, spot.z - playerRef.current.z) <= 1.25) {
             walkTargetRef.current = null;
@@ -1073,6 +1163,11 @@ export function Steep3DWorld({
         return;
       }
 
+      if (p.buildMode && p.buildToolMode === 'select') {
+        p.onSelectPlacedDecor?.(null);
+        return;
+      }
+
       // Open Floor 1 ground click -> Hybrid Click-to-Walk in 'roam' mode
       if (!p.buildMode && p.cameraFocus === 'roam') {
         const rect = renderer.domElement.getBoundingClientRect();
@@ -1117,6 +1212,7 @@ export function Steep3DWorld({
     let kitchenTickAccumSec = 0;
     let hotelTickAccumSec = 0;
     let walkStallSec = 0;
+    let footstepAccumDist = 0;
 
     const tick = (now: number) => {
       rafId = window.requestAnimationFrame(tick);
@@ -1210,10 +1306,16 @@ export function Steep3DWorld({
         p.cameraFocus === 'roam';
 
       if (canMove) {
+        const framePrevX = playerRef.current.x;
+        const framePrevZ = playerRef.current.z;
         const snapMove = useSteepStore.getState();
         const activePlotTier = p.cafePlotTier ?? snapMove.cafePlotTier;
         const activeSlots = snapMove.hotel.slotsPerFloor;
-        const dynObstacles = getDynamicCourtyardObstacles(activeSlots, activePlotTier);
+        const dynObstacles = getDynamicCourtyardObstacles(
+          activeSlots,
+          activePlotTier,
+          toPlacedSeatInputs(snapMove.placedGridDecor)
+        );
         const dynBounds = getDynamicCourtyardBounds(activeSlots, activePlotTier);
 
         let ix = touchInputRef.current.x;
@@ -1280,7 +1382,21 @@ export function Steep3DWorld({
             isMoving: false,
           };
         }
+        const frameMoved = Math.hypot(
+          playerRef.current.x - framePrevX,
+          playerRef.current.z - framePrevZ
+        );
+        if (playerRef.current.isMoving && frameMoved > 0.002) {
+          footstepAccumDist += frameMoved;
+          if (footstepAccumDist >= 0.95) {
+            footstepAccumDist %= 0.95;
+            playFootstep();
+          }
+        } else {
+          footstepAccumDist = 0;
+        }
       } else {
+        footstepAccumDist = 0;
         walkTargetRef.current = null;
         playerRef.current = {
           ...playerRef.current,
@@ -1344,6 +1460,10 @@ export function Steep3DWorld({
           !hasReceptionist &&
           currentHotel.guests.some((g) => g.phase === 'awaiting_checkin');
 
+        const resolvedSeats = resolvePlacedCafeTables(
+          toPlacedSeatInputs(snapInteract.placedGridDecor),
+          interactSlots
+        );
         const seatPositions = getDynamicGuestSeatPositions(
           interactPlotTier,
           interactSlots
@@ -1353,7 +1473,9 @@ export function Steep3DWorld({
             guest.phase === 'seated_unordered' ||
             guest.phase === 'seated_ordered'
           ) {
-            const seat = seatPositions[guest.tableIndex];
+            const seat =
+              resolvedSeats.get(guest.tableIndex)?.seatPos ??
+              seatPositions[guest.tableIndex];
             if (seat) {
               targets.push({
                 kind: 'guest',

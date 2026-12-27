@@ -1,15 +1,17 @@
-import type { CourtyardStation } from './types';
-import { computeHotelWidthMetrics } from './plotSpecs';
+import type { CourtyardStation, PlacedSeatInput, ResolvedCafeSeat } from './types';
+import {
+  INDOOR_LOBBY_SEAT_INDEX,
+  OPEN_TERRACE_PLOT_SPEC,
+  computeHotelWidthMetrics,
+} from './plotSpecs';
 import { getBrewBarLayout, getCheckInDeskLayout, getLobbyZoneMetrics } from './lobbyLayout';
 
-export function getDynamicCafeTablePositions(
-  plotTier: number,
+/**
+ * Permanent indoor Hotel Lobby lounge table position (seatIndex = 1).
+ */
+export function getIndoorLobbyTablePosition(
   slotsPerFloor = 4
-): [number, number, number][] {
-  const tier = Math.max(
-    0,
-    Math.floor(Number.isFinite(plotTier) ? plotTier : 0)
-  );
+): [number, number, number] {
   const metrics = computeHotelWidthMetrics(slotsPerFloor);
   const n = metrics.slotsPerFloor;
   let table1X: number;
@@ -31,11 +33,17 @@ export function getDynamicCafeTablePositions(
     table1X = Number(Math.min(rawX, sofaMinX - 1.05 - 0.59).toFixed(2));
   }
 
-  const tables: [number, number, number][] = [
-    [-3.35, 0, 1.8],
-    [table1X, 0, -1.82],
-    [3.35, 0, 1.8],
-  ];
+  return [table1X, 0, -1.82];
+}
+
+function appendExpansionTablePairs(
+  tables: [number, number, number][],
+  plotTier: number
+): [number, number, number][] {
+  const tier = Math.max(
+    0,
+    Math.floor(Number.isFinite(plotTier) ? plotTier : 0)
+  );
   for (let pair = 1; pair <= tier; pair += 1) {
     let absX = 3.5;
     let z = 1.8;
@@ -55,6 +63,131 @@ export function getDynamicCafeTablePositions(
     tables.push([absX, 0, z]);
   }
   return tables;
+}
+
+/**
+ * Legacy café table coordinates prior to Open Terrace grid alignment (used by v9->v10 migration).
+ */
+export function getLegacyCafeTablePositions(
+  plotTier: number,
+  slotsPerFloor = 4
+): [number, number, number][] {
+  const indoorTable = getIndoorLobbyTablePosition(slotsPerFloor);
+  return appendExpansionTablePairs(
+    [[-3.35, 0, 1.8], indoorTable, [3.35, 0, 1.8]],
+    plotTier
+  );
+}
+
+export function getDynamicCafeTablePositions(
+  plotTier: number,
+  slotsPerFloor = 4
+): [number, number, number][] {
+  const indoorTable = getIndoorLobbyTablePosition(slotsPerFloor);
+  return appendExpansionTablePairs(
+    [[-3.2, 0, 2.0], indoorTable, [3.2, 0, 2.0]],
+    plotTier
+  );
+}
+
+/**
+ * Resolves live placed outdoor café seats plus the permanent indoor lobby table (seatIndex = 1)
+ * into world-space seat, cup, guest facing yaw, and clamped approach coordinates.
+ */
+export function resolvePlacedCafeTables(
+  placedSeats: readonly PlacedSeatInput[],
+  slotsPerFloor = 4
+): Map<number, ResolvedCafeSeat> {
+  const result = new Map<number, ResolvedCafeSeat>();
+  const [table1X, , table1Z] = getIndoorLobbyTablePosition(slotsPerFloor);
+
+  result.set(INDOOR_LOBBY_SEAT_INDEX, {
+    seatIndex: INDOOR_LOBBY_SEAT_INDEX,
+    isIndoor: true,
+    x: table1X,
+    z: table1Z,
+    rotationDeg: 0,
+    tabletopY: 0.78,
+    seatPos: { x: Number((table1X - 0.85).toFixed(2)), z: -1.72 },
+    guestYaw: 1.45,
+    cupPos: { x: Number((table1X - 0.25).toFixed(2)), y: 0.82, z: -1.8 },
+    approachPos: { x: Number((table1X - 1.35).toFixed(2)), z: -1.72 },
+    obstacleHalfSize: [0.59, 0.44],
+  });
+
+  // Compute Open Terrace courtyard clamp bounds directly to avoid circular imports with collisionBounds.ts
+  const metrics = computeHotelWidthMetrics(slotsPerFloor);
+  const side = getSideStationPositions(slotsPerFloor, 0);
+  const trash = getOutdoorTrashPosition(slotsPerFloor);
+  const margin = 0.5;
+  const minX =
+    Math.min(
+      -6.75,
+      metrics.elevatorMinX - 1.6,
+      side.herbGardenX - 0.4,
+      side.apothecaryX - 0.4,
+      -OPEN_TERRACE_PLOT_SPEC.halfWidth - 1.15
+    ) + margin;
+  const maxX =
+    Math.max(
+      6.75,
+      metrics.lobbyMaxX + 1.6,
+      trash.interactX + 0.5,
+      side.catCartX + 0.4,
+      OPEN_TERRACE_PLOT_SPEC.halfWidth + 1.15
+    ) - margin;
+  const minZ = -4.15 + margin;
+  const maxZ = Math.max(5.25, OPEN_TERRACE_PLOT_SPEC.maxZ + 0.05) - margin;
+
+  for (const seat of placedSeats) {
+    if (seat.seatIndex === INDOOR_LOBBY_SEAT_INDEX) continue;
+
+    const rad = (seat.rotationDeg * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+
+    const [seatLx, seatLz] = seat.seatOffsetLocal ?? [0, 0.82];
+    const [cupLx, cupLz] = seat.cupOffsetLocal ?? [0, 0.26];
+    const [appLx, appLz] = seat.approachOffsetLocal ?? [0, -1.35];
+    const obstacleHalfSize: [number, number] = seat.obstacleHalfSize
+      ? [seat.obstacleHalfSize[0], seat.obstacleHalfSize[1]]
+      : [0.68, 0.56];
+
+    const rotateLocal = (lx: number, lz: number) => ({
+      x: Number((seat.x + lx * cos + lz * sin).toFixed(4)),
+      z: Number((seat.z - lx * sin + lz * cos).toFixed(4)),
+    });
+
+    const seatPos = rotateLocal(seatLx, seatLz);
+    const cupXZ = rotateLocal(cupLx, cupLz);
+    const rawApproach = rotateLocal(appLx, appLz);
+    const approachPos = {
+      x: Number(Math.max(minX, Math.min(maxX, rawApproach.x)).toFixed(4)),
+      z: Number(Math.max(minZ, Math.min(maxZ, rawApproach.z)).toFixed(4)),
+    };
+    const guestYaw = Math.atan2(seat.x - seatPos.x, seat.z - seatPos.z);
+
+    result.set(seat.seatIndex, {
+      seatIndex: seat.seatIndex,
+      id: seat.id,
+      isIndoor: false,
+      x: seat.x,
+      z: seat.z,
+      rotationDeg: seat.rotationDeg,
+      tabletopY: seat.tabletopY,
+      seatPos,
+      guestYaw,
+      cupPos: {
+        x: cupXZ.x,
+        y: Number((seat.tabletopY + 0.04).toFixed(4)),
+        z: cupXZ.z,
+      },
+      approachPos,
+      obstacleHalfSize,
+    });
+  }
+
+  return result;
 }
 
 export function getDynamicGuestApproachSpots(

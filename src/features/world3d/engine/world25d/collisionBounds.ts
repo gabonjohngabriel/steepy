@@ -1,7 +1,19 @@
-import type { CourtyardBounds, CourtyardStation, ObstacleAABB, PlayerWorldState } from './types';
-import { computeHotelWidthMetrics, getCafePlotSpec } from './plotSpecs';
+import type {
+  CourtyardBounds,
+  CourtyardStation,
+  ObstacleAABB,
+  PlacedSeatInput,
+  PlayerWorldState,
+} from './types';
+import { INDOOR_LOBBY_SEAT_INDEX, computeHotelWidthMetrics, getCafePlotSpec } from './plotSpecs';
 import { getBrewBarLayout, getCheckInDeskLayout, getWingPropLayouts } from './lobbyLayout';
-import { getDynamicCafeTablePositions, getDynamicCourtyardStations, getOutdoorTrashPosition, getSideStationPositions } from './stationPositions';
+import {
+  getDynamicCafeTablePositions,
+  getDynamicCourtyardStations,
+  getIndoorLobbyTablePosition,
+  getOutdoorTrashPosition,
+  getSideStationPositions,
+} from './stationPositions';
 
 export function getDynamicCourtyardBounds(
   slotsPerFloor: number,
@@ -37,7 +49,8 @@ export function getDynamicCourtyardBounds(
 
 export function getDynamicCourtyardObstacles(
   slotsPerFloor: number,
-  plotTier: number
+  plotTier: number,
+  placedSeats?: readonly PlacedSeatInput[]
 ): ObstacleAABB[] {
   const metrics = computeHotelWidthMetrics(slotsPerFloor);
   const brewBar = getBrewBarLayout(slotsPerFloor);
@@ -45,7 +58,6 @@ export function getDynamicCourtyardObstacles(
   const wingProps = getWingPropLayouts(slotsPerFloor);
   const side = getSideStationPositions(slotsPerFloor, plotTier);
   const trash = getOutdoorTrashPosition(slotsPerFloor);
-  const tables = getDynamicCafeTablePositions(plotTier, slotsPerFloor);
 
   const obstacles: ObstacleAABB[] = [
     {
@@ -101,17 +113,43 @@ export function getDynamicCourtyardObstacles(
     });
   }
 
-  tables.forEach(([tx, , tz], idx) => {
-    const halfX = idx === 1 ? 0.59 : 0.68;
-    const halfZ = idx === 1 ? 0.44 : 0.56;
+  if (placedSeats !== undefined) {
+    const [indoorX, , indoorZ] = getIndoorLobbyTablePosition(slotsPerFloor);
     obstacles.push({
-      id: `cafe_table_${idx}`,
-      minX: Number((tx - halfX).toFixed(2)),
-      maxX: Number((tx + halfX).toFixed(2)),
-      minZ: Number((tz - halfZ).toFixed(2)),
-      maxZ: Number((tz + halfZ).toFixed(2)),
+      id: `cafe_table_${INDOOR_LOBBY_SEAT_INDEX}`,
+      minX: Number((indoorX - 0.59).toFixed(2)),
+      maxX: Number((indoorX + 0.59).toFixed(2)),
+      minZ: Number((indoorZ - 0.44).toFixed(2)),
+      maxZ: Number((indoorZ + 0.44).toFixed(2)),
     });
-  });
+    for (const seat of placedSeats) {
+      if (seat.seatIndex === INDOOR_LOBBY_SEAT_INDEX) continue;
+      const [w, d] = seat.obstacleHalfSize ?? [0.68, 0.56];
+      const rad = (seat.rotationDeg * Math.PI) / 180;
+      const hx = Math.abs(w * Math.cos(rad)) + Math.abs(d * Math.sin(rad));
+      const hz = Math.abs(w * Math.sin(rad)) + Math.abs(d * Math.cos(rad));
+      obstacles.push({
+        id: `cafe_table_${seat.seatIndex}`,
+        minX: Number((seat.x - hx).toFixed(2)),
+        maxX: Number((seat.x + hx).toFixed(2)),
+        minZ: Number((seat.z - hz).toFixed(2)),
+        maxZ: Number((seat.z + hz).toFixed(2)),
+      });
+    }
+  } else {
+    const tables = getDynamicCafeTablePositions(plotTier, slotsPerFloor);
+    tables.forEach(([tx, , tz], idx) => {
+      const halfX = idx === 1 ? 0.59 : 0.68;
+      const halfZ = idx === 1 ? 0.44 : 0.56;
+      obstacles.push({
+        id: `cafe_table_${idx}`,
+        minX: Number((tx - halfX).toFixed(2)),
+        maxX: Number((tx + halfX).toFixed(2)),
+        minZ: Number((tz - halfZ).toFixed(2)),
+        maxZ: Number((tz + halfZ).toFixed(2)),
+      });
+    });
+  }
 
   obstacles.push(
     {

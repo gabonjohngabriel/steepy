@@ -3,6 +3,18 @@ import type { CafePlotSpec, CourtyardBounds } from './types';
 export const PLAYER_MOVE_SPEED = 5.2;
 export const PLAYER_RADIUS = 0.34;
 export const MAX_GARDEN_PLOTS = 7;
+export const MAX_CUSTOMER_SEATS = 16;
+export const INDOOR_LOBBY_SEAT_INDEX = 1;
+
+export const OPEN_TERRACE_PLOT_SPEC: CafePlotSpec = {
+  tier: 0,
+  cols: 22,
+  rows: 15,
+  label: 'Open Terrace',
+  tableCount: 3,
+  halfWidth: 8.8,
+  maxZ: 11.6,
+};
 
 export const HOTEL_ROOMS_CENTER_X = 0.25;
 export const HOTEL_ROOM_WIDTH = 2.0;
@@ -40,7 +52,10 @@ export function computeHotelWidthMetrics(slotsPerFloor: number): {
   };
 }
 
-export function getCafePlotSpec(plotTier: number): CafePlotSpec {
+/**
+ * Legacy plot dimensions prior to the Open Terrace expansion (used by save migrations).
+ */
+export function getLegacyCafePlotSpec(plotTier: number): CafePlotSpec {
   const tier = Math.max(
     0,
     Math.floor(Number.isFinite(plotTier) ? plotTier : 0)
@@ -72,6 +87,22 @@ export function getCafePlotSpec(plotTier: number): CafePlotSpec {
   };
 }
 
+export function getCafePlotSpec(plotTier: number): CafePlotSpec {
+  const tier = Math.max(
+    0,
+    Math.floor(Number.isFinite(plotTier) ? plotTier : 0)
+  );
+  if (tier === 0) {
+    return { ...OPEN_TERRACE_PLOT_SPEC };
+  }
+  const legacy = getLegacyCafePlotSpec(tier);
+  return {
+    ...legacy,
+    halfWidth: Math.max(OPEN_TERRACE_PLOT_SPEC.halfWidth, legacy.halfWidth),
+    maxZ: Math.max(OPEN_TERRACE_PLOT_SPEC.maxZ, legacy.maxZ),
+  };
+}
+
 export function getCafePlotExpansionCost(nextTier: number): number {
   const tier = Math.floor(Number.isFinite(nextTier) ? nextTier : 0);
   if (tier <= 0) return 0;
@@ -81,20 +112,20 @@ export function getCafePlotExpansionCost(nextTier: number): number {
 }
 
 export const COURTYARD_BOUNDS: CourtyardBounds = {
-  minX: -6.75,
-  maxX: 6.75,
+  minX: -9.95,
+  maxX: 9.95,
   minZ: -4.15,
-  maxZ: 5.25,
+  maxZ: 11.65,
 };
 
 /**
  * World coordinates for the 3 Floor 1 café tables (default 4-slot lobby):
- * - Table 0: Outdoor West Patio [-3.35, 0, 1.8]
+ * - Table 0: Outdoor West Patio [-3.2, 0, 2.0]
  * - Table 1: Indoor Hotel Lobby Lounge [2.98, 0, -1.82]
- * - Table 2: Outdoor East Patio [3.35, 0, 1.8]
+ * - Table 2: Outdoor East Patio [3.2, 0, 2.0]
  */
 export const CAFE_TABLE_POSITIONS: readonly [number, number, number][] = [
-  [-3.35, 0, 1.8],
+  [-3.2, 0, 2.0],
   [2.98, 0, -1.82],
-  [3.35, 0, 1.8],
+  [3.2, 0, 2.0],
 ] as const;

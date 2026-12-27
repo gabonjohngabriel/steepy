@@ -16,6 +16,62 @@ import {
 import { spawnGuestAtBottom } from './guestSpawning';
 import { computeGuestBeans } from './rewards';
 
+function reconcileActiveGuestSeats(
+  guests: CafeFlowGuest[],
+  availableTableIndices: readonly number[],
+  dirtyTableIndices?: readonly number[]
+): CafeFlowGuest[] {
+  const activeSeatSet = new Set(availableTableIndices);
+  const dirtySet = new Set(dirtyTableIndices ?? []);
+  const claimedSeats = new Set<number>();
+  const isActiveGuest = (guest: CafeFlowGuest): boolean =>
+    guest.phase === 'walking_in' ||
+    guest.phase === 'seated_unordered' ||
+    guest.phase === 'seated_ordered';
+
+  const keepDecision = new Array<'keep' | 'reassign'>(guests.length);
+
+  // Pass 1: keep valid, unique active guests (and leaving guests on valid seats) on their current table.
+  for (let i = 0; i < guests.length; i += 1) {
+    const guest = guests[i];
+    if (!isActiveGuest(guest)) {
+      if (activeSeatSet.has(guest.tableIndex)) {
+        claimedSeats.add(guest.tableIndex);
+      }
+      keepDecision[i] = 'keep';
+      continue;
+    }
+    if (
+      activeSeatSet.has(guest.tableIndex) &&
+      !claimedSeats.has(guest.tableIndex)
+    ) {
+      claimedSeats.add(guest.tableIndex);
+      keepDecision[i] = 'keep';
+    } else {
+      keepDecision[i] = 'reassign';
+    }
+  }
+
+  // Pass 2: remap orphaned/duplicate active guests to free non-dirty active seats, else drop cleanly.
+  const reconciled: CafeFlowGuest[] = [];
+  for (let i = 0; i < guests.length; i += 1) {
+    const guest = guests[i];
+    if (keepDecision[i] === 'keep') {
+      reconciled.push(guest);
+      continue;
+    }
+    const freeSeat = availableTableIndices.find(
+      (idx) => !claimedSeats.has(idx) && !dirtySet.has(idx)
+    );
+    if (freeSeat !== undefined) {
+      claimedSeats.add(freeSeat);
+      reconciled.push({ ...guest, tableIndex: freeSeat });
+    }
+  }
+
+  return reconciled;
+}
+
 export function stepShiftSimulation(
   state: CafeFlowState,
   deltaSec: number,
@@ -34,15 +90,27 @@ export function stepShiftSimulation(
   const nextShiftElapsedSec = state.shiftElapsedSec + deltaSec;
   let walkOuts = state.walkOuts;
 
-  const updatedGuests: CafeFlowGuest[] = [];
+  let updatedGuests: CafeFlowGuest[] = [];
 
   for (const guest of state.guests) {
     if (guest.phase === 'walking_in') {
       const nextPhaseElapsed = guest.phaseElapsedSec + deltaSec;
       if (nextPhaseElapsed >= WALK_IN_DURATION_SEC) {
+        let nextPhase: 'seated_ordered' | 'seated_unordered';
+        if (options.autoOrderOnSeat) {
+          nextPhase = 'seated_ordered';
+        } else if (options.orderQuizChance !== undefined) {
+          const chance = Math.max(0, Math.min(1, options.orderQuizChance));
+          nextPhase =
+            (options.rng ?? Math.random)() < chance
+              ? 'seated_unordered'
+              : 'seated_ordered';
+        } else {
+          nextPhase = 'seated_unordered';
+        }
         updatedGuests.push({
           ...guest,
-          phase: options.autoOrderOnSeat ? 'seated_ordered' : 'seated_unordered',
+          phase: nextPhase,
           phaseElapsedSec: 0,
           elapsedSec: 0,
         });
@@ -109,6 +177,14 @@ export function stepShiftSimulation(
     }
   }
 
+  if (options.availableTableIndices !== undefined) {
+    updatedGuests = reconcileActiveGuestSeats(
+      updatedGuests,
+      options.availableTableIndices,
+      options.dirtyTableIndices
+    );
+  }
+
   const shiftComplete =
     state.mode === 'review' && nextShiftElapsedSec >= state.shiftDurationSec;
 
@@ -129,8 +205,12 @@ export function stepShiftSimulation(
   const maxTables = options.maxTables ?? 3;
   if (
     canSpawn &&
-    pickEmptyTable(nextState.guests, options.dirtyTableIndices, maxTables) !==
-      null
+    pickEmptyTable(
+      nextState.guests,
+      options.dirtyTableIndices,
+      maxTables,
+      options.availableTableIndices
+    ) !== null
   ) {
     const remainingSpawn = nextState.nextSpawnInSec - deltaSec;
     if (remainingSpawn <= 0) {
@@ -138,6 +218,7 @@ export function stepShiftSimulation(
         nowMs: options.nowMs,
         dirtyTableIndices: options.dirtyTableIndices,
         maxTables,
+        availableTableIndices: options.availableTableIndices,
       });
     } else {
       nextState = {

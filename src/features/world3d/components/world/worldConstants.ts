@@ -101,9 +101,6 @@ export function syncGuestIndicators(
           base: recipe?.base ?? 'chamomile',
           ratio,
         };
-        if (activeInteractGuestId === guest.id) {
-          interactLabel = 'Order Info';
-        }
       }
     }
     const resolved = resolveIndicatorState(baseState, interactLabel);

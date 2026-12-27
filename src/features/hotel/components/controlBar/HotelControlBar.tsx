@@ -34,7 +34,13 @@ import {
     getRoomLevelMultiplier,
     getWingExpansionCost,
 } from "../../engine";
-import { playOrderDelight, playTapSound } from "@/shared/utils/sound";
+import {
+  playCoinGain,
+  playHotelUpgrade,
+  playSoftError,
+  playTapSound,
+  playTrashSoft,
+} from "@/shared/utils/sound";
 import { useSteepStore } from "@/store/useSteepStore";
 import type {
     BuildableHotelRoomType,
@@ -205,16 +211,16 @@ export function HotelControlBar({
         if (currentLv >= HOTEL_MAX_ROOM_LEVEL) return;
         const cost = ROOM_UPGRADE_COSTS[currentLv as 1 | 2];
         if (beans < cost) {
-            playTapSound(soundEnabled);
+            playSoftError(soundEnabled);
             showNotice(`Need ${cost} Beans to upgrade to Lv.${currentLv + 1}.`);
             return;
         }
         const res = upgradeHotelRoom(inspectedRoom.id);
         if (res.ok) {
-            playOrderDelight(soundEnabled);
+            playHotelUpgrade(soundEnabled);
             showNotice(`Upgraded to Lv.${res.newLevel}!`);
         } else {
-            playTapSound(soundEnabled);
+            playSoftError(soundEnabled);
             showNotice(res.reason ?? "Could not upgrade room.");
         }
     };
@@ -223,11 +229,11 @@ export function HotelControlBar({
         if (!inspectedRoom || inspectedRoom.type === newType) return;
         const res = swapHotelRoomType(inspectedRoom.id, newType);
         if (res.ok) {
-            playOrderDelight(soundEnabled);
+            playHotelUpgrade(soundEnabled);
             const nextMeta = getHotelRoomMeta(newType);
             showNotice(`Swapped to ${nextMeta?.name ?? "new room"}!`);
         } else {
-            playTapSound(soundEnabled);
+            playSoftError(soundEnabled);
             showNotice(res.reason ?? "Could not swap room type.");
         }
     };
@@ -236,10 +242,11 @@ export function HotelControlBar({
         if (!inspectedRoom) return;
         const res = demolishHotelRoom(inspectedRoom.id);
         if (res.ok) {
-            playTapSound(soundEnabled);
+            playTrashSoft(soundEnabled);
             onSelectRoom(null);
             showNotice(`Demolished room (+${res.refund} Beans refund).`);
         } else {
+            playSoftError(soundEnabled);
             showNotice(res.reason ?? "Could not demolish room.");
         }
     };
@@ -247,10 +254,10 @@ export function HotelControlBar({
     const handleHireRole = (role: HotelStaffRole) => {
         const res = hireHotelStaffRole(role);
         if (res.ok) {
-            playOrderDelight(soundEnabled);
+            playCoinGain(soundEnabled);
             showNotice(`Hired ${res.member?.name ?? role}!`);
         } else {
-            playTapSound(soundEnabled);
+            playSoftError(soundEnabled);
             showNotice(res.reason ?? "Could not hire staff.");
         }
     };
@@ -258,7 +265,7 @@ export function HotelControlBar({
     const handleFireStaff = (instanceId: string, name: string) => {
         const res = fireHotelStaffMember(instanceId);
         if (res.ok) {
-            playTapSound(soundEnabled);
+            playTrashSoft(soundEnabled);
             showNotice(`Let ${name} go.`);
         }
     };
@@ -266,10 +273,10 @@ export function HotelControlBar({
     const handleUnlockFloor = () => {
         const res = unlockHotelFloor();
         if (res.ok) {
-            playOrderDelight(soundEnabled);
+            playHotelUpgrade(soundEnabled);
             showNotice(`Unlocked Floor ${res.floor}!`);
         } else {
-            playTapSound(soundEnabled);
+            playSoftError(soundEnabled);
             showNotice(
                 `Need ${nextFloorCost} Beans to unlock Floor ${nextFloor}.`,
             );
@@ -279,12 +286,12 @@ export function HotelControlBar({
     const handleExpandWing = () => {
         const res = expandHotelWing();
         if (res.ok) {
-            playOrderDelight(soundEnabled);
+            playHotelUpgrade(soundEnabled);
             showNotice(
                 `Expanded wing to ${res.slotsPerFloor} slots per floor!`,
             );
         } else {
-            playTapSound(soundEnabled);
+            playSoftError(soundEnabled);
             showNotice(res.reason ?? "Could not expand wing.");
         }
     };
@@ -292,12 +299,12 @@ export function HotelControlBar({
     const handleExpandShaft = () => {
         const res = expandElevatorShaft();
         if (res.ok) {
-            playOrderDelight(soundEnabled);
+            playHotelUpgrade(soundEnabled);
             showNotice(
                 `Elevator shaft extended to Floor ${res.elevatorMaxFloor}!`,
             );
         } else {
-            playTapSound(soundEnabled);
+            playSoftError(soundEnabled);
             showNotice(res.reason ?? "Could not expand shaft.");
         }
     };
@@ -305,10 +312,10 @@ export function HotelControlBar({
     const handleUpgradeLift = () => {
         const res = upgradeHotelElevator();
         if (res.ok) {
-            playOrderDelight(soundEnabled);
+            playHotelUpgrade(soundEnabled);
             showNotice("Upgraded Elevator to Tier 2 (8-rider express)!");
         } else {
-            playTapSound(soundEnabled);
+            playSoftError(soundEnabled);
             showNotice(res.reason ?? "Could not upgrade elevator.");
         }
     };
@@ -476,7 +483,7 @@ export function HotelControlBar({
                                                     inspectedRoom.id,
                                                 );
                                                 if (res.ok) {
-                                                    playOrderDelight(
+                                                    playHotelUpgrade(
                                                         soundEnabled,
                                                     );
                                                     showNotice(
@@ -512,7 +519,7 @@ export function HotelControlBar({
                                             inspectedRoom.id,
                                         );
                                         if (res.ok) {
-                                            playOrderDelight(soundEnabled);
+                                            playCoinGain(soundEnabled);
                                             showNotice(
                                                 "Cleaned room! +4 Beans",
                                             );

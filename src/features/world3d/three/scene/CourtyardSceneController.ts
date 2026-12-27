@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  INDOOR_LOBBY_SEAT_INDEX,
   canPlaceGridDecorDynamic,
   degToGridRotation,
   getAnchorById,
@@ -12,8 +13,10 @@ import {
   getStaticBlockedCellsDynamic,
   getTerraceGridConfig,
   gridCellToWorldDynamic,
+  isSeatingDecorId,
   normalizeRotationDeg,
   toGridKey,
+  toPlacedSeatInputs,
   worldToGridCellDynamic,
 } from '@/features/decor/engine';
 import {
@@ -27,18 +30,19 @@ import {
 } from '@/shared/utils/dayNightCycle';
 import { getVisitorInfo } from '@/features/cafe/engine';
 import {
-  CAFE_TABLE_POSITIONS,
   INITIAL_PLAYER_STATE,
   MAX_GARDEN_PLOTS,
+  OPEN_TERRACE_PLOT_SPEC,
   computeHotelWidthMetrics,
   getBrewBarLayout,
   getCafePlotSpec,
   getCheckInDeskLayout,
-  getDynamicCafeTablePositions,
   getDynamicCourtyardStations,
+  getIndoorLobbyTablePosition,
   getOutdoorTrashPosition,
   getSideStationPositions,
   getWingPropLayouts,
+  resolvePlacedCafeTables,
   type PlayerWorldState,
   type StationId,
 } from '../../engine/world25d';
@@ -50,7 +54,15 @@ import {
   WALK_OUT_DURATION_SEC,
 } from '@/features/cafe/engine';
 import type  { ActiveGuestOrder, VisitorOrder } from '@/features/cafe/types';
-import type  { AnchorSlotId, DecorItemId, GridCoord, GridRotation, PlacedGridDecor } from '@/features/decor/types';
+import type  {
+  AnchorSlotId,
+  BuildToolMode,
+  DecorItemId,
+  GridCoord,
+  GridRotation,
+  PlacedGridDecor,
+  TableFinishId,
+} from '@/features/decor/types';
 import type  { LightingMode, VisitorId } from '@/shared/types';
 import type {
   BuildableHotelRoomType,
@@ -196,6 +208,7 @@ export class CourtyardSceneController {
   private carryingCupMesh: THREE.Group | null = null;
   private carryingTargetGuestId: string | null = null;
   private readonly carryingTargetRing: THREE.Mesh;
+  private readonly selectedDecorRing: THREE.Mesh;
 
   // Brew station beacon glow (active whenever any café guest is in seated_ordered)
   private brewBeaconLight: THREE.PointLight | null = null;
@@ -311,6 +324,7 @@ export class CourtyardSceneController {
     string,
     {
       decorId: DecorItemId;
+      finishId?: TableFinishId;
       col: number;
       row: number;
       rotation: GridRotation;
@@ -321,11 +335,18 @@ export class CourtyardSceneController {
     }
   >();
   private gridDecorSyncToken = 0;
+  private lastSeatingSignature = '';
   private ghostDecorId: DecorItemId | null = null;
+  private ghostFinishId: TableFinishId | undefined = undefined;
   private ghostMesh: THREE.Group | null = null;
   private ghostLoadToken = 0;
   private lastGhostValid = true;
   private lastHoverKey = '';
+  private buildToolMode: BuildToolMode = 'place';
+  private selectedPlacedId: string | null = null;
+  private movingPlacedId: string | null = null;
+  private movingFinishId: TableFinishId | undefined = undefined;
+  private selectedDecorBaseScale = 1;
 
   // Animated environment elements
   private readonly trees: { group: THREE.Group; basePos: [number, number, number]; phase: number }[] = [];
@@ -562,6 +583,23 @@ export class CourtyardSceneController {
     this.carryingTargetRing.userData.noOutline = true;
     this.carryingTargetRing.userData.noToonConvert = true;
     this.worldGroup.add(this.carryingTargetRing);
+
+    // Golden pulsing selection ring shown beneath selected placed decor in Build Mode
+    const selectedRingGeo = new THREE.RingGeometry(0.84, 1.02, 36);
+    const selectedRingMat = new THREE.MeshBasicMaterial({
+      color: 0xf6c453,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.selectedDecorRing = new THREE.Mesh(selectedRingGeo, selectedRingMat);
+    this.selectedDecorRing.rotation.x = -Math.PI / 2;
+    this.selectedDecorRing.position.set(0, 0.055, 0);
+    this.selectedDecorRing.visible = false;
+    this.selectedDecorRing.userData.noOutline = true;
+    this.selectedDecorRing.userData.noToonConvert = true;
+    this.worldGroup.add(this.selectedDecorRing);
 
     // Build Hotel Build Mode Ghost Preview box
     this.hotelBuildHoverFillMat = new THREE.MeshBasicMaterial({
@@ -2090,8 +2128,13 @@ export class CourtyardSceneController {
     }
     this.buildMarkers.clear();
 
-    const slots = getDynamicAnchorSlots(slotsPerFloor, plotTier);
+    const slots = getDynamicAnchorSlots(
+      slotsPerFloor,
+      plotTier,
+      this.currentPlacedGridDecor
+    );
     for (const slot of slots) {
+      if (slot.category === 'seating') continue;
       const group = new THREE.Group();
       const isHanging = slot.category === 'hanging';
       const markerY = isHanging
@@ -2234,7 +2277,10 @@ export class CourtyardSceneController {
 
   private refreshGridCellMaterials(): void {
     const blockedStatic = getStaticBlockedCellsDynamic(this.currentPlotTier);
-    const occupied = getOccupiedGridCells(this.currentPlacedGridDecor);
+    const occupied = getOccupiedGridCells(
+      this.currentPlacedGridDecor,
+      this.movingPlacedId ?? undefined
+    );
     for (const [key, mesh] of this.gridCellMeshes.entries()) {
       const blocked = blockedStatic.has(key) || occupied.has(key);
       mesh.material = blocked ? this.gridBlockedMat : this.gridOpenMat;
@@ -2267,9 +2313,9 @@ export class CourtyardSceneController {
    */
   private wrapGridDecorWithSupport(
     loaded: THREE.Group,
-    category: 'ground' | 'arch' | 'tabletop' | 'hanging'
+    category: 'ground' | 'arch' | 'tabletop' | 'hanging' | 'seating'
   ): { group: THREE.Group; hangingPivot?: THREE.Object3D } {
-    if (category === 'ground' || category === 'arch') {
+    if (category === 'ground' || category === 'arch' || category === 'seating') {
       return { group: loaded };
     }
 
@@ -2373,9 +2419,32 @@ export class CourtyardSceneController {
     return { group: wrapper, hangingPivot };
   }
 
-  private async ensureGhostModel(decorId: DecorItemId | null): Promise<void> {
-    if (decorId === this.ghostDecorId) return;
+  private getEffectiveBuildDecor(): {
+    isMoving: boolean;
+    movingEntry: PlacedGridDecor | undefined;
+    decorId: DecorItemId | null;
+    finishId: TableFinishId | undefined;
+  } {
+    const isMoving = Boolean(this.isBuildMode && this.movingPlacedId);
+    const movingEntry = isMoving
+      ? this.currentPlacedGridDecor.find((e) => e.id === this.movingPlacedId)
+      : undefined;
+    const decorId = movingEntry
+      ? movingEntry.decorId
+      : this.buildToolMode === 'place'
+        ? this.selectedBuildDecorId
+        : null;
+    const finishId = movingEntry ? (movingEntry.finishId ?? this.movingFinishId) : undefined;
+    return { isMoving, movingEntry, decorId, finishId };
+  }
+
+  private async ensureGhostModel(
+    decorId: DecorItemId | null,
+    finishId?: TableFinishId
+  ): Promise<void> {
+    if (decorId === this.ghostDecorId && finishId === this.ghostFinishId) return;
     this.ghostDecorId = decorId;
+    this.ghostFinishId = finishId;
     const token = ++this.ghostLoadToken;
 
     if (this.ghostMesh) {
@@ -2388,8 +2457,13 @@ export class CourtyardSceneController {
     const item = getDecorById(decorId);
     if (!item) return;
 
-    const rawLoaded = await loadDecorAsset(item, this.toonMap, 0.02);
-    if (this.disposed || token !== this.ghostLoadToken || this.ghostDecorId !== decorId) {
+    const rawLoaded = await loadDecorAsset(item, this.toonMap, 0.02, finishId);
+    if (
+      this.disposed ||
+      token !== this.ghostLoadToken ||
+      this.ghostDecorId !== decorId ||
+      this.ghostFinishId !== finishId
+    ) {
       disposeObject3D(rawLoaded);
       return;
     }
@@ -2445,15 +2519,16 @@ export class CourtyardSceneController {
   }
 
   private applyGridHoverAt(coord: GridCoord): void {
-    if (!this.isBuildMode || !this.selectedBuildDecorId) {
+    const { decorId: effectiveDecorId } = this.getEffectiveBuildDecor();
+    if (!this.isBuildMode || !effectiveDecorId) {
       return;
     }
-    const item = getDecorById(this.selectedBuildDecorId);
+    const item = getDecorById(effectiveDecorId);
     if (!item) {
       return;
     }
 
-    const hoverKey = `${item.id}:${coord.col},${coord.row}:d${this.buildRotationDeg}:pt${this.currentPlotTier}`;
+    const hoverKey = `${item.id}:${coord.col},${coord.row}:d${this.buildRotationDeg}:pt${this.currentPlotTier}:m${this.movingPlacedId ?? ''}`;
     if (hoverKey === this.lastHoverKey && this.gridHoverGroup.visible) {
       return;
     }
@@ -2464,7 +2539,8 @@ export class CourtyardSceneController {
       this.buildRotation,
       this.currentPlacedGridDecor,
       this.currentPlotTier,
-      this.buildRotationDeg
+      this.buildRotationDeg,
+      this.movingPlacedId ?? undefined
     );
     const footprintCells = getFootprintCells(
       item.gridSize,
@@ -2526,7 +2602,8 @@ export class CourtyardSceneController {
     this.buildRotationDeg = normalized;
     this.buildRotation = degToGridRotation(normalized);
     this.lastHoverKey = '';
-    if (this.isBuildMode && this.selectedBuildDecorId && this.lastHoveredCoord) {
+    const { decorId: effectiveDecorId } = this.getEffectiveBuildDecor();
+    if (this.isBuildMode && effectiveDecorId && this.lastHoveredCoord) {
       this.applyGridHoverAt(this.lastHoveredCoord);
     }
   }
@@ -2571,11 +2648,12 @@ export class CourtyardSceneController {
     domElement: HTMLElement,
     camera: THREE.Camera
   ): void {
-    if (!this.isBuildMode || !this.selectedBuildDecorId) {
+    const { decorId: effectiveDecorId } = this.getEffectiveBuildDecor();
+    if (!this.isBuildMode || !effectiveDecorId) {
       this.clearGridHover(false);
       return;
     }
-    const item = getDecorById(this.selectedBuildDecorId);
+    const item = getDecorById(effectiveDecorId);
     if (!item || item.category === 'hanging') {
       this.clearGridHover(false);
       return;
@@ -2604,6 +2682,97 @@ export class CourtyardSceneController {
     }
 
     this.applyGridHoverAt(coord);
+  }
+
+  private computeSeatingSignature(items: readonly PlacedGridDecor[]): string {
+    const parts: string[] = [];
+    for (const entry of items) {
+      if (!isSeatingDecorId(entry.decorId)) continue;
+      const rotDeg = getDecorRotationDeg(entry.rotation, entry.rotationDeg);
+      parts.push(
+        `${entry.id}:${entry.decorId}:${entry.col},${entry.row}:${entry.rotation}:${rotDeg}:${entry.seatIndex ?? ''}`
+      );
+    }
+    parts.sort();
+    return parts.join('|');
+  }
+
+  private updateSelectedDecorRingPosition(): void {
+    if (
+      !this.isBuildMode ||
+      !this.selectedPlacedId ||
+      this.selectedPlacedId === this.movingPlacedId
+    ) {
+      this.selectedDecorRing.visible = false;
+      return;
+    }
+    const entry = this.currentPlacedGridDecor.find(
+      (e) => e.id === this.selectedPlacedId
+    );
+    if (!entry) {
+      this.selectedDecorRing.visible = false;
+      return;
+    }
+    const catalogItem = getDecorById(entry.decorId);
+    const rec = this.mountedGridDecor.get(entry.id);
+    let wx: number;
+    let wz: number;
+    if (rec) {
+      wx = rec.group.position.x;
+      wz = rec.group.position.z;
+    } else if (catalogItem) {
+      [wx, wz] = gridCellToWorldDynamic(
+        entry.col,
+        entry.row,
+        this.currentPlotTier,
+        catalogItem.gridSize,
+        entry.rotation,
+        entry.rotationDeg
+      );
+    } else {
+      this.selectedDecorRing.visible = false;
+      return;
+    }
+    const maxSpan = catalogItem
+      ? Math.max(catalogItem.gridSize.cols, catalogItem.gridSize.rows)
+      : 1;
+    this.selectedDecorBaseScale = isSeatingDecorId(entry.decorId)
+      ? 1.05
+      : maxSpan >= 2
+        ? 0.95
+        : 0.65;
+    this.selectedDecorRing.position.set(wx, 0.055, wz);
+    this.selectedDecorRing.scale.setScalar(this.selectedDecorBaseScale);
+    this.selectedDecorRing.visible = true;
+  }
+
+  private refreshBuildMarkersVisibility(): void {
+    const { isMoving, decorId: effectiveDecorId } = this.getEffectiveBuildDecor();
+    const effectiveItem = effectiveDecorId ? getDecorById(effectiveDecorId) : undefined;
+    const isHanging = effectiveItem?.category === 'hanging';
+    const isTabletop = effectiveItem?.category === 'tabletop';
+    const isRemoveMode = this.isBuildMode && !isMoving && this.buildToolMode === 'remove';
+    const showAnyMarker =
+      this.isBuildMode && !isMoving && (isHanging || isTabletop || isRemoveMode);
+    this.buildMarkersRoot.visible = showAnyMarker;
+    for (const marker of this.buildMarkers.values()) {
+      const occupied = Boolean(this.currentPlacedDecor[marker.slotId]);
+      if (isHanging) {
+        marker.group.visible = marker.category === 'hanging';
+        marker.ringMat.color.setHex(occupied ? 0xd96b52 : 0xffd15c);
+        marker.discMat.color.setHex(occupied ? 0xffd4c9 : 0xfff3b0);
+      } else if (isTabletop) {
+        marker.group.visible = marker.category === 'tabletop';
+        marker.ringMat.color.setHex(occupied ? 0xd96b52 : 0x6fb07b);
+        marker.discMat.color.setHex(occupied ? 0xffd4c9 : 0xd8f5dc);
+      } else if (isRemoveMode) {
+        marker.group.visible = occupied;
+        marker.ringMat.color.setHex(0xd96b52);
+        marker.discMat.color.setHex(0xffd4c9);
+      } else {
+        marker.group.visible = false;
+      }
+    }
   }
 
   public async syncPlacedGridDecor(
@@ -2642,7 +2811,11 @@ export class CourtyardSceneController {
       }
 
       const existing = this.mountedGridDecor.get(entry.id);
-      if (existing && existing.decorId === entry.decorId) {
+      if (
+        existing &&
+        existing.decorId === entry.decorId &&
+        existing.finishId === entry.finishId
+      ) {
         if (
           existing.col !== entry.col ||
           existing.row !== entry.row ||
@@ -2656,6 +2829,7 @@ export class CourtyardSceneController {
           existing.group.position.set(wx, 0, wz);
           existing.group.rotation.y = rotY;
         }
+        existing.group.visible = entry.id !== this.movingPlacedId;
         continue;
       }
 
@@ -2668,7 +2842,8 @@ export class CourtyardSceneController {
       const task = loadDecorAsset(
         catalogItem,
         this.toonMap,
-        catalogItem.category === 'tabletop' ? 0.02 : 0.026
+        catalogItem.category === 'tabletop' ? 0.02 : 0.026,
+        entry.finishId
       ).then((loaded) => {
         if (this.disposed || token !== this.gridDecorSyncToken) {
           disposeObject3D(loaded);
@@ -2680,10 +2855,12 @@ export class CourtyardSceneController {
         );
         group.position.set(wx, 0, wz);
         group.rotation.y = rotY;
+        group.visible = entry.id !== this.movingPlacedId;
         tagInteractiveRecursive(group, 'gridDecorId', entry.id);
         this.placedGridDecorRoot.add(group);
         this.mountedGridDecor.set(entry.id, {
           decorId: entry.decorId,
+          finishId: entry.finishId,
           col: entry.col,
           row: entry.row,
           rotation: entry.rotation,
@@ -2702,6 +2879,17 @@ export class CourtyardSceneController {
     } else {
       this.parolLight.userData.hasParol = false;
     }
+
+    const nextSeatingSig = this.computeSeatingSignature(items);
+    if (nextSeatingSig !== this.lastSeatingSignature) {
+      this.lastSeatingSignature = nextSeatingSig;
+      this.buildAnchorMarkers(this.currentSlotsPerFloor, this.currentPlotTier);
+      this.refreshBuildMarkersVisibility();
+      void this.syncPlacedDecor(this.currentPlacedDecor);
+    }
+
+    this.updateSelectedDecorRingPosition();
+    this.updateCarryingTargetRingPosition();
 
     await Promise.allSettled(spawnTasks);
   }
@@ -2993,39 +3181,42 @@ export class CourtyardSceneController {
     return [pos[0], pos[1], pos[2]];
   }
 
-  private syncCafeTables(plotTier: number): void {
-    const positions = getDynamicCafeTablePositions(plotTier, this.currentSlotsPerFloor);
-    // Remove extra tables if plot shrunk
-    while (this.cafeTableGroups.length > positions.length) {
+  private syncCafeTables(_plotTier: number): void {
+    // Only the 1 permanent Indoor Hotel Lobby Lounge Table (seatIndex = INDOOR_LOBBY_SEAT_INDEX = 1)
+    // lives in cafeTablesRoot. All outdoor seating lives in placedGridDecorRoot.
+    const indoorPos = getIndoorLobbyTablePosition(this.currentSlotsPerFloor);
+    const [vx, baseY, vz] = this.getVisualTablePosition(
+      INDOOR_LOBBY_SEAT_INDEX,
+      indoorPos
+    );
+
+    while (this.cafeTableGroups.length > 1) {
       const removed = this.cafeTableGroups.pop();
       if (removed) {
         this.cafeTablesRoot.remove(removed);
         disposeObject3D(removed);
       }
     }
-    // Mount missing tables (3 base + 2 per expansion tier)
-    for (let idx = 0; idx < positions.length; idx++) {
-      const [vx, baseY, vz] = this.getVisualTablePosition(idx, positions[idx]);
-      let container = this.cafeTableGroups[idx];
-      if (!container) {
-        container = new THREE.Group();
-        container.position.set(vx, baseY, vz);
-        container.rotation.y = idx === 1 ? 0 : vx < 0 ? 0.25 : -0.25;
-        const fallbackTable = this.createIndoorLobbyTable();
-        container.add(fallbackTable);
-        this.cafeTablesRoot.add(container);
-        this.cafeTableGroups.push(container);
-        void this.swapInBlenderProp(container, fallbackTable, 'prop_table_stool.glb', {
-          position: [0, 0, 0],
-          fitToBox:
-            idx === 1
-              ? { width: 1.34, depth: 0.96, maxHeight: 1.05, margin: 1.0 }
-              : { width: 1.56, depth: 1.24, maxHeight: 1.05, margin: 1.0 },
-          thickness: 0.022,
-        });
-      } else {
-        container.position.set(vx, baseY, vz);
-      }
+
+    let container = this.cafeTableGroups[0];
+    if (!container) {
+      container = new THREE.Group();
+      container.userData.tableIndex = INDOOR_LOBBY_SEAT_INDEX;
+      container.position.set(vx, baseY, vz);
+      container.rotation.y = 0;
+      const fallbackTable = this.createIndoorLobbyTable();
+      container.add(fallbackTable);
+      this.cafeTablesRoot.add(container);
+      this.cafeTableGroups.push(container);
+      void this.swapInBlenderProp(container, fallbackTable, 'prop_table_stool.glb', {
+        position: [0, 0, 0],
+        fitToBox: { width: 1.34, depth: 0.96, maxHeight: 1.05, margin: 1.0 },
+        thickness: 0.022,
+      });
+    } else {
+      container.userData.tableIndex = INDOOR_LOBBY_SEAT_INDEX;
+      container.position.set(vx, baseY, vz);
+      container.rotation.y = 0;
     }
   }
 
@@ -3039,10 +3230,10 @@ export class CourtyardSceneController {
     this.currentSlotsPerFloor = nextSlots;
     this.plotStructureKey = nextKey;
 
-    this.buildPerimeterFence(nextPlotTier, nextSlots);
-    this.repositionSideStations(nextSlots, nextPlotTier);
+    this.buildPerimeterFence(OPEN_TERRACE_PLOT_SPEC.tier, nextSlots);
+    this.repositionSideStations(nextSlots, OPEN_TERRACE_PLOT_SPEC.tier);
     this.syncCafeTables(nextPlotTier);
-    this.buildTerraceGridOverlay(nextPlotTier);
+    this.buildTerraceGridOverlay(OPEN_TERRACE_PLOT_SPEC.tier);
     this.buildAnchorMarkers(nextSlots, nextPlotTier);
     this.refreshGridCellMaterials();
 
@@ -3053,7 +3244,10 @@ export class CourtyardSceneController {
       this.currentPlacedDecor,
       this.buildRotation,
       this.currentPlacedGridDecor,
-      this.buildRotationDeg
+      this.buildRotationDeg,
+      this.buildToolMode,
+      this.selectedPlacedId,
+      this.movingPlacedId
     );
     void this.syncPlacedDecor(this.currentPlacedDecor);
     void this.syncPlacedGridDecor(this.currentPlacedGridDecor);
@@ -3254,59 +3448,68 @@ export class CourtyardSceneController {
     placedDecor: Partial<Record<AnchorSlotId, DecorItemId>> = this.currentPlacedDecor,
     buildRotation: GridRotation = 0,
     placedGridDecor: readonly PlacedGridDecor[] = this.currentPlacedGridDecor,
-    buildRotationDeg?: number
+    buildRotationDeg?: number,
+    buildToolMode?: BuildToolMode,
+    selectedPlacedId?: string | null,
+    movingPlacedId?: string | null
   ): void {
     const nextDeg = getDecorRotationDeg(buildRotation, buildRotationDeg);
+    const nextToolMode: BuildToolMode =
+      buildToolMode ?? (selectedDecorId ? 'place' : 'remove');
+    const nextSelectedPlacedId = selectedPlacedId ?? null;
+    const nextMovingPlacedId = movingPlacedId ?? null;
+
     this.isBuildMode = buildMode;
     this.selectedBuildDecorId = selectedDecorId;
     this.buildRotationDeg = nextDeg;
     this.buildRotation = degToGridRotation(nextDeg);
     this.currentPlacedDecor = placedDecor;
     this.currentPlacedGridDecor = placedGridDecor;
+    this.buildToolMode = nextToolMode;
+    this.selectedPlacedId = nextSelectedPlacedId;
+    this.movingPlacedId = nextMovingPlacedId;
 
-    const selectedItem = selectedDecorId ? getDecorById(selectedDecorId) : undefined;
-    const isHanging = selectedItem?.category === 'hanging';
-    const isTabletop = selectedItem?.category === 'tabletop';
-    const isRemoveMode = buildMode && !selectedDecorId;
-    const showGrid = buildMode && !isHanging;
+    const movingEntry =
+      buildMode && nextMovingPlacedId
+        ? placedGridDecor.find((e) => e.id === nextMovingPlacedId)
+        : undefined;
+    this.movingFinishId = movingEntry?.finishId;
+
+    // Update visibility on already-mounted items so the moving item's original hides cleanly
+    for (const [id, rec] of this.mountedGridDecor.entries()) {
+      rec.group.visible = id !== nextMovingPlacedId;
+    }
+
+    const { isMoving, decorId: effectiveDecorId, finishId: effectiveFinishId } =
+      this.getEffectiveBuildDecor();
+    const effectiveItem = effectiveDecorId ? getDecorById(effectiveDecorId) : undefined;
+    const isHanging = effectiveItem?.category === 'hanging';
+    const showGrid =
+      buildMode &&
+      (isMoving ||
+        (nextToolMode === 'place' && !isHanging) ||
+        nextToolMode === 'select');
 
     this.gridOverlayRoot.visible = showGrid;
     if (showGrid) {
       this.refreshGridCellMaterials();
-      void this.ensureGhostModel(selectedItem ? selectedDecorId : null);
-      if (!selectedItem) {
-        this.clearGridHover(false);
-      } else {
+      if (effectiveItem && !isHanging) {
+        void this.ensureGhostModel(effectiveItem.id, effectiveFinishId);
         this.lastHoverKey = '';
         if (this.lastHoveredCoord) {
           this.applyGridHoverAt(this.lastHoveredCoord);
         }
+      } else {
+        this.clearGridHover(false);
+        void this.ensureGhostModel(null);
       }
     } else {
       this.clearGridHover(false);
       void this.ensureGhostModel(null);
     }
 
-    const showAnyMarker = buildMode && (isHanging || isTabletop || isRemoveMode);
-    this.buildMarkersRoot.visible = showAnyMarker;
-    for (const marker of this.buildMarkers.values()) {
-      const occupied = Boolean(placedDecor[marker.slotId]);
-      if (isHanging) {
-        marker.group.visible = marker.category === 'hanging';
-        marker.ringMat.color.setHex(occupied ? 0xd96b52 : 0xffd15c);
-        marker.discMat.color.setHex(occupied ? 0xffd4c9 : 0xfff3b0);
-      } else if (isTabletop) {
-        marker.group.visible = marker.category === 'tabletop';
-        marker.ringMat.color.setHex(occupied ? 0xd96b52 : 0x6fb07b);
-        marker.discMat.color.setHex(occupied ? 0xffd4c9 : 0xd8f5dc);
-      } else if (isRemoveMode) {
-        marker.group.visible = occupied;
-        marker.ringMat.color.setHex(0xd96b52);
-        marker.discMat.color.setHex(0xffd4c9);
-      } else {
-        marker.group.visible = false;
-      }
-    }
+    this.refreshBuildMarkersVisibility();
+    this.updateSelectedDecorRingPosition();
   }
 
   public setBrewStationBeacon(active: boolean): void {
@@ -3326,7 +3529,11 @@ export class CourtyardSceneController {
   ): Promise<void> {
     this.currentPlacedDecor = placedDecor;
     const token = ++this.decorSyncToken;
-    const dynamicSlots = getDynamicAnchorSlots(this.currentSlotsPerFloor, this.currentPlotTier);
+    const dynamicSlots = getDynamicAnchorSlots(
+      this.currentSlotsPerFloor,
+      this.currentPlotTier,
+      this.currentPlacedGridDecor
+    );
     const slotById = new Map(dynamicSlots.map((s) => [s.id, s]));
 
     // Remove stale or changed mounts
@@ -3533,23 +3740,35 @@ export class CourtyardSceneController {
     return cup;
   }
 
-  private getSeatLayout(tableIndex: number): {
+  private getSeatLayoutFromResolved(
+    tableIndex: number,
+    resolvedTables: ReturnType<typeof resolvePlacedCafeTables>
+  ): {
     pos: [number, number, number];
     rotY: number;
     cupPos: [number, number, number];
-  } {
+  } | null {
     if (tableIndex === -1) return VISITOR_SEAT_LAYOUT['-1'];
-    const tables = getDynamicCafeTablePositions(this.currentPlotTier, this.currentSlotsPerFloor);
-    const tPos = tables[tableIndex];
-    if (tPos) {
-      const isWest = tPos[0] < 0;
-      return {
-        pos: [tPos[0] + (isWest ? 0.85 : -0.85), 0, tPos[2] + 0.1],
-        rotY: isWest ? -1.45 : 1.45,
-        cupPos: [tPos[0] + (isWest ? 0.25 : -0.25), 0.78, tPos[2] + 0.02],
-      };
-    }
-    return VISITOR_SEAT_LAYOUT['0'];
+    const resolved = resolvedTables.get(tableIndex);
+    if (!resolved) return null;
+    return {
+      pos: [resolved.seatPos.x, 0, resolved.seatPos.z],
+      rotY: resolved.guestYaw,
+      cupPos: [resolved.cupPos.x, resolved.cupPos.y, resolved.cupPos.z],
+    };
+  }
+
+  private getResolvedSeatLayout(tableIndex: number): {
+    pos: [number, number, number];
+    rotY: number;
+    cupPos: [number, number, number];
+  } | null {
+    if (tableIndex === -1) return VISITOR_SEAT_LAYOUT['-1'];
+    const resolvedTables = resolvePlacedCafeTables(
+      toPlacedSeatInputs(this.currentPlacedGridDecor),
+      this.currentSlotsPerFloor
+    );
+    return this.getSeatLayoutFromResolved(tableIndex, resolvedTables);
   }
 
   private positionVisitorForPhase(
@@ -3558,7 +3777,14 @@ export class CourtyardSceneController {
     elapsedSec: number,
     snapRotation = false
   ): void {
-    const seat = this.getSeatLayout(record.tableIndex);
+    const seat = this.getResolvedSeatLayout(record.tableIndex);
+    if (!seat) {
+      record.group.visible = false;
+      if (record.cupGroup) record.cupGroup.visible = false;
+      return;
+    }
+    record.group.visible = true;
+    if (record.cupGroup) record.cupGroup.visible = true;
     this.tempSeatPos.set(seat.pos[0], seat.pos[1], seat.pos[2]);
     this.tempWaypoint.set(seat.pos[0] * 0.45, 0, 4.35);
 
@@ -3707,16 +3933,23 @@ export class CourtyardSceneController {
   public async syncActiveGuests(
     guests: readonly ActiveGuestOrder[]
   ): Promise<void> {
-    const incomingIds = new Set(guests.map((g) => g.id));
+    const resolvedTables = resolvePlacedCafeTables(
+      toPlacedSeatInputs(this.currentPlacedGridDecor),
+      this.currentSlotsPerFloor
+    );
+    const renderableGuests = guests.filter(
+      (g) => this.getSeatLayoutFromResolved(g.tableIndex, resolvedTables) !== null
+    );
+    const incomingIds = new Set(renderableGuests.map((g) => g.id));
     this.activeGuestIds = incomingIds;
 
     const nextSnapshots = new Map<string, ActiveGuestOrder>();
-    for (const guest of guests) {
+    for (const guest of renderableGuests) {
       nextSnapshots.set(guest.id, guest);
     }
     this.latestGuestSnapshots = nextSnapshots;
 
-    // 1. Remove guests that have exited the courtyard and dispose GPU resources
+    // 1. Remove guests that have exited the courtyard or lost their table and dispose GPU resources
     for (const [orderId, record] of Array.from(this.activeVisitors.entries())) {
       if (!incomingIds.has(orderId)) {
         this.visitorsRoot.remove(record.group);
@@ -3732,9 +3965,10 @@ export class CourtyardSceneController {
 
     const spawnTasks: Promise<void>[] = [];
 
-    for (let i = 0; i < guests.length; i++) {
-      const guest = guests[i];
-      const seat = this.getSeatLayout(guest.tableIndex);
+    for (let i = 0; i < renderableGuests.length; i++) {
+      const guest = renderableGuests[i];
+      const seat = this.getSeatLayoutFromResolved(guest.tableIndex, resolvedTables);
+      if (!seat) continue;
       const existing = this.activeVisitors.get(guest.id);
 
       if (existing) {
@@ -3747,6 +3981,8 @@ export class CourtyardSceneController {
           cup.position.set(seat.cupPos[0], seat.cupPos[1], seat.cupPos[2]);
           this.visitorsRoot.add(cup);
           existing.cupGroup = cup;
+        } else if (existing.cupGroup) {
+          existing.cupGroup.position.set(seat.cupPos[0], seat.cupPos[1], seat.cupPos[2]);
         }
         continue;
       }
@@ -3775,7 +4011,11 @@ export class CourtyardSceneController {
           }
 
           const latest = this.latestGuestSnapshots.get(guest.id) ?? guest;
-          const latestSeat = this.getSeatLayout(latest.tableIndex);
+          const latestSeat = this.getResolvedSeatLayout(latest.tableIndex);
+          if (!latestSeat) {
+            disposeObject3D(group);
+            return;
+          }
           tagInteractiveRecursive(group, 'orderId', latest.id);
           this.visitorsRoot.add(group);
 
@@ -3985,15 +4225,19 @@ export class CourtyardSceneController {
       return;
     }
     const idx = targetVisitor.tableIndex;
-    const dynamicTables = getDynamicCafeTablePositions(this.currentPlotTier, this.currentSlotsPerFloor);
-    if (idx >= 0 && idx < dynamicTables.length) {
-      const pos = dynamicTables[idx];
-      this.carryingTargetRing.position.set(pos[0], 0.05, pos[2]);
+    const resolved = resolvePlacedCafeTables(
+      toPlacedSeatInputs(this.currentPlacedGridDecor),
+      this.currentSlotsPerFloor
+    ).get(idx);
+    if (resolved) {
+      this.carryingTargetRing.position.set(resolved.x, 0.05, resolved.z);
       this.carryingTargetRing.visible = true;
-    } else {
-      const seat = this.getSeatLayout(idx);
+    } else if (idx === -1) {
+      const seat = VISITOR_SEAT_LAYOUT['-1'];
       this.carryingTargetRing.position.set(seat.pos[0], 0.05, seat.pos[2]);
       this.carryingTargetRing.visible = true;
+    } else {
+      this.carryingTargetRing.visible = false;
     }
   }
 
@@ -4560,11 +4804,18 @@ export class CourtyardSceneController {
         this.dirtyTableGroups.delete(tIdx);
       }
     }
-    const dynamicTables = getDynamicCafeTablePositions(this.currentPlotTier, this.currentSlotsPerFloor);
+    const resolvedTables = resolvePlacedCafeTables(
+      toPlacedSeatInputs(this.currentPlacedGridDecor),
+      this.currentSlotsPerFloor
+    );
     for (const dirty of kitchen.dirtyTables) {
-      if (this.dirtyTableGroups.has(dirty.tableIndex)) continue;
-      const tPos = dynamicTables[dirty.tableIndex] ?? CAFE_TABLE_POSITIONS[dirty.tableIndex];
-      if (!tPos) continue;
+      const resolved = resolvedTables.get(dirty.tableIndex);
+      if (!resolved) continue;
+      const existing = this.dirtyTableGroups.get(dirty.tableIndex);
+      if (existing) {
+        existing.position.set(resolved.cupPos.x, resolved.cupPos.y, resolved.cupPos.z);
+        continue;
+      }
       const grp = new THREE.Group();
       const mug = this.createDirtyMugProp();
       mug.scale.setScalar(1.2);
@@ -4580,9 +4831,7 @@ export class CourtyardSceneController {
       grp.add(hit);
       applyThickToonOutline(mug, this.toonMap, { thickness: 0.014 });
       tagInteractiveRecursive(grp, 'dirtyTableIndex', dirty.tableIndex);
-      const baseY = dirty.tableIndex === 1 ? 0.82 : 0.76;
-      const [vx, , vz] = this.getVisualTablePosition(dirty.tableIndex, tPos);
-      grp.position.set(vx, baseY, vz);
+      grp.position.set(resolved.cupPos.x, resolved.cupPos.y, resolved.cupPos.z);
       this.dirtyTablesRoot.add(grp);
       this.dirtyTableGroups.set(dirty.tableIndex, grp);
     }
@@ -7212,6 +7461,12 @@ export class CourtyardSceneController {
       const ringMat = this.carryingTargetRing.material as THREE.MeshBasicMaterial;
       ringMat.opacity = 0.65 + Math.sin(elapsedSec * 5.2) * 0.25;
     }
+    if (this.selectedDecorRing.visible) {
+      const pulse = this.selectedDecorBaseScale * (1 + Math.sin(elapsedSec * 4.6) * 0.08);
+      this.selectedDecorRing.scale.setScalar(pulse);
+      const selMat = this.selectedDecorRing.material as THREE.MeshBasicMaterial;
+      selMat.opacity = 0.68 + Math.sin(elapsedSec * 4.6) * 0.22;
+    }
 
     // 5c. Animate 3D Cutaway Hotel Tower elevator car, fluff pillows, brew beacon, spa steam & woodland characters
     if (this.brewBeaconLight && this.brewBeaconRing) {
@@ -7452,16 +7707,75 @@ export class CourtyardSceneController {
     this.pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(this.pointerNdc, camera);
 
-    // 1. In Build Mode, handle overhead hanging hooks, tabletop discs, Remove Mode, and dynamic terrace grid
+    // 1. In Build Mode, handle moving, select, place, and remove tool modes
     if (this.isBuildMode) {
-      const selectedItem = this.selectedBuildDecorId
-        ? getDecorById(this.selectedBuildDecorId)
-        : undefined;
+      // 1a. Moving an existing placed item: intersect grid plane with excludeId
+      if (this.movingPlacedId) {
+        const movingEntry = this.currentPlacedGridDecor.find(
+          (e) => e.id === this.movingPlacedId
+        );
+        if (
+          movingEntry &&
+          this.raycaster.ray.intersectPlane(this.gridPlane, this.gridHoverHit)
+        ) {
+          const coord = worldToGridCellDynamic(
+            this.gridHoverHit.x,
+            this.gridHoverHit.z,
+            this.currentPlotTier
+          );
+          if (coord) {
+            const check = canPlaceGridDecorDynamic(
+              movingEntry.decorId,
+              coord,
+              this.buildRotation,
+              this.currentPlacedGridDecor,
+              this.currentPlotTier,
+              this.buildRotationDeg,
+              this.movingPlacedId
+            );
+            if (check.ok) {
+              return {
+                type: 'grid_cell',
+                col: coord.col,
+                row: coord.row,
+                valid: true,
+              };
+            }
+          }
+        }
+        return null;
+      }
+
+      // 1b. Select mode: intersect placedGridDecorRoot FIRST to open inspector
+      if (this.buildToolMode === 'select') {
+        const decorHits = this.raycaster.intersectObjects(
+          this.placedGridDecorRoot.children,
+          true
+        );
+        for (const hit of decorHits) {
+          let cur: THREE.Object3D | null = hit.object;
+          while (cur && cur !== this.placedGridDecorRoot) {
+            if (cur.userData?.gridDecorId) {
+              return {
+                type: 'placed_grid_decor',
+                gridDecorId: cur.userData.gridDecorId as string,
+              };
+            }
+            cur = cur.parent;
+          }
+        }
+        return null;
+      }
+
+      const selectedItem =
+        this.buildToolMode === 'place' && this.selectedBuildDecorId
+          ? getDecorById(this.selectedBuildDecorId)
+          : undefined;
       const isHanging = selectedItem?.category === 'hanging';
       const isTabletop = selectedItem?.category === 'tabletop';
-      const isRemoveMode = !selectedItem;
+      const isRemoveMode = this.buildToolMode === 'remove';
 
-      // 1a. Check visible anchor slot markers (overhead hanging hooks / tabletop discs / remove beacons)
+      // 1c. Check visible anchor slot markers (overhead hanging hooks / tabletop discs / remove beacons)
       if (this.buildMarkersRoot.visible) {
         const markerHits = this.raycaster.intersectObjects(
           this.buildMarkersRoot.children,
@@ -7481,7 +7795,7 @@ export class CourtyardSceneController {
         }
       }
 
-      // 1b. In Remove Mode (or clicking an already-hung item), allow clicking mounted anchor decor
+      // 1d. In Remove Mode (or clicking an already-hung/tabletop item), allow clicking mounted anchor decor
       if (isRemoveMode || isHanging || isTabletop) {
         const anchorDecorHits = this.raycaster.intersectObjects(
           this.decorRoot.children,
@@ -7501,8 +7815,8 @@ export class CourtyardSceneController {
         }
       }
 
-      // 1c. Dynamic terrace grid placement (for tabletop, ground, and arch items)
-      if (selectedItem && !isHanging) {
+      // 1e. Dynamic terrace grid placement (for tabletop, ground, arch, and seating items)
+      if (this.buildToolMode === 'place' && selectedItem && !isHanging) {
         if (this.raycaster.ray.intersectPlane(this.gridPlane, this.gridHoverHit)) {
           const coord = worldToGridCellDynamic(
             this.gridHoverHit.x,
@@ -7530,7 +7844,7 @@ export class CourtyardSceneController {
         }
       }
 
-      // 1d. Clicking an already-placed grid decor item removes it
+      // 1f. Clicking an already-placed grid decor item (remove mode or fallback in place mode)
       const decorHits = this.raycaster.intersectObjects(
         this.placedGridDecorRoot.children,
         true

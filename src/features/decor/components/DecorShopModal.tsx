@@ -1,33 +1,58 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Hammer, Moon, X } from 'lucide-react';
-import { DECOR_CATALOG, getDecorById } from '../engine';
-import { playDecorPlace, playTapSound } from '@/shared/utils/sound';
+import { Check, Hammer, Moon, MousePointer2, X } from 'lucide-react';
+import {
+  DECOR_CATALOG,
+  MAX_CUSTOMER_SEATS,
+  countOwnedSeatingTotal,
+  getDecorById,
+  isSeatingDecorId,
+} from '../engine';
+import { playCoinGain, playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '@/store/useSteepStore';
-import type { DecorCategory, DecorItem, DecorItemId } from '../types/decor.types';
+import type {
+  DecorCategory,
+  DecorItem,
+  DecorItemId,
+  SeatingDecorItemId,
+} from '../types/decor.types';
 import { BeanIcon } from '@/shared/ui/icons';
-import { FIGMA_ASSETS, FIGMA_COLORS, FIGMA_PATTERNS, FIGMA_RADII, FIGMA_SHADOWS } from '@/shared/ui/figmaTokens';
+import {
+  FIGMA_ASSETS,
+  FIGMA_COLORS,
+  FIGMA_PATTERNS,
+  FIGMA_RADII,
+  FIGMA_SHADOWS,
+} from '@/shared/ui/figmaTokens';
 import { UiAssetImg } from '@/shared/ui/UiAssetImg';
 import { AcDialogueBox, type AcDialogueChoice } from '@/shared/ui/primitives';
-import { CATEGORY_COLOR, CATEGORY_LABEL, getTierFrameForCost } from './decorUiMeta';
+import {
+  CATEGORY_COLOR,
+  CATEGORY_LABEL,
+  getTierFrameForCost,
+} from './decorUiMeta';
 
 export interface DecorShopModalProps {
   open: boolean;
   onClose: () => void;
   onPlaceInBuildMode: (decorId: DecorItemId) => void;
+  onOpenSelectMode?: () => void;
 }
 
 export function DecorShopModal({
   open,
   onClose,
   onPlaceInBuildMode,
+  onOpenSelectMode,
 }: DecorShopModalProps) {
   const beans = useSteepStore((s) => s.beans);
   const ownedDecorIds = useSteepStore((s) => s.ownedDecorIds);
+  const ownedSeatingCounts = useSteepStore((s) => s.ownedSeatingCounts);
   const placedGridDecor = useSteepStore((s) => s.placedGridDecor);
   const placedDecor = useSteepStore((s) => s.placedDecor);
   const soundEnabled = useSteepStore((s) => s.soundEnabled);
   const buyDecor = useSteepStore((s) => s.buyDecor);
+  const buySeating = useSteepStore((s) => s.buySeating);
 
   const [categoryFilter, setCategoryFilter] = useState<'all' | DecorCategory>(
     'all'
@@ -57,12 +82,23 @@ export function DecorShopModal({
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, selectedItemId, onClose]);
 
-  const placedItemIds = new Set<DecorItemId>(
-    placedGridDecor.map((entry) => entry.decorId)
-  );
-  for (const decorId of Object.values(placedDecor)) {
-    if (decorId) placedItemIds.add(decorId);
+  const placedCountByItem = new Map<DecorItemId, number>();
+  for (const entry of placedGridDecor) {
+    placedCountByItem.set(
+      entry.decorId,
+      (placedCountByItem.get(entry.decorId) ?? 0) + 1
+    );
   }
+  for (const decorId of Object.values(placedDecor)) {
+    if (!decorId) continue;
+    placedCountByItem.set(
+      decorId,
+      (placedCountByItem.get(decorId) ?? 0) + 1
+    );
+  }
+
+  const totalOwnedSeats = 1 + countOwnedSeatingTotal(ownedSeatingCounts);
+  const seatCapReached = totalOwnedSeats >= MAX_CUSTOMER_SEATS;
 
   const filteredItems =
     categoryFilter === 'all'
@@ -72,18 +108,28 @@ export function DecorShopModal({
   const selectedItem: DecorItem | null = selectedItemId
     ? (getDecorById(selectedItemId) ?? null)
     : null;
+  const selectedIsSeating = selectedItem
+    ? isSeatingDecorId(selectedItem.id)
+    : false;
+  const selectedOwnedCount =
+    selectedItem && selectedIsSeating
+      ? (ownedSeatingCounts[selectedItem.id as SeatingDecorItemId] ?? 0)
+      : 0;
+  const selectedPlacedCount = selectedItem
+    ? (placedCountByItem.get(selectedItem.id) ?? 0)
+    : 0;
   const selectedOwned = selectedItem
-    ? ownedDecorIds.includes(selectedItem.id)
+    ? selectedIsSeating
+      ? selectedOwnedCount > 0
+      : ownedDecorIds.includes(selectedItem.id)
     : false;
-  const selectedPlaced = selectedItem
-    ? placedItemIds.has(selectedItem.id)
-    : false;
+  const selectedPlaced = selectedPlacedCount > 0;
   const selectedCanAfford = selectedItem ? beans >= selectedItem.cost : false;
 
   const handleBuyOnly = (decorId: DecorItemId, name: string) => {
     const ok = buyDecor(decorId);
     if (ok) {
-      playDecorPlace(soundEnabled);
+      playCoinGain(soundEnabled);
       setShopNotice(`Tucked ${name} into your Hotel Decor inventory!`);
       setSelectedItemId(null);
     }
@@ -92,55 +138,116 @@ export function DecorShopModal({
   const handleBuyAndPlace = (decorId: DecorItemId) => {
     const ok = buyDecor(decorId);
     if (ok) {
-      playDecorPlace(soundEnabled);
+      playCoinGain(soundEnabled);
       setSelectedItemId(null);
       onPlaceInBuildMode(decorId);
     }
   };
 
+  const handleBuySeatingOnly = (decorId: SeatingDecorItemId, name: string) => {
+    const res = buySeating(decorId);
+    if (res.ok) {
+      playCoinGain(soundEnabled);
+      setShopNotice(
+        `Added ${name} to inventory (${res.ownedCount} owned · ${res.totalOwnedSeats}/${MAX_CUSTOMER_SEATS} seats)!`
+      );
+      setSelectedItemId(null);
+    } else if (res.reason) {
+      playTapSound(soundEnabled);
+      setShopNotice(res.reason);
+    }
+  };
+
+  const handleBuySeatingAndPlace = (decorId: SeatingDecorItemId) => {
+    const res = buySeating(decorId);
+    if (res.ok) {
+      playCoinGain(soundEnabled);
+      setSelectedItemId(null);
+      onPlaceInBuildMode(decorId);
+    } else if (res.reason) {
+      playTapSound(soundEnabled);
+      setShopNotice(res.reason);
+    }
+  };
+
   const dialogueChoices: AcDialogueChoice[] = selectedItem
-    ? selectedOwned
+    ? selectedIsSeating
       ? [
+          ...(seatCapReached
+            ? [
+                {
+                  id: 'max-seats',
+                  label: 'Max 16 Seats Reached',
+                  badge: 'Cap',
+                  accent: 'terracotta' as const,
+                  disabled: true,
+                  onSelect: () => {},
+                },
+              ]
+            : [
+                {
+                  id: 'buy-place-seating',
+                  label:
+                    selectedOwnedCount > 0
+                      ? `Buy Another & Place! (${selectedItem.cost})`
+                      : `Buy & Place! (${selectedItem.cost})`,
+                  badge: selectedCanAfford ? 'Terrace' : 'Need Beans',
+                  accent: 'sage' as const,
+                  disabled: !selectedCanAfford,
+                  icon: <BeanIcon size={18} />,
+                  onSelect: () =>
+                    handleBuySeatingAndPlace(
+                      selectedItem.id as SeatingDecorItemId
+                    ),
+                },
+                {
+                  id: 'buy-inv-seating',
+                  label: 'Buy for Inventory',
+                  accent: 'honey' as const,
+                  disabled: !selectedCanAfford,
+                  onSelect: () =>
+                    handleBuySeatingOnly(
+                      selectedItem.id as SeatingDecorItemId,
+                      selectedItem.name
+                    ),
+                },
+              ]),
+          ...(selectedOwnedCount > selectedPlacedCount
+            ? [
+                {
+                  id: 'place-owned-seating',
+                  label: `Place Owned (${selectedOwnedCount - selectedPlacedCount} left)`,
+                  accent: 'sage' as const,
+                  icon: <Hammer className="h-4 w-4 text-[#285433]" />,
+                  onSelect: () => {
+                    playTapSound(soundEnabled);
+                    setSelectedItemId(null);
+                    onPlaceInBuildMode(selectedItem.id);
+                  },
+                },
+              ]
+            : []),
+          ...(selectedPlacedCount > 0
+            ? [
+                {
+                  id: 'move-on-terrace',
+                  label: 'Move on Terrace!',
+                  accent: 'honey' as const,
+                  icon: <MousePointer2 className="h-4 w-4 text-[#5C3D12]" />,
+                  onSelect: () => {
+                    playTapSound(soundEnabled);
+                    setSelectedItemId(null);
+                    if (onOpenSelectMode) {
+                      onOpenSelectMode();
+                    } else {
+                      onClose();
+                    }
+                  },
+                },
+              ]
+            : []),
           {
-            id: 'place-owned',
-            label: selectedPlaced ? 'Move on Terrace!' : 'Place on Terrace!',
-            accent: 'sage',
-            icon: <Hammer className="h-4 w-4 text-[#285433]" />,
-            onSelect: () => {
-              playTapSound(soundEnabled);
-              setSelectedItemId(null);
-              onPlaceInBuildMode(selectedItem.id);
-            },
-          },
-          {
-            id: 'maybe-later',
-            label: 'Keep browsing',
-            accent: 'honey',
-            onSelect: () => {
-              playTapSound(soundEnabled);
-              setSelectedItemId(null);
-            },
-          },
-        ]
-      : [
-          {
-            id: 'buy-place',
-            label: `Buy & Place! (${selectedItem.cost})`,
-            badge: selectedCanAfford ? 'Terrace' : 'Need Beans',
-            accent: 'sage',
-            disabled: !selectedCanAfford,
-            icon: <BeanIcon size={18} />,
-            onSelect: () => handleBuyAndPlace(selectedItem.id),
-          },
-          {
-            id: 'buy-inv',
-            label: 'Buy for Inventory',
-            accent: 'honey',
-            disabled: !selectedCanAfford,
-            onSelect: () => handleBuyOnly(selectedItem.id, selectedItem.name),
-          },
-          {
-            id: 'later',
+            id: 'later-seating',
             label: 'Maybe later',
             accent: 'terracotta',
             onSelect: () => {
@@ -149,6 +256,56 @@ export function DecorShopModal({
             },
           },
         ]
+      : selectedOwned
+        ? [
+            {
+              id: 'place-owned',
+              label: selectedPlaced ? 'Move on Terrace!' : 'Place on Terrace!',
+              accent: 'sage',
+              icon: <Hammer className="h-4 w-4 text-[#285433]" />,
+              onSelect: () => {
+                playTapSound(soundEnabled);
+                setSelectedItemId(null);
+                onPlaceInBuildMode(selectedItem.id);
+              },
+            },
+            {
+              id: 'maybe-later',
+              label: 'Keep browsing',
+              accent: 'honey',
+              onSelect: () => {
+                playTapSound(soundEnabled);
+                setSelectedItemId(null);
+              },
+            },
+          ]
+        : [
+            {
+              id: 'buy-place',
+              label: `Buy & Place! (${selectedItem.cost})`,
+              badge: selectedCanAfford ? 'Terrace' : 'Need Beans',
+              accent: 'sage',
+              disabled: !selectedCanAfford,
+              icon: <BeanIcon size={18} />,
+              onSelect: () => handleBuyAndPlace(selectedItem.id),
+            },
+            {
+              id: 'buy-inv',
+              label: 'Buy for Inventory',
+              accent: 'honey',
+              disabled: !selectedCanAfford,
+              onSelect: () => handleBuyOnly(selectedItem.id, selectedItem.name),
+            },
+            {
+              id: 'later',
+              label: 'Maybe later',
+              accent: 'terracotta',
+              onSelect: () => {
+                playTapSound(soundEnabled);
+                setSelectedItemId(null);
+              },
+            },
+          ]
     : [];
 
   return (
@@ -199,7 +356,7 @@ export function DecorShopModal({
               className="pointer-events-none absolute top-0 right-0 left-0 z-10 h-3 w-full object-cover opacity-75"
             />
 
-            {/* Top Shopping Header + Bell Gold Wallet Pill */}
+            {/* Top Shopping Header + Seat Counter + Bell Gold Wallet Pill */}
             <div
               style={{
                 backgroundColor: FIGMA_COLORS.eggshell,
@@ -220,7 +377,11 @@ export function DecorShopModal({
                       src={FIGMA_ASSETS.decorative.leafDeco}
                       alt=""
                       className="h-7 w-7 object-contain"
-                      fallback={<span aria-hidden="true" className="text-2xl">🐱</span>}
+                      fallback={
+                        <span aria-hidden="true" className="text-2xl">
+                          🐱
+                        </span>
+                      }
                     />
                   </div>
                   <div>
@@ -246,6 +407,12 @@ export function DecorShopModal({
                 </div>
 
                 <div className="flex items-center gap-2.5">
+                  <div className="inline-flex items-center gap-1 rounded-full border-2 border-[#4A3525]/60 bg-[#FCE8B8] px-2.5 py-1 text-xs font-extrabold text-[#5C3A14] tabular-nums shadow-[0_2px_0_rgba(74,53,37,0.18)]">
+                    <span aria-hidden="true">🪑</span>
+                    <span>
+                      {totalOwnedSeats} / {MAX_CUSTOMER_SEATS} Seats
+                    </span>
+                  </div>
                   <div
                     style={{
                       backgroundColor: FIGMA_COLORS.bellGold,
@@ -289,7 +456,14 @@ export function DecorShopModal({
                   className="ac-scalloped-tabs"
                 >
                   {(
-                    ['all', 'hanging', 'tabletop', 'ground', 'arch'] as const
+                    [
+                      'all',
+                      'seating',
+                      'hanging',
+                      'tabletop',
+                      'ground',
+                      'arch',
+                    ] as const
                   ).map((cat) => {
                     const active = categoryFilter === cat;
                     return (
@@ -335,8 +509,15 @@ export function DecorShopModal({
             <div className="flex-1 overflow-x-hidden overflow-y-auto px-5 pt-4 pb-3 sm:px-6">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {filteredItems.map((item) => {
-                  const isOwned = ownedDecorIds.includes(item.id);
-                  const isPlaced = placedItemIds.has(item.id);
+                  const isSeating = isSeatingDecorId(item.id);
+                  const ownedCount = isSeating
+                    ? (ownedSeatingCounts[item.id as SeatingDecorItemId] ?? 0)
+                    : 0;
+                  const placedCount = placedCountByItem.get(item.id) ?? 0;
+                  const isOwned = isSeating
+                    ? ownedCount > 0
+                    : ownedDecorIds.includes(item.id);
+                  const isPlaced = placedCount > 0;
                   const isSelected = selectedItemId === item.id;
                   const tier = getTierFrameForCost(item.cost);
 
@@ -407,8 +588,36 @@ export function DecorShopModal({
                       </div>
 
                       {/* Price tag & status footer */}
-                      <div className="mt-3 flex items-center justify-between border-t-2 border-dashed border-[#4A3525]/20 pt-2">
-                        {isOwned ? (
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5 border-t-2 border-dashed border-[#4A3525]/20 pt-2">
+                        {isSeating ? (
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span
+                              style={{
+                                backgroundColor: FIGMA_COLORS.bellGold,
+                                color: FIGMA_COLORS.offWhite,
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full border-2 border-[#4A3525] px-2.5 py-0.5 text-xs font-extrabold"
+                            >
+                              <UiAssetImg
+                                src={FIGMA_ASSETS.currency.bellBagLight}
+                                alt=""
+                                className="h-3.5 w-3.5 object-contain"
+                                fallback={<span aria-hidden="true">☕</span>}
+                              />
+                              <span>{item.cost}</span>
+                            </span>
+                            {ownedCount > 0 && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full border border-[#4A3525]/40 bg-[#DCF0E0] px-2 py-0.5 text-[10px] font-extrabold text-[#245130]">
+                                Owned ×{ownedCount}
+                              </span>
+                            )}
+                            {placedCount > 0 && (
+                              <span className="rounded-full border border-[#4A3525]/35 bg-[#FCE8B8] px-2 py-0.5 text-[10px] font-extrabold text-[#5C3A14]">
+                                {placedCount} placed
+                              </span>
+                            )}
+                          </div>
+                        ) : isOwned ? (
                           <span className="inline-flex items-center gap-1 rounded-full border border-[#4A3525]/40 bg-[#DCF0E0] px-2.5 py-0.5 text-[10px] font-extrabold text-[#245130]">
                             <Check className="h-3 w-3" />
                             {isPlaced ? 'Placed' : 'Owned'}
@@ -432,7 +641,15 @@ export function DecorShopModal({
                         )}
 
                         <span className="text-[10px] font-extrabold text-[#D47452] group-hover:underline">
-                          {isOwned ? 'Move / Place ▸' : 'Inspect ▸'}
+                          {isSeating
+                            ? seatCapReached
+                              ? 'Manage ▸'
+                              : ownedCount > 0
+                                ? 'Buy / Place ▸'
+                                : 'Inspect ▸'
+                            : isOwned
+                              ? 'Move / Place ▸'
+                              : 'Inspect ▸'}
                         </span>
                       </div>
                     </button>
@@ -466,7 +683,43 @@ export function DecorShopModal({
                         }
                         choices={dialogueChoices}
                       >
-                        {selectedOwned ? (
+                        {selectedIsSeating ? (
+                          seatCapReached ? (
+                            <p>
+                              Your Open Terrace already holds all{' '}
+                              <strong>{MAX_CUSTOMER_SEATS} seats</strong> (1
+                              indoor lobby + 15 outdoor)! You can still place or
+                              rearrange your{' '}
+                              <strong className="text-[#D47452]">
+                                {selectedItem.emoji} {selectedItem.name}
+                              </strong>
+                              .
+                            </p>
+                          ) : selectedCanAfford ? (
+                            <p>
+                              <strong className="text-[#D47452]">
+                                {selectedItem.emoji} {selectedItem.name}
+                              </strong>{' '}
+                              adds a cozy guest seat for{' '}
+                              <strong className="text-[#4A3525]">
+                                {selectedItem.cost} Beans
+                              </strong>
+                              {selectedOwnedCount > 0
+                                ? ` (you own ×${selectedOwnedCount}, ${selectedPlacedCount} placed)`
+                                : ''}
+                              ! Want another?
+                            </p>
+                          ) : (
+                            <p>
+                              <strong className="text-[#D47452]">
+                                {selectedItem.emoji} {selectedItem.name}
+                              </strong>{' '}
+                              is <strong>{selectedItem.cost} Beans</strong>, and
+                              you have <strong>{beans} Beans</strong> right now.
+                              Serve a warm cup and come right back!
+                            </p>
+                          )
+                        ) : selectedOwned ? (
                           <p>
                             Aha, you already own the{' '}
                             <strong className="text-[#D47452]">
@@ -511,7 +764,8 @@ export function DecorShopModal({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-[11px] font-bold text-[#EAD9C3] sm:px-6">
                       <span>
-                        🐱 “Purr-use the shelves! Tap any decor item to talk with me.”
+                        🐱 “Purr-use the shelves! Tap any decor item to talk
+                        with me.”
                       </span>
                       <div className="flex items-center gap-2">
                         <span className="rounded-full border border-[#EAD9C3]/40 bg-[#4B3524] px-2.5 py-0.5 text-[10px] font-extrabold">
@@ -532,4 +786,3 @@ export function DecorShopModal({
     </AnimatePresence>
   );
 }
-

@@ -6,6 +6,7 @@ export const CATEGORY_LABEL: Record<DecorCategory, string> = {
   tabletop: 'Tabletop',
   ground: 'Ground',
   arch: 'Arch',
+  seating: 'Seating',
 };
 
 export const CATEGORY_COLOR: Record<DecorCategory, string> = {
@@ -13,6 +14,7 @@ export const CATEGORY_COLOR: Record<DecorCategory, string> = {
   tabletop: 'bg-[#FBE4D8] text-[#7D3A22]',
   ground: 'bg-[#E1F2E4] text-[#285433]',
   arch: 'bg-[#ECE7FA] text-[#4C3B78]',
+  seating: 'bg-[#FCE8B8] text-[#5C3A14]',
 };
 
 export function getTierFrameForCost(cost: number): {

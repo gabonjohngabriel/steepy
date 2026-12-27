@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_ORDER_QUIZ_CHANCE,
   FULL_REWARD_CUTOFF_PATIENT,
   FULL_REWARD_CUTOFF_REGULAR,
   PATIENT_PATIENCE_SEC,
@@ -368,6 +369,53 @@ describe('cafeFlow simulation engine (v5 order-taking & cup delivery)', () => {
     expect(defaultState.guests[0].phase).toBe('seated_unordered');
   });
 
+  it('applies orderQuizChance precedence and deterministic rng rolls on seat arrival', () => {
+    let state = createInitialCafeFlowState('review', ['chamomile-honey'], 1);
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'hedgehog' });
+    const dt = WALK_IN_DURATION_SEC + 0.1;
+
+    // orderQuizChance: 0 always seats as seated_ordered
+    const zeroChance = stepShiftSimulation(state, dt, {
+      paused: false,
+      orderQuizChance: 0,
+      rng: () => 0,
+    });
+    expect(zeroChance.guests[0].phase).toBe('seated_ordered');
+
+    // orderQuizChance: 1 always seats as seated_unordered
+    const fullChance = stepShiftSimulation(state, dt, {
+      paused: false,
+      orderQuizChance: 1,
+      rng: () => 0.99,
+    });
+    expect(fullChance.guests[0].phase).toBe('seated_unordered');
+
+    // DEFAULT_ORDER_QUIZ_CHANCE (0.65) threshold boundary
+    expect(DEFAULT_ORDER_QUIZ_CHANCE).toBe(0.65);
+    const belowThreshold = stepShiftSimulation(state, dt, {
+      paused: false,
+      orderQuizChance: DEFAULT_ORDER_QUIZ_CHANCE,
+      rng: () => 0.64,
+    });
+    expect(belowThreshold.guests[0].phase).toBe('seated_unordered');
+
+    const atThreshold = stepShiftSimulation(state, dt, {
+      paused: false,
+      orderQuizChance: DEFAULT_ORDER_QUIZ_CHANCE,
+      rng: () => 0.65,
+    });
+    expect(atThreshold.guests[0].phase).toBe('seated_ordered');
+
+    // autoOrderOnSeat: true overrides orderQuizChance: 1
+    const overridden = stepShiftSimulation(state, dt, {
+      paused: false,
+      autoOrderOnSeat: true,
+      orderQuizChance: 1,
+      rng: () => 0,
+    });
+    expect(overridden.guests[0].phase).toBe('seated_ordered');
+  });
+
   it('supports maxTables = 5 and maxTables = 7 for simultaneous expanded café customers', () => {
     let state = createInitialCafeFlowState('relax', ['chamomile-honey'], 1);
     for (let i = 0; i < 5; i++) {
@@ -380,9 +428,112 @@ describe('cafeFlow simulation engine (v5 order-taking & cup delivery)', () => {
 
     // Step simulation with maxTables=7 spawns 6th & 7th guests
     state = stepShiftSimulation(state, 10, { paused: false, maxTables: 7 });
-    expect(state.guests.length).toBeGreaterThanOrEqual(6);
+    expect(state.guests).toHaveLength(6);
     state = stepShiftSimulation(state, 10, { paused: false, maxTables: 7 });
     expect(state.guests).toHaveLength(7);
     expect(state.guests.map((g) => g.tableIndex)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+
+  it('supports sparse availableTableIndices (e.g. [1, 2, 5]) without spawning at stashed index 0', () => {
+    const sparse = [1, 2, 5] as const;
+    let state = createInitialCafeFlowState('relax', ['chamomile-honey'], 1);
+
+    expect(pickEmptyTable(state.guests, undefined, 3, sparse)).toBe(1);
+    expect(pickEmptyTable(state.guests, [1], 3, sparse)).toBe(2);
+    expect(pickEmptyTable(state.guests, [1, 2, 5], 3, sparse)).toBeNull();
+    expect(pickEmptyTable(state.guests, undefined, 3, [])).toBeNull();
+
+    // First spawn takes 1, skipping stashed 0
+    state = spawnGuestAtBottom(state, {
+      preferredVisitorId: 'hedgehog',
+      availableTableIndices: sparse,
+    });
+    expect(state.guests.map((g) => g.tableIndex)).toEqual([1]);
+
+    // With 2 marked dirty, stepShiftSimulation skips 0 and 2 and spawns at 5
+    state = stepShiftSimulation(state, 10, {
+      paused: false,
+      dirtyTableIndices: [2],
+      availableTableIndices: sparse,
+    });
+    expect(state.guests.map((g) => g.tableIndex)).toEqual([1, 5]);
+
+    // Once 2 is cleaned, next spawn takes 2
+    state = stepShiftSimulation(state, 10, {
+      paused: false,
+      availableTableIndices: sparse,
+    });
+    expect(state.guests.map((g) => g.tableIndex)).toEqual([1, 5, 2]);
+
+    // All sparse seats full -> no further spawns (never falls back to 0)
+    const full = stepShiftSimulation(state, 10, {
+      paused: false,
+      availableTableIndices: sparse,
+    });
+    expect(full.guests).toHaveLength(3);
+    expect(full.guests.map((g) => g.tableIndex)).not.toContain(0);
+    expect(pickEmptyTable(full.guests, undefined, 16, sparse)).toBeNull();
+  });
+
+  it('reconciles orphaned and duplicate active guests against availableTableIndices and dirty seats', () => {
+    const base = createInitialCafeFlowState('relax', ['chamomile-honey'], 1);
+    const makeGuest = (
+      id: string,
+      tableIndex: number,
+      phase: 'walking_in' | 'seated_unordered' | 'seated_ordered' | 'leaving_happy'
+    ) => ({
+      id,
+      visitorId: 'hedgehog' as const,
+      visitorName: 'Hedgehog',
+      recipeId: 'chamomile-honey',
+      storyLine: 'Cozy visit',
+      tableIndex,
+      phase,
+      phaseElapsedSec: 0,
+      patienceTier: 'regular' as const,
+      elapsedSec: 0,
+      maxSec: REGULAR_PATIENCE_SEC,
+      fullRewardSec: FULL_REWARD_CUTOFF_REGULAR,
+      beansAwarded: 0,
+    });
+
+    // 1. Valid guest keeps seat 0, orphaned (5) remaps to 2 (skipping dirty 1), duplicate (0) is dropped.
+    const dirtyState = {
+      ...base,
+      nextSpawnInSec: 99,
+      guests: [
+        makeGuest('g-valid', 0, 'seated_ordered'),
+        makeGuest('g-orphan', 5, 'walking_in'),
+        makeGuest('g-dup', 0, 'seated_unordered'),
+      ],
+    };
+
+    const reconciled = stepShiftSimulation(dirtyState, 0.1, {
+      paused: false,
+      dirtyTableIndices: [1],
+      availableTableIndices: [1, 0, 2],
+    });
+    expect(reconciled.guests.map((g) => [g.id, g.tableIndex])).toEqual([
+      ['g-valid', 0],
+      ['g-orphan', 2],
+    ]);
+    expect(new Set(reconciled.guests.map((g) => g.tableIndex)).size).toBe(
+      reconciled.guests.length
+    );
+
+    // 2. 11 guests (0..10) on a 3-seat terrace reconcile strictly to unique active seats {0, 1, 2}.
+    const crowdedState = {
+      ...base,
+      nextSpawnInSec: 99,
+      guests: Array.from({ length: 11 }, (_, idx) =>
+        makeGuest(`g-${idx}`, idx, 'seated_ordered')
+      ),
+    };
+    const trimmed = stepShiftSimulation(crowdedState, 0.1, {
+      paused: false,
+      availableTableIndices: [1, 0, 2],
+    });
+    expect(trimmed.guests).toHaveLength(3);
+    expect(trimmed.guests.map((g) => g.tableIndex)).toEqual([0, 1, 2]);
   });
 });

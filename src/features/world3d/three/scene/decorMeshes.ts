@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import type { DecorCatalogItem } from '@/features/decor/engine';
-import type { DecorItemId } from '@/features/decor/types';
+import { isSeatingDecorId, type DecorCatalogItem } from '@/features/decor/engine';
+import type { DecorItemId, TableFinishId } from '@/features/decor/types';
 import { loadStyledGlb } from '../glbLoader';
 import { applyThickToonOutline } from '../outlineShader';
 import { NEW_PROCEDURAL_DECOR_IDS } from './constants';
+import { createSeatingMesh } from './seatingMeshes';
 import { getTeaSignChalkboardTexture } from './textures';
 
 export function createNewDecorProceduralMesh(
@@ -277,8 +278,12 @@ export function createNewDecorProceduralMesh(
 export function loadDecorAsset(
   item: DecorCatalogItem,
   toonMap: THREE.Texture,
-  thickness: number
+  thickness: number,
+  finishId?: TableFinishId
 ): Promise<THREE.Group> {
+  if (isSeatingDecorId(item.id)) {
+    return Promise.resolve(createSeatingMesh(item.id, finishId, toonMap, thickness));
+  }
   if (NEW_PROCEDURAL_DECOR_IDS.has(item.id)) {
     return Promise.resolve(createNewDecorProceduralMesh(item.id, toonMap, thickness));
   }

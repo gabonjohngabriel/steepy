@@ -1,6 +1,7 @@
 import type { AnchorSlot, AnchorSlotId, DecorItemId } from '../types/decor.types';
 import { ANCHOR_SLOTS } from './anchorSlots';
 import type { DecorCatalogItem } from './gridGeometry';
+import { SEATING_CATALOG } from './seatingCatalog';
 
 export const DECOR_CATALOG: readonly DecorCatalogItem[] = [
   {
@@ -279,6 +280,7 @@ export const DECOR_CATALOG: readonly DecorCatalogItem[] = [
     footprint: { w: 1.8, d: 1.2 },
     gridSize: { cols: 2, rows: 2 },
   },
+  ...SEATING_CATALOG,
 ] as const;
 
 export function getDecorById(id: DecorItemId | string): DecorCatalogItem | undefined {

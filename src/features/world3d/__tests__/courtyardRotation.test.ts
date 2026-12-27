@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TERRACE_GRID_CONFIG } from '@/features/decor';
+import { TERRACE_GRID_CONFIG, INDOOR_LOBBY_SEAT_INDEX } from '@/features/decor/engine';
+import type { PlacedGridDecor } from '@/features/decor/types';
 
 vi.mock('../three/glbLoader', () => ({
   loadStyledGlb: vi.fn(async () => {
@@ -177,5 +178,86 @@ describe('CourtyardSceneController zero-lag build rotation', () => {
     expect(cleared.visible).toBe(false);
     expect(cleared.visibleHoverTileCount).toBe(0);
     expect(cleared.lastHoveredCoord).toBeNull();
+  });
+
+  it('enables move ghost with excludeId so a table can nudge 1 tile overlapping its old footprint', () => {
+    const placed: PlacedGridDecor[] = [
+      {
+        id: 'table_a',
+        decorId: 'seating_bistro',
+        col: 4,
+        row: 4,
+        rotation: 0,
+        rotationDeg: 0,
+        finishId: 'matcha_cedar',
+        seatIndex: 0,
+      },
+    ];
+
+    controller.updateBuildMode(
+      true,
+      null,
+      {},
+      0,
+      placed,
+      0,
+      'select',
+      'table_a',
+      'table_a'
+    );
+
+    // Nudge 1 tile to the right (col 5, row 4), overlapping the old (4,4)-(5,5) footprint
+    hoverOpenCell(5, 4);
+
+    const ghostState = controller.getGhostDebugState();
+    expect(ghostState.visible).toBe(true);
+    expect(ghostState.lastHoveredCoord).toEqual({ col: 5, row: 4 });
+    expect(ghostState.visibleHoverTileCount).toBe(4);
+
+    // Confirm raycastClick returns valid grid_cell when moving onto its own overlapping footprint
+    const worldX = TERRACE_GRID_CONFIG.minX + (5 + 0.5) * TERRACE_GRID_CONFIG.cellSize;
+    const worldZ = TERRACE_GRID_CONFIG.minZ + (4 + 0.5) * TERRACE_GRID_CONFIG.cellSize;
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+    camera.position.set(worldX, 10, worldZ);
+    camera.up.set(0, 0, -1);
+    camera.lookAt(worldX, 0, worldZ);
+    camera.updateMatrixWorld(true);
+    camera.updateProjectionMatrix();
+    const mockDom = {
+      getBoundingClientRect: () => ({
+        left: 0,
+        top: 0,
+        width: 100,
+        height: 100,
+        right: 100,
+        bottom: 100,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }),
+    } as unknown as HTMLElement;
+
+    const hit = controller.raycastClick(50, 50, mockDom, camera);
+    expect(hit).toEqual({ type: 'grid_cell', col: 5, row: 4, valid: true });
+  });
+
+  it('keeps only the single permanent indoor lobby table in cafeTablesRoot across plot tiers', () => {
+    const internal = controller as unknown as {
+      cafeTablesRoot: THREE.Group;
+      cafeTableGroups: THREE.Group[];
+    };
+
+    expect(internal.cafeTablesRoot.children).toHaveLength(1);
+    expect(internal.cafeTableGroups).toHaveLength(1);
+    expect(internal.cafeTableGroups[0].userData.tableIndex).toBe(
+      INDOOR_LOBBY_SEAT_INDEX
+    );
+
+    controller.syncCafePlot(2, 5);
+    expect(internal.cafeTablesRoot.children).toHaveLength(1);
+    expect(internal.cafeTableGroups).toHaveLength(1);
+    expect(internal.cafeTableGroups[0].userData.tableIndex).toBe(
+      INDOOR_LOBBY_SEAT_INDEX
+    );
   });
 });

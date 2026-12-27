@@ -132,3 +132,31 @@ export interface CafePlotSpec {
   maxZ: number;
 }
 
+export interface PlacedSeatInput {
+  id: string;
+  seatIndex: number;
+  x: number;
+  z: number;
+  rotationDeg: number;
+  tabletopY: number;
+  seatOffsetLocal?: [number, number];
+  cupOffsetLocal?: [number, number];
+  approachOffsetLocal?: [number, number];
+  obstacleHalfSize?: [number, number];
+}
+
+export interface ResolvedCafeSeat {
+  seatIndex: number;
+  id?: string;
+  isIndoor: boolean;
+  x: number;
+  z: number;
+  rotationDeg: number;
+  tabletopY: number;
+  seatPos: { x: number; z: number };
+  guestYaw: number;
+  cupPos: { x: number; y: number; z: number };
+  approachPos: { x: number; z: number };
+  obstacleHalfSize: [number, number];
+}
+

@@ -14,7 +14,39 @@ export type LegacyAnchorSlotId =
 
 export type AnchorSlotId = LegacyAnchorSlotId | (string & {});
 
-export type DecorCategory = 'hanging' | 'tabletop' | 'ground' | 'arch';
+export type DecorCategory = 'hanging' | 'tabletop' | 'ground' | 'arch' | 'seating';
+
+export type SeatingDecorItemId =
+  | 'seating_bistro'
+  | 'seating_study_desk'
+  | 'seating_lounge_table'
+  | 'seating_garden_picnic';
+
+export type TableFinishId =
+  | 'honey_oak'
+  | 'matcha_cedar'
+  | 'sakura_birch'
+  | 'walnut_amber'
+  | 'lavender_pine'
+  | 'espresso_terracotta';
+
+export type BuildToolMode = 'select' | 'place' | 'remove';
+
+export interface TableFinishPreset {
+  id: TableFinishId;
+  name: string;
+  woodHex: string;
+  woodDarkHex: string;
+  accentHex: string;
+}
+
+export interface SeatingSpec {
+  tabletopY: number;
+  seatOffsetLocal: [number, number];
+  cupOffsetLocal: [number, number];
+  approachOffsetLocal: [number, number];
+  obstacleHalfSize: [number, number];
+}
 
 export interface AnchorSlot {
   id: AnchorSlotId;
@@ -42,6 +74,10 @@ export interface PlacedGridDecor {
   rotation: GridRotation;
   /** Optional explicit angle in degrees [0, 360). Legacy saves omit this and fall back to rotation * 90. */
   rotationDeg?: number;
+  /** Optional wood/accent finish preset for seating items. */
+  finishId?: TableFinishId;
+  /** Optional customer seat slot index for seating items (never 1, which is the indoor lobby table). */
+  seatIndex?: number;
 }
 
 export type DecorItemId =
@@ -66,7 +102,8 @@ export type DecorItemId =
   | 'koi_fountain'
   | 'cafe_bench'
   | 'bonsai_pine'
-  | 'moon_pergola';
+  | 'moon_pergola'
+  | SeatingDecorItemId;
 
 export interface DecorItem {
   id: DecorItemId;

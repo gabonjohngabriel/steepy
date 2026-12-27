@@ -1,5 +1,4 @@
 import type { DecorItem, GridCoord, GridRotation } from '../types/decor.types';
-import { getCafePlotSpec } from '@/features/world3d/engine';
 
 export interface DecorFootprint {
   w: number;
@@ -20,12 +19,12 @@ export type GridCellKey = string;
 
 export const TERRACE_GRID_CONFIG = {
   cellSize: 0.8,
-  minX: -5.6,
-  maxX: 5.6,
+  minX: -8.8,
+  maxX: 8.8,
   minZ: -0.4,
-  maxZ: 5.2,
-  cols: 14,
-  rows: 7,
+  maxZ: 11.6,
+  cols: 22,
+  rows: 15,
 } as const;
 
 export interface DynamicTerraceGridConfig {
@@ -38,38 +37,15 @@ export interface DynamicTerraceGridConfig {
   rows: number;
 }
 
-export function getTerraceGridConfig(plotTier: number): DynamicTerraceGridConfig {
-  const tier = Math.max(
-    0,
-    Math.floor(Number.isFinite(plotTier) ? plotTier : 0)
-  );
-  if (tier === 0) {
-    return {
-      cellSize: TERRACE_GRID_CONFIG.cellSize,
-      minX: TERRACE_GRID_CONFIG.minX,
-      maxX: TERRACE_GRID_CONFIG.maxX,
-      minZ: TERRACE_GRID_CONFIG.minZ,
-      maxZ: TERRACE_GRID_CONFIG.maxZ,
-      cols: TERRACE_GRID_CONFIG.cols,
-      rows: TERRACE_GRID_CONFIG.rows,
-    };
-  }
-  const spec = getCafePlotSpec(tier);
-  const cellSize = TERRACE_GRID_CONFIG.cellSize;
-  const minX = -spec.halfWidth;
-  const maxX = spec.halfWidth;
-  const minZ = TERRACE_GRID_CONFIG.minZ;
-  const maxZ = spec.maxZ;
-  const cols = Math.round((maxX - minX) / cellSize);
-  const rows = spec.rows;
+export function getTerraceGridConfig(_plotTier = 0): DynamicTerraceGridConfig {
   return {
-    cellSize,
-    minX,
-    maxX,
-    minZ,
-    maxZ,
-    cols,
-    rows,
+    cellSize: TERRACE_GRID_CONFIG.cellSize,
+    minX: TERRACE_GRID_CONFIG.minX,
+    maxX: TERRACE_GRID_CONFIG.maxX,
+    minZ: TERRACE_GRID_CONFIG.minZ,
+    maxZ: TERRACE_GRID_CONFIG.maxZ,
+    cols: TERRACE_GRID_CONFIG.cols,
+    rows: TERRACE_GRID_CONFIG.rows,
   };
 }
 

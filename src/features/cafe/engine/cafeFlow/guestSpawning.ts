@@ -100,7 +100,8 @@ export function spawnGuestAtBottom(
   const tableIndex = pickEmptyTable(
     state.guests,
     options.dirtyTableIndices,
-    maxTables
+    maxTables,
+    options.availableTableIndices
   );
   if (tableIndex === null) {
     return state;

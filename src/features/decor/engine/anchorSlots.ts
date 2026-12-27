@@ -1,102 +1,62 @@
-import type { AnchorSlot, AnchorSlotId } from '../types/decor.types';
-import { computeHotelWidthMetrics, getCafePlotSpec, getDynamicCafeTablePositions, getOutdoorTrashPosition, getSideStationPositions } from '@/features/world3d/engine';
-import { TERRACE_GRID_CONFIG, getTerraceGridConfig, toGridKey, type GridCellKey } from './gridGeometry';
+import type { AnchorSlot, AnchorSlotId, PlacedGridDecor } from '../types/decor.types';
+import {
+  computeHotelWidthMetrics,
+  getDynamicCafeTablePositions,
+  getOutdoorTrashPosition,
+  getSideStationPositions,
+} from '@/features/world3d/engine';
+import {
+  TERRACE_GRID_CONFIG,
+  getDecorRotationRad,
+  getTerraceGridConfig,
+  gridCellToWorld,
+  toGridKey,
+  type DynamicTerraceGridConfig,
+  type GridCellKey,
+} from './gridGeometry';
+import {
+  SEATING_CATALOG,
+  createStarterOutdoorTables,
+  getPlacedSeatingEntries,
+  getSeatingSpec,
+} from './seatingCatalog';
 
-const STATIC_BLOCKED_RECTS: ReadonlyArray<{
+interface BlockedRect {
   minX: number;
   maxX: number;
   minZ: number;
   maxZ: number;
-}> = [
-  // West outdoor café table & stool clearance
-  { minX: -4.5, maxX: -2.1, minZ: 0.9, maxZ: 2.7 },
-  // East outdoor café table & stool clearance
-  { minX: 2.1, maxX: 4.5, minZ: 0.9, maxZ: 2.7 },
-  // Central grand entryway walkway apron
-  { minX: -1.35, maxX: 1.35, minZ: -0.4, maxZ: 5.2 },
-  // Edge herb planter (west) & cart (east) footprints
-  { minX: TERRACE_GRID_CONFIG.minX, maxX: -4.8, minZ: TERRACE_GRID_CONFIG.minZ, maxZ: 0.6 },
-  { minX: 4.8, maxX: TERRACE_GRID_CONFIG.maxX, minZ: TERRACE_GRID_CONFIG.minZ, maxZ: 0.6 },
-  // Front-left Breathing Lantern nook clearance
-  { minX: -6.4, maxX: -4.8, minZ: 3.1, maxZ: 5.1 },
-  // Front-right Notes Table clearance
-  { minX: 4.8, maxX: 6.4, minZ: 3.1, maxZ: 5.1 },
-];
-
-function buildStaticBlockedCells(): ReadonlySet<GridCellKey> {
-  const blocked = new Set<GridCellKey>();
-  const { cellSize, minX, minZ, cols, rows } = TERRACE_GRID_CONFIG;
-  const eps = 1e-6;
-
-  for (let row = 0; row < rows; row += 1) {
-    const cellMinZ = minZ + row * cellSize;
-    const cellMaxZ = cellMinZ + cellSize;
-    for (let col = 0; col < cols; col += 1) {
-      const cellMinX = minX + col * cellSize;
-      const cellMaxX = cellMinX + cellSize;
-
-      const overlaps = STATIC_BLOCKED_RECTS.some(
-        (rect) =>
-          cellMaxX > rect.minX + eps &&
-          cellMinX < rect.maxX - eps &&
-          cellMaxZ > rect.minZ + eps &&
-          cellMinZ < rect.maxZ - eps
-      );
-      if (overlaps) {
-        blocked.add(toGridKey(col, row));
-      }
-    }
-  }
-  return blocked;
 }
 
-export const STATIC_BLOCKED_CELLS: ReadonlySet<GridCellKey> = buildStaticBlockedCells();
-
-const staticBlockedDynamicCache = new Map<number, ReadonlySet<GridCellKey>>();
-
-export function getStaticBlockedCellsDynamic(
-  plotTier: number,
-  slotsPerFloor = 4
-): ReadonlySet<GridCellKey> {
-  const tier = Math.max(
-    0,
-    Math.floor(Number.isFinite(plotTier) ? plotTier : 0)
-  );
-  if (tier === 0) {
-    return STATIC_BLOCKED_CELLS;
-  }
-  const slots = Math.max(
-    3,
-    Math.floor(Number.isFinite(slotsPerFloor) ? slotsPerFloor : 4)
-  );
-  const cacheKey = tier * 100 + slots;
-  const cached = staticBlockedDynamicCache.get(cacheKey);
-  if (cached) return cached;
-
-  const cfg = getTerraceGridConfig(tier);
-  const spec = getCafePlotSpec(tier);
-  const tables = getDynamicCafeTablePositions(tier, slots);
-  const side = getSideStationPositions(slots, tier);
-  const trash = getOutdoorTrashPosition(slots);
-  const rects: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [
+function getStaticBlockedRects(
+  slotsPerFloor: number,
+  plotTier: number
+): BlockedRect[] {
+  const side = getSideStationPositions(slotsPerFloor, plotTier);
+  const trash = getOutdoorTrashPosition(slotsPerFloor);
+  return [
     // Central grand entryway walkway apron
-    { minX: -1.35, maxX: 1.35, minZ: cfg.minZ, maxZ: cfg.maxZ },
-    // Edge herb planter (west) & shifted cat cart (east) footprints
-    { minX: cfg.minX, maxX: cfg.minX + 0.8, minZ: cfg.minZ, maxZ: 0.6 },
-    { minX: cfg.maxX - 0.8, maxX: cfg.maxX, minZ: cfg.minZ, maxZ: 0.6 },
+    { minX: -1.35, maxX: 1.35, minZ: TERRACE_GRID_CONFIG.minZ, maxZ: TERRACE_GRID_CONFIG.maxZ },
+    // Herb Planter clearance
+    {
+      minX: side.herbGardenX - 0.85,
+      maxX: side.herbGardenX + 0.55,
+      minZ: side.herbGardenZ - 0.85,
+      maxZ: side.herbGardenZ + 0.85,
+    },
+    // Apothecary Nook clearance
+    { minX: -6.5, maxX: -5.4, minZ: 1.15, maxZ: 2.15 },
+    // Cat Cart clearance
     {
       minX: side.catCartX - 0.95,
       maxX: side.catCartX + 0.95,
       minZ: side.catCartZ - 0.95,
       maxZ: side.catCartZ + 0.95,
     },
-    // Apothecary Vitals & Meds Nook (fixed sunny front-left plaza) clearance
-    {
-      minX: side.apothecaryX - 0.6,
-      maxX: side.apothecaryX + 0.7,
-      minZ: side.apothecaryZ - 0.55,
-      maxZ: side.apothecaryZ + 0.55,
-    },
+    // Front-left Breathing Lantern nook clearance
+    { minX: -6.4, maxX: -4.8, minZ: 3.1, maxZ: 5.1 },
+    // Front-right Notes Table clearance
+    { minX: 4.8, maxX: 6.4, minZ: 3.1, maxZ: 5.1 },
     // Outdoor trash bin clearance
     {
       minX: trash.x - 0.5,
@@ -104,23 +64,13 @@ export function getStaticBlockedCellsDynamic(
       minZ: trash.z - 0.5,
       maxZ: trash.z + 0.5,
     },
-    // Front-left Breathing Lantern nook clearance
-    { minX: cfg.minX - 0.8, maxX: -spec.halfWidth + 0.8, minZ: cfg.maxZ - 2.1, maxZ: cfg.maxZ },
-    // Front-right Notes Table clearance
-    { minX: spec.halfWidth - 0.8, maxX: cfg.maxX + 0.8, minZ: cfg.maxZ - 2.1, maxZ: cfg.maxZ },
   ];
+}
 
-  // Add all outdoor café table clearance rectangles
-  tables.forEach(([tx, , tz], idx) => {
-    if (idx === 1) return; // indoor lobby lounge table is north of terrace grid
-    rects.push({
-      minX: tx - 0.95,
-      maxX: tx + 0.95,
-      minZ: tz - 0.85,
-      maxZ: tz + 0.85,
-    });
-  });
-
+function rasterizeBlockedRects(
+  cfg: DynamicTerraceGridConfig,
+  rects: readonly BlockedRect[]
+): ReadonlySet<GridCellKey> {
   const blocked = new Set<GridCellKey>();
   const eps = 1e-6;
   for (let row = 0; row < cfg.rows; row += 1) {
@@ -141,17 +91,47 @@ export function getStaticBlockedCellsDynamic(
       }
     }
   }
+  return blocked;
+}
+
+export const STATIC_BLOCKED_CELLS: ReadonlySet<GridCellKey> = rasterizeBlockedRects(
+  TERRACE_GRID_CONFIG,
+  getStaticBlockedRects(4, 0)
+);
+
+const staticBlockedDynamicCache = new Map<number, ReadonlySet<GridCellKey>>();
+
+export function getStaticBlockedCellsDynamic(
+  plotTier: number,
+  slotsPerFloor = 4
+): ReadonlySet<GridCellKey> {
+  const tier = Math.max(
+    0,
+    Math.floor(Number.isFinite(plotTier) ? plotTier : 0)
+  );
+  const slots = Math.max(
+    3,
+    Math.floor(Number.isFinite(slotsPerFloor) ? slotsPerFloor : 4)
+  );
+  const cacheKey = tier * 100 + slots;
+  const cached = staticBlockedDynamicCache.get(cacheKey);
+  if (cached) return cached;
+
+  const cfg = getTerraceGridConfig(tier);
+  const blocked = rasterizeBlockedRects(cfg, getStaticBlockedRects(slots, tier));
   staticBlockedDynamicCache.set(cacheKey, blocked);
   return blocked;
 }
 
 export function getDynamicAnchorSlots(
   slotsPerFloor: number,
-  plotTier: number
+  plotTier: number,
+  placedGridDecor?: readonly PlacedGridDecor[]
 ): AnchorSlot[] {
   const metrics = computeHotelWidthMetrics(slotsPerFloor);
   const side = getSideStationPositions(slotsPerFloor, plotTier);
   const tables = getDynamicCafeTablePositions(plotTier, slotsPerFloor);
+  const indoorTable = tables[1] ?? [2.98, 0, -1.82];
 
   const slots: AnchorSlot[] = [];
 
@@ -193,42 +173,38 @@ export function getDynamicAnchorSlots(
     rotationY: -0.3,
   });
 
-  // Tabletop slots for all dynamic café tables
-  tables.forEach(([tx, , tz], idx) => {
-    if (idx === 0) {
-      slots.push({
-        id: 'reading_nook',
-        label: 'West Patio Table',
-        category: 'tabletop',
-        position: [-3.65, 0.78, 1.78],
-        rotationY: 0.35,
-      });
-    } else if (idx === 1) {
-      slots.push({
-        id: 'lobby_table',
-        label: 'Lobby Lounge Table',
-        category: 'tabletop',
-        position: [Number(tx.toFixed(2)), 0.78, Number(tz.toFixed(2))],
-        rotationY: 0,
-      });
-    } else if (idx === 2) {
-      slots.push({
-        id: 'table_center',
-        label: 'East Patio Table',
-        category: 'tabletop',
-        position: [3.65, 0.78, 1.78],
-        rotationY: 0,
-      });
-    } else {
-      slots.push({
-        id: `cafe_table_top_${idx}`,
-        label: `Yard Table ${idx + 1}`,
-        category: 'tabletop',
-        position: [Number(tx.toFixed(2)), 0.78, Number(tz.toFixed(2))],
-        rotationY: 0,
-      });
-    }
+  // Permanent indoor lobby lounge table
+  slots.push({
+    id: 'lobby_table',
+    label: 'Lobby Lounge Table',
+    category: 'tabletop',
+    position: [Number(indoorTable[0].toFixed(2)), 0.78, -1.82],
+    rotationY: 0,
   });
+
+  // Outdoor placed seating tabletop anchors (falls back to starter tables when omitted)
+  const seatingEntries = placedGridDecor
+    ? getPlacedSeatingEntries(placedGridDecor)
+    : createStarterOutdoorTables();
+  for (const entry of seatingEntries) {
+    const item = SEATING_CATALOG.find((c) => c.id === entry.decorId);
+    const spec = getSeatingSpec(entry.decorId);
+    if (!item || !spec) continue;
+    const [wx, wz] = gridCellToWorld(
+      entry.col,
+      entry.row,
+      item.gridSize,
+      entry.rotation,
+      entry.rotationDeg
+    );
+    slots.push({
+      id: `cafe_table_top_${entry.id}`,
+      label: item.name,
+      category: 'tabletop',
+      position: [wx, spec.tabletopY, wz],
+      rotationY: getDecorRotationRad(entry.rotation, entry.rotationDeg),
+    });
+  }
 
   // Ground & arch legacy slots adjusted softly to shifted side stations
   const gardenShiftX = side.herbGardenX + 6.5;

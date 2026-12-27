@@ -16,7 +16,10 @@ export const SPAWN_INITIAL_DELAY_SEC = 0.5;
 export const SPAWN_CADENCE_MIN_SEC = 4.0;
 export const SPAWN_CADENCE_MAX_SEC = 7.0;
 export const REVIEW_NO_SPAWN_TAIL_SEC = 12;
+export const DEFAULT_ORDER_QUIZ_CHANCE = 0.65;
 
+export const MAX_CUSTOMER_SEATS = 16;
+export const INDOOR_LOBBY_SEAT_INDEX = 1;
 export const TABLE_INDICES: readonly (0 | 1 | 2)[] = [0, 1, 2] as const;
 
 export type OrderQuizResult = 'correct' | 'wrong' | 'skipped';
@@ -54,12 +57,25 @@ export interface StepShiftOptions {
   dirtyTableIndices?: readonly number[];
   /** Maximum simultaneous café tables available for seating (defaults to 3). */
   maxTables?: number;
+  /** Optional explicit list of available seat indices (e.g. [1, 2, 5]). Overrides 0..maxTables-1 when provided. */
+  availableTableIndices?: readonly number[];
   /**
-   * When true, guests arriving from 'walking_in' transition directly to 'seated_ordered'
-   * so visual Overcooked!-style tickets appear immediately without modal freeze.
-   * Defaults to false to preserve existing 'seated_unordered' behavior.
+   * Seat-arrival transition precedence when a guest finishes 'walking_in':
+   * 1. When `autoOrderOnSeat` is `true`, always transition directly to 'seated_ordered'.
+   * 2. Otherwise, when `orderQuizChance` is defined, clamp it to `[0, 1]` and roll
+   *    `(options.rng ?? Math.random)() < chance`: `true` -> 'seated_unordered',
+   *    `false` -> 'seated_ordered'.
+   * 3. Otherwise, preserve the default 'seated_unordered' behavior.
    */
   autoOrderOnSeat?: boolean;
+  /**
+   * Optional probability in `[0, 1]` that a newly seated guest pauses in
+   * 'seated_unordered' (asking an order quiz) when `autoOrderOnSeat` is not `true`.
+   * Defaults to undefined (always 'seated_unordered').
+   */
+  orderQuizChance?: number;
+  /** Optional random source returning `[0, 1)` for deterministic `orderQuizChance` rolls. */
+  rng?: () => number;
 }
 
 export interface SpawnGuestOptions {
@@ -71,6 +87,8 @@ export interface SpawnGuestOptions {
   dirtyTableIndices?: readonly number[];
   /** Maximum simultaneous café tables available for seating (defaults to 3). */
   maxTables?: number;
+  /** Optional explicit list of available seat indices (e.g. [1, 2, 5]). Overrides 0..maxTables-1 when provided. */
+  availableTableIndices?: readonly number[];
 }
 
 export type GuestRewardTier = 'full' | 'late' | 'timeout';
@@ -129,18 +147,16 @@ export function getPatienceConfig(tier: PatienceTier): {
 }
 
 /**
- * Returns the first unoccupied (and non-dirty, when provided) cafe table index (0..maxTables-1),
- * or null if all tables are busy or awaiting bussing.
+ * Returns the first unoccupied (and non-dirty, when provided) cafe table index.
+ * When `availableTableIndices` is provided, iterates those exact indices;
+ * otherwise scans `0..maxTables-1`. Returns null if all tables are busy or awaiting bussing.
  */
 export function pickEmptyTable(
   guests: readonly ActiveGuestOrder[],
   dirtyTableIndices?: readonly number[],
-  maxTables = 3
+  maxTables = 3,
+  availableTableIndices?: readonly number[]
 ): number | null {
-  const safeMax = Math.max(
-    1,
-    Math.floor(Number.isFinite(maxTables) ? maxTables : 3)
-  );
   const occupied = new Set<number>();
   for (const guest of guests) {
     occupied.add(guest.tableIndex);
@@ -150,6 +166,18 @@ export function pickEmptyTable(
       occupied.add(idx);
     }
   }
+  if (availableTableIndices !== undefined) {
+    for (const idx of availableTableIndices) {
+      if (!occupied.has(idx)) {
+        return idx;
+      }
+    }
+    return null;
+  }
+  const safeMax = Math.max(
+    1,
+    Math.floor(Number.isFinite(maxTables) ? maxTables : 3)
+  );
   for (let idx = 0; idx < safeMax; idx += 1) {
     if (!occupied.has(idx)) {
       return idx;

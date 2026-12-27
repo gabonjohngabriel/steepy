@@ -4,7 +4,10 @@ import {
   COURTYARD_BOUNDS,
   COURTYARD_OBSTACLES,
   COURTYARD_STATIONS,
+  INDOOR_LOBBY_SEAT_INDEX,
   INITIAL_PLAYER_STATE,
+  MAX_CUSTOMER_SEATS,
+  OPEN_TERRACE_PLOT_SPEC,
   PLAYER_MOVE_SPEED,
   PLAYER_RADIUS,
   computeGardenBloomStage,
@@ -20,14 +23,19 @@ import {
   getDynamicCourtyardStations,
   getDynamicGuestApproachSpots,
   getDynamicGuestSeatPositions,
+  getIndoorLobbyTablePosition,
+  getLegacyCafePlotSpec,
+  getLegacyCafeTablePositions,
   getLobbyZoneMetrics,
   getOutdoorTrashPosition,
   getSideStationPositions,
   getWingPropLayouts,
   resolveCircleAABB,
+  resolvePlacedCafeTables,
   stepPlayerMovement,
   stepWalkTowardTarget,
   type ObstacleAABB,
+  type PlacedSeatInput,
   type PlayerWorldState,
 } from '../engine/world25d';
 
@@ -206,22 +214,23 @@ describe('world25d simulation seam (Steepy v6 Grand Lobby + Outdoor Patio)', () 
     }
   });
 
-  it('clamps player position strictly inside tightened fence COURTYARD_BOUNDS', () => {
+  it('clamps player position strictly inside open terrace COURTYARD_BOUNDS matching getDynamicCourtyardBounds(4, 0)', () => {
     expect(COURTYARD_BOUNDS).toEqual({
-      minX: -6.75,
-      maxX: 6.75,
+      minX: -9.95,
+      maxX: 9.95,
       minZ: -4.15,
-      maxZ: 5.25,
+      maxZ: 11.65,
     });
+    expect(COURTYARD_BOUNDS).toEqual(getDynamicCourtyardBounds(4, 0));
 
-    let state: PlayerWorldState = { ...INITIAL_PLAYER_STATE, x: 6.4, z: 4.9 };
+    let state: PlayerWorldState = { ...INITIAL_PLAYER_STATE, x: 9.5, z: 11.2 };
     for (let i = 0; i < 30; i++) {
       state = stepPlayerMovement(state, { x: 1, z: 1 }, 0.05);
     }
     expect(state.x).toBeLessThanOrEqual(COURTYARD_BOUNDS.maxX);
     expect(state.z).toBeLessThanOrEqual(COURTYARD_BOUNDS.maxZ);
 
-    state = { ...INITIAL_PLAYER_STATE, x: -6.4, z: -3.8 };
+    state = { ...INITIAL_PLAYER_STATE, x: -9.5, z: -3.8 };
     for (let i = 0; i < 30; i++) {
       state = stepPlayerMovement(state, { x: -1, z: -1 }, 0.05);
     }
@@ -305,10 +314,22 @@ describe('world25d simulation seam (Steepy v6 Grand Lobby + Outdoor Patio)', () 
   });
 
   it('scales café plot spec, expansion costs, tables, approach/seat spots, side stations, and bounds endlessly', () => {
-    expect(getCafePlotSpec(0)).toMatchObject({ tier: 0, cols: 7, rows: 7, label: '7×7', tableCount: 3 });
-    expect(getCafePlotSpec(1)).toMatchObject({ tier: 1, cols: 12, rows: 12, label: '12×12', tableCount: 5 });
-    expect(getCafePlotSpec(2)).toMatchObject({ tier: 2, cols: 15, rows: 15, label: '15×15', tableCount: 7 });
-    expect(getCafePlotSpec(3)).toMatchObject({ tier: 3, cols: 18, rows: 18, label: '18×18', tableCount: 9 });
+    expect(MAX_CUSTOMER_SEATS).toBe(16);
+    expect(INDOOR_LOBBY_SEAT_INDEX).toBe(1);
+    expect(OPEN_TERRACE_PLOT_SPEC).toEqual({
+      tier: 0,
+      cols: 22,
+      rows: 15,
+      label: 'Open Terrace',
+      tableCount: 3,
+      halfWidth: 8.8,
+      maxZ: 11.6,
+    });
+    expect(getCafePlotSpec(0)).toEqual(OPEN_TERRACE_PLOT_SPEC);
+    expect(getLegacyCafePlotSpec(0)).toMatchObject({ tier: 0, cols: 7, rows: 7, label: '7×7', tableCount: 3, halfWidth: 5.6, maxZ: 5.2 });
+    expect(getCafePlotSpec(1)).toMatchObject({ tier: 1, cols: 12, rows: 12, label: '12×12', tableCount: 5, halfWidth: 8.8, maxZ: 11.6 });
+    expect(getCafePlotSpec(2)).toMatchObject({ tier: 2, cols: 15, rows: 15, label: '15×15', tableCount: 7, halfWidth: 8.8, maxZ: 11.6 });
+    expect(getCafePlotSpec(3)).toMatchObject({ tier: 3, cols: 18, rows: 18, label: '18×18', tableCount: 9, halfWidth: 10.4, maxZ: 14 });
 
     expect(getCafePlotExpansionCost(1)).toBe(95);
     expect(getCafePlotExpansionCost(2)).toBe(165);
@@ -351,9 +372,14 @@ describe('world25d simulation seam (Steepy v6 Grand Lobby + Outdoor Patio)', () 
       const tables = getDynamicCafeTablePositions(tier);
       // Indoor Lobby table sits inside the 4-slot lobby archway (z < -1.8)
       expect(tables[1]).toEqual([2.98, 0, -1.82]);
-      // Row 1 aligned
-      expect(tables[0]).toEqual([-3.35, 0, 1.8]);
-      expect(tables[2]).toEqual([3.35, 0, 1.8]);
+      // Row 1 aligned to Open Terrace grid centers
+      expect(tables[0]).toEqual([-3.2, 0, 2.0]);
+      expect(tables[2]).toEqual([3.2, 0, 2.0]);
+      if (tier === 0) {
+        const legacy = getLegacyCafeTablePositions(0);
+        expect(legacy[0]).toEqual([-3.35, 0, 1.8]);
+        expect(legacy[2]).toEqual([3.35, 0, 1.8]);
+      }
       if (tier >= 1) {
         expect(tables[3]).toEqual([-3.5, 0, 4.3]);
         expect(tables[4]).toEqual([3.5, 0, 4.3]);
@@ -592,5 +618,139 @@ describe('world25d simulation seam (Steepy v6 Grand Lobby + Outdoor Patio)', () 
     expect(barWidths6to8).toHaveLength(3);
     expect(barWidths6to8[1]).toBeGreaterThan(barWidths6to8[0]);
     expect(barWidths6to8[2]).toBeGreaterThan(barWidths6to8[1]);
+  });
+
+  it('resolves placed cafe tables at 0°, 90°, 180°, and 45° with yaw facing table center and clamped approachPos', () => {
+    const seats: PlacedSeatInput[] = [
+      { id: 't0', seatIndex: 0, x: 0, z: 4, rotationDeg: 0, tabletopY: 0.72 },
+      { id: 't2', seatIndex: 2, x: 0, z: 4, rotationDeg: 90, tabletopY: 0.72 },
+      { id: 't3', seatIndex: 3, x: 0, z: 4, rotationDeg: 180, tabletopY: 0.72 },
+      { id: 't4', seatIndex: 4, x: 9.2, z: 11.0, rotationDeg: 45, tabletopY: 0.8 },
+      // Accidental seatIndex 1 override must be ignored in favor of permanent indoor table
+      { id: 'bad', seatIndex: 1, x: -5, z: 8, rotationDeg: 0, tabletopY: 0.5 },
+    ];
+
+    const resolved = resolvePlacedCafeTables(seats, 4);
+    const [indoorX, , indoorZ] = getIndoorLobbyTablePosition(4);
+
+    // Permanent indoor table always preserved
+    const indoor = resolved.get(INDOOR_LOBBY_SEAT_INDEX)!;
+    expect(indoor.isIndoor).toBe(true);
+    expect(indoor.x).toBe(indoorX);
+    expect(indoor.z).toBe(indoorZ);
+    expect(indoor.cupPos).toEqual({ x: Number((indoorX - 0.25).toFixed(2)), y: 0.82, z: -1.8 });
+
+    // 0°: local (0, +0.82) -> (x, z + 0.82); guest faces -Z (PI)
+    const s0 = resolved.get(0)!;
+    expect(s0.seatPos.x).toBeCloseTo(0, 4);
+    expect(s0.seatPos.z).toBeCloseTo(4.82, 4);
+    expect(s0.cupPos.x).toBeCloseTo(0, 4);
+    expect(s0.cupPos.y).toBeCloseTo(0.76, 4);
+    expect(s0.cupPos.z).toBeCloseTo(4.26, 4);
+    expect(s0.approachPos.x).toBeCloseTo(0, 4);
+    expect(s0.approachPos.z).toBeCloseTo(2.65, 4);
+    expect(Math.abs(s0.guestYaw)).toBeCloseTo(Math.PI, 4);
+
+    // 90°: local (0, +0.82) -> (x + 0.82, z); guest faces -X (-PI/2)
+    const s2 = resolved.get(2)!;
+    expect(s2.seatPos.x).toBeCloseTo(0.82, 4);
+    expect(s2.seatPos.z).toBeCloseTo(4, 4);
+    expect(s2.cupPos.x).toBeCloseTo(0.26, 4);
+    expect(s2.cupPos.z).toBeCloseTo(4, 4);
+    expect(s2.approachPos.x).toBeCloseTo(-1.35, 4);
+    expect(s2.approachPos.z).toBeCloseTo(4, 4);
+    expect(s2.guestYaw).toBeCloseTo(-Math.PI / 2, 4);
+
+    // 180°: local (0, +0.82) -> (x, z - 0.82); guest faces +Z (0)
+    const s3 = resolved.get(3)!;
+    expect(s3.seatPos.x).toBeCloseTo(0, 4);
+    expect(s3.seatPos.z).toBeCloseTo(3.18, 4);
+    expect(s3.cupPos.x).toBeCloseTo(0, 4);
+    expect(s3.cupPos.z).toBeCloseTo(3.74, 4);
+    expect(s3.approachPos.x).toBeCloseTo(0, 4);
+    expect(s3.approachPos.z).toBeCloseTo(5.35, 4);
+    expect(s3.guestYaw).toBeCloseTo(0, 4);
+
+    // 45° near edge: seat & cup rotated by PI/4; approachPos clamped inside bounds - 0.5u margin
+    const s4 = resolved.get(4)!;
+    const d = Math.SQRT1_2;
+    expect(s4.seatPos.x).toBeCloseTo(9.2 + 0.82 * d, 3);
+    expect(s4.seatPos.z).toBeCloseTo(11.0 + 0.82 * d, 3);
+    expect(s4.cupPos.x).toBeCloseTo(9.2 + 0.26 * d, 3);
+    expect(s4.cupPos.z).toBeCloseTo(11.0 + 0.26 * d, 3);
+    expect(s4.cupPos.y).toBeCloseTo(0.84, 3);
+    expect(s4.guestYaw).toBeCloseTo(Math.atan2(s4.x - s4.seatPos.x, s4.z - s4.seatPos.z), 4);
+    expect(s4.approachPos.x).toBeLessThanOrEqual(9.45);
+    expect(s4.approachPos.z).toBeLessThanOrEqual(11.15);
+    expect(s4.approachPos.x).toBeGreaterThanOrEqual(-9.45);
+    expect(s4.approachPos.z).toBeGreaterThanOrEqual(-3.65);
+  });
+
+  it('builds dynamic courtyard obstacles from live placedSeats with rotated AABBs and omits stashed tables', () => {
+    const seats: PlacedSeatInput[] = [
+      {
+        id: 't5',
+        seatIndex: 5,
+        x: 2.0,
+        z: 6.0,
+        rotationDeg: 90,
+        tabletopY: 0.72,
+        obstacleHalfSize: [0.8, 0.4],
+      },
+      {
+        id: 't6',
+        seatIndex: 6,
+        x: -2.0,
+        z: 6.0,
+        rotationDeg: 45,
+        tabletopY: 0.72,
+        obstacleHalfSize: [0.8, 0.4],
+      },
+      {
+        id: 'ignored-indoor',
+        seatIndex: 1,
+        x: 0,
+        z: 9,
+        rotationDeg: 0,
+        tabletopY: 0.72,
+      },
+    ];
+
+    const obstacles = getDynamicCourtyardObstacles(4, 0, seats);
+    // Permanent indoor table remains present at lobby location
+    const indoor = obstacles.find((o) => o.id === 'cafe_table_1')!;
+    expect(indoor).toEqual({
+      id: 'cafe_table_1',
+      minX: 2.39,
+      maxX: 3.57,
+      minZ: -2.26,
+      maxZ: -1.38,
+    });
+    // Default starter tables 0 and 2 are NOT emitted when placedSeats overrides them
+    expect(obstacles.find((o) => o.id === 'cafe_table_0')).toBeUndefined();
+    expect(obstacles.find((o) => o.id === 'cafe_table_2')).toBeUndefined();
+
+    // 90° rotation swaps half-extents [0.8, 0.4] -> [0.4, 0.8]
+    const obs5 = obstacles.find((o) => o.id === 'cafe_table_5')!;
+    expect(obs5).toEqual({
+      id: 'cafe_table_5',
+      minX: 1.6,
+      maxX: 2.4,
+      minZ: 5.2,
+      maxZ: 6.8,
+    });
+
+    // 45° rotation expands AABB symmetrically to |0.8*cos| + |0.4*sin| = 1.2 / sqrt(2) ≈ 0.85
+    const obs6 = obstacles.find((o) => o.id === 'cafe_table_6')!;
+    expect(obs6.minX).toBeCloseTo(-2.85, 2);
+    expect(obs6.maxX).toBeCloseTo(-1.15, 2);
+    expect(obs6.minZ).toBeCloseTo(5.15, 2);
+    expect(obs6.maxZ).toBeCloseTo(6.85, 2);
+
+    // Passing empty placedSeats keeps only the permanent indoor table
+    const emptyObs = getDynamicCourtyardObstacles(4, 0, []);
+    expect(emptyObs.filter((o) => o.id.startsWith('cafe_table_')).map((o) => o.id)).toEqual([
+      'cafe_table_1',
+    ]);
   });
 });

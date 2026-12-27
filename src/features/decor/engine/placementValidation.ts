@@ -18,7 +18,8 @@ export function canPlaceGridDecorDynamic(
   rotation: GridRotation,
   placedGrid: readonly PlacedGridDecor[],
   plotTier: number,
-  rotationDeg?: number
+  rotationDeg?: number,
+  excludeId?: string
 ): GridPlacementCheck {
   const item = getDecorById(decorId);
   if (!item) {
@@ -26,7 +27,7 @@ export function canPlaceGridDecorDynamic(
   }
 
   const cells = getFootprintCells(item.gridSize, origin, rotation, rotationDeg);
-  const occupied = getOccupiedGridCells(placedGrid);
+  const occupied = getOccupiedGridCells(placedGrid, excludeId);
   const blocked = getStaticBlockedCellsDynamic(plotTier);
   const keys: GridCellKey[] = [];
 
