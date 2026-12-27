@@ -24,7 +24,7 @@ import {
 import {
   FULL_REWARD_CUTOFF_REGULAR,
   REGULAR_PATIENCE_SEC,
-} from '@/features/cafe';
+} from '@/features/cafe/engine';
 
 describe('kitchenEngine pure deterministic simulation', () => {
   it('initializes with empty hands, 3 empty kettles, empty prep counter, idle sink, and zero counters', () => {

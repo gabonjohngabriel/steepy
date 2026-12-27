@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Sparkles } from 'lucide-react';
 import { computeHotelBuffs } from '@/lib/hotelEngine';
-import { evaluateMilestones } from '@/lib/sleepEngine';
+import { evaluateMilestones } from '@/features/wellness';
 import { playOrderDelight, playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '@/store/useSteepStore';
-import type { TaskOrder } from '@/types/brew';
-import type { DailyPlanState } from '@/types/quiz';
+import type  { TaskOrder } from '@/features/wellness';
+import type  { DailyPlanState } from '@/features/wellness';
 import {
   AppTileIcon,
   CalmLeafIcon,

@@ -17,7 +17,7 @@ import {
 import { WOODLAND_VISITORS } from '../engine/cafeEngine';
 import { playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '@/store/useSteepStore';
-import type { DrinkRecipe } from '@/types/wellness';
+import type  { DrinkRecipe } from '../types/cafe.types';
 import { DrinkCupSvg, GuestPortraitSvg } from '@/shared/ui/icons';
 import { FIGMA_COLORS, FIGMA_PATTERNS, FIGMA_RADII } from '@/shared/ui/figmaTokens';
 import { UI_ASSETS, UiAssetImg } from '@/shared/ui/UiAssetImg';

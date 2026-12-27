@@ -15,7 +15,7 @@ import { DEFAULT_RECOVERY_MILESTONE_LABELS } from './lib/clinicalEngine';
 import { sampleDayNightLighting } from '@/shared/utils/dayNightCycle';
 import { evaluateDueReminders } from '@/features/hud';
 import type { AppNotificationItem } from './types/clinical';
-import { pickRandomQuizQuestion } from './lib/noteQuizEngine';
+import { pickRandomQuizQuestion } from '@/features/study';
 import {
   getDrinkBaseMeta,
   getDrinkModifierMeta,
@@ -25,7 +25,7 @@ import {
   evaluateMilestones,
   isEveningWindDown,
   isWithinBedtime,
-} from './lib/sleepEngine';
+} from '@/features/wellness';
 import {
   playDecorPlace,
   playFluffChime,
@@ -36,19 +36,14 @@ import {
 } from '@/shared/utils/sound';
 import type { BuildableHotelRoomType } from './types/hotel';
 import type { StationId } from './lib/world25d';
-import type { NoteQuizQuestion } from './types/quiz';
-import type {
-  BuildRotationMode,
-  CameraFocusMode,
-  DecorItemId,
-  DrinkBaseId,
-  DrinkModifierId,
-  VisitorId,
-} from './types/wellness';
+import type  { NoteQuizQuestion } from '@/features/study';
+import type  { BuildRotationMode, DecorItemId } from '@/features/decor';
+import type  { CameraFocusMode, DrinkBaseId, VisitorId } from '@/shared/types';
+import type  { DrinkModifierId } from '@/features/cafe';
 import type { OwlAppId } from '@/shared/ui/icons';
 import { Steep3DWorld } from './components/game/Steep3DWorld';
 import { TitleScreenOverlay } from '@/features/hud';
-import { MorningRitualModal } from './components/game/MorningRitualModal';
+import { MorningRitualModal } from '@/features/wellness';
 import { SteepHudOverlay } from '@/features/hud';
 import {
   HotelControlBar,
@@ -59,7 +54,7 @@ import {
   HotelCertificationModal,
 } from './components/game/HotelTycoonModals';
 import { KitchenHudOverlay } from '@/features/kitchen';
-import { GuestQuizModal } from './components/game/GuestQuizModal';
+import { GuestQuizModal } from '@/features/study';
 import { OwlPhoneDrawer } from '@/features/hud';
 import {
   BrewStationStartModal,
@@ -67,7 +62,7 @@ import {
 } from '@/features/cafe';
 import { ShiftReceiptModal } from '@/features/cafe';
 import { TactileBrewModal } from '@/features/cafe';
-import { NotesShelfModal } from './components/game/NotesShelfModal';
+import { NotesShelfModal } from '@/features/study';
 import { FocusSipPanel } from '@/features/cafe';
 import { CareAlertModal } from './components/game/CareAlertModal';
 import {
@@ -83,8 +78,8 @@ import {
   RadialWheelOverlay,
   type RadialActionId,
 } from '@/features/hud';
-import { RecoveryStationsModal } from './components/game/RecoveryStationsModal';
-import { ScheduleModal } from './components/game/ScheduleModal';
+import { RecoveryStationsModal } from '@/features/wellness';
+import { ScheduleModal } from '@/features/wellness';
 import {
   BuildModeBar,
   DecorShopModal,

@@ -1,5 +1,5 @@
 import type { DrinkBaseId } from '@/shared/types';
-import type { BrewResult, DrinkModifierId } from '@/features/cafe';
+import type { BrewResult, DrinkModifierId } from '@/features/cafe/types';
 
 export type KettleSlotId =
   | 'kettle_0'

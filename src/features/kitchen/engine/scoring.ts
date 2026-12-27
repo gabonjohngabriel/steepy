@@ -1,4 +1,5 @@
-import { computeGuestBeans, evaluateBrewCraft, getVisitorInfo, DRINK_RECIPES, getRecipeById, type CafeFlowGuest, type DrinkModifierId, type ShiftMode } from '@/features/cafe';
+import { computeGuestBeans, evaluateBrewCraft, getVisitorInfo, DRINK_RECIPES, getRecipeById, type CafeFlowGuest } from '@/features/cafe/engine';
+import type { DrinkModifierId, ShiftMode } from '@/features/cafe/types';
 import type { DrinkBaseId } from '@/shared/types';
 import type { HeldItem, KitchenServeOutcome } from '../types/kitchen.types';
 

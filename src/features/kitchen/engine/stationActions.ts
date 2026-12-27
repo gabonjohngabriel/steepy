@@ -1,4 +1,4 @@
-import type { DrinkModifierId } from '@/features/cafe';
+import type { DrinkModifierId } from '@/features/cafe/types';
 import type { HeldItem, KitchenState } from '../types/kitchen.types';
 import { MAX_CUP_MODIFIERS, type KitchenActionResult } from './constants';
 import { findMatchingRecipeId } from './scoring';

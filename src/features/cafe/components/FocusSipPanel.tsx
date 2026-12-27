@@ -4,7 +4,7 @@ import { playCareChime, playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '@/store/useSteepStore';
 import { BeanIcon, CalmLeafIcon, DrinkCupSvg, StopwatchIcon } from '@/shared/ui/icons';
 
-const PdfReader = lazy(() => import('@/components/game/PdfReader'));
+const PdfReader = lazy(() => import('@/features/study').then((m) => ({ default: m.PdfReader })));
 
 function formatClock(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));

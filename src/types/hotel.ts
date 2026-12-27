@@ -1,4 +1,4 @@
-import type { VisitorId } from './wellness';
+import type  { VisitorId } from '@/shared/types';
 
 export const HOTEL_MAX_ROOM_LEVEL = 3;
 

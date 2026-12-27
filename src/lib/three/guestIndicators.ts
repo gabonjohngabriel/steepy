@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DRINK_BASES } from '@/features/cafe';
+import { DRINK_BASES } from '@/features/cafe/engine';
 
 export type PatienceHex = '#6A9C78' | '#F2B84B' | '#D96B52';
 

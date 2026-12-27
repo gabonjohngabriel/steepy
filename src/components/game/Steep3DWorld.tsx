@@ -52,15 +52,10 @@ import {
 import { computeDailyHealthPulse } from '../../lib/clinicalEngine';
 import type { BuildableHotelRoomType } from '../../types/hotel';
 import type { HeldItem, KitchenState } from '@/features/kitchen';
-import type {
-  ActiveGuestOrder,
-  AnchorSlotId,
-  BuildRotationMode,
-  CameraFocusMode,
-  DecorItemId,
-  GridRotation,
-} from '../../types/wellness';
-import type { CarryingCupState } from '../../types/quiz';
+import type  { ActiveGuestOrder } from '@/features/cafe';
+import type  { AnchorSlotId, BuildRotationMode, DecorItemId, GridRotation } from '@/features/decor';
+import type  { CameraFocusMode } from '@/shared/types';
+import type  { CarryingCupState } from '@/features/cafe';
 import { TouchControlsOverlay } from './TouchControlsOverlay';
 
 export interface Steep3DWorldProps {

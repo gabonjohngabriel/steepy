@@ -1,4 +1,4 @@
-import type { BurnoutSnapshot, CalendarEvent } from '../types/burnout';
+import type { BurnoutSnapshot, CalendarEvent } from '@/features/wellness/types';
 import type {
   BpBand,
   CareAlertState,
@@ -15,25 +15,20 @@ import type {
   MedicationLog,
 } from '../types/clinical';
 import type { HotelState } from '../types/hotel';
-import type { DailySleepHoursBucket, PdfStudyCard } from '../types/quiz';
-import type {
-  BreathingSession,
-  DailyCheckIn,
-  GratitudeNote,
-  PlacedGridDecor,
-  SleepCheckIn,
-  SleepSettings,
-  StudyNote,
-} from '../types/wellness';
-import { BURNOUT_RESEARCH_CITATIONS, computeBurnoutSnapshot } from './burnoutEngine';
-import { generateFinalsWeekDemoSchedule } from './calendarSync';
+import type  { DailySleepHoursBucket } from '@/features/wellness/types';
+import type  { PdfStudyCard } from '@/features/study/types';
+import type  { BreathingSession, DailyCheckIn, GratitudeNote, SleepCheckIn, SleepSettings } from '@/features/wellness/types';
+import type  { PlacedGridDecor } from '@/features/decor/types';
+import type  { StudyNote } from '@/features/study/types';
+import { BURNOUT_RESEARCH_CITATIONS, computeBurnoutSnapshot } from '@/features/wellness/engine';
+import { generateFinalsWeekDemoSchedule } from '@/features/wellness/engine';
 import {
   computeHotelStars,
   createInitialHotelState,
   migrateHotelState,
 } from './hotelEngine';
-import type { QuizStat } from './reviewScheduler';
-import { DEFAULT_SLEEP_SETTINGS } from './sleepEngine';
+import type { QuizStat } from '@/features/study/engine';
+import { DEFAULT_SLEEP_SETTINGS } from '@/features/wellness/engine';
 
 export const CLINICAL_DISCLAIMER: Record<ClinicalLanguage, string> = {
   en: 'FOR LICENSED HEALTHCARE PROFESSIONAL ANALYSIS & CLINICAL REFERENCE ONLY — Patient-Generated Summary; Not a Standalone Personal Self-Diagnosis or Prescription.',

@@ -20,7 +20,7 @@ import {
   useSteepStore,
 } from '../../store/useSteepStore';
 import { parseVitalsFromOcrText } from '../vitalsOcr';
-import { validateGridPlacement } from '@/features/decor';
+import { validateGridPlacement } from '@/features/decor/engine';
 
 const EXPECTED_PMIDS = [
   '35612886',

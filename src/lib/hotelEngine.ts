@@ -23,7 +23,8 @@ import {
   type HotelStaffRole,
   type HotelState,
 } from '../types/hotel';
-import type { SleepQuality, VisitorId } from '../types/wellness';
+import type  { SleepQuality } from '@/features/wellness/types';
+import type  { VisitorId } from '@/shared/types';
 
 export { HOTEL_MAX_ROOM_LEVEL };
 

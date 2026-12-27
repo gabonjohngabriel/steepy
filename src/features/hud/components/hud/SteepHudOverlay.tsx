@@ -24,7 +24,7 @@ import {
   computeHotelOccupancy,
   getNextCertificationStatus,
 } from '@/lib/hotelEngine';
-import { evaluateMilestones } from '@/lib/sleepEngine';
+import { evaluateMilestones } from '@/features/wellness';
 import { playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '@/store/useSteepStore';
 import {

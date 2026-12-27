@@ -1,5 +1,5 @@
 import type { DrinkBaseId } from '@/shared/types';
-import type { DrinkModifierId } from '@/features/cafe';
+import type { DrinkModifierId } from '@/features/cafe/types';
 import type { KitchenState } from '../types/kitchen.types';
 import { KETTLE_BREW_SEC, KETTLE_EARLY_PICK_SEC, KETTLE_OVERSTEEP_SEC, makeEmptyKettle, type KettleInteractionResult, type KitchenActionResult } from './constants';
 import { findMatchingRecipeId } from './scoring';

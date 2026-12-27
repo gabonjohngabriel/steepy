@@ -31,7 +31,7 @@ import {
   worldToGridCell,
   worldToGridCellDynamic,
 } from '../engine';
-import type { AnchorSlotId, DecorItemId, PlacedGridDecor } from '@/types/wellness';
+import type  { AnchorSlotId, DecorItemId, PlacedGridDecor } from '../types/decor.types';
 
 describe('DECOR_CATALOG footprints & gridSize', () => {
   it('defines positive w and d footprint dimensions for every decor item', () => {

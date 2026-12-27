@@ -1,31 +1,10 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
-import type {
-  AnchorSlotId,
-  BrewResult,
-  BreathingSession,
-  CareHabitId,
-  CheckInSlot,
-  DailyCheckIn,
-  DayCycleMode,
-  DecorItemId,
-  DrinkBaseId,
-  DrinkModifierId,
-  GratitudeNote,
-  GridRotation,
-  LightingMode,
-  MoodWeather,
-  PlacedGridDecor,
-  PlayerProfile,
-  ShiftSummary,
-  SleepCheckIn,
-  SleepQuality,
-  SleepSettings,
-  StudyNote,
-  StudyNoteCategory,
-  VisitorId,
-  WellnessMilestoneId,
-} from '../types/wellness';
+import type  { AnchorSlotId, DecorItemId, GridRotation, PlacedGridDecor } from '@/features/decor/types';
+import type  { BrewResult, DrinkModifierId, ShiftSummary } from '@/features/cafe/types';
+import type  { BreathingSession, CareHabitId, CheckInSlot, DailyCheckIn, GratitudeNote, MoodWeather, SleepCheckIn, SleepQuality, SleepSettings, WellnessMilestoneId } from '@/features/wellness/types';
+import type  { DayCycleMode, DrinkBaseId, LightingMode, PlayerProfile, VisitorId } from '@/shared/types';
+import type  { StudyNote, StudyNoteCategory } from '@/features/study/types';
 import type {
   BuildableHotelRoomType,
   HotelColorTheme,
@@ -37,15 +16,10 @@ import type {
 import type {
   KitchenServeOutcome,
   KitchenState,
-} from '@/features/kitchen';
-import type {
-  CarryingCupState,
-  DailyPlanState,
-  DailySleepHoursBucket,
-  NoteQuizQuestion,
-  PdfStudyCard,
-  StudyQaCard,
-} from '../types/quiz';
+} from '@/features/kitchen/types';
+import type  { CarryingCupState } from '@/features/cafe/types';
+import type  { DailyPlanState, DailySleepHoursBucket } from '@/features/wellness/types';
+import type  { NoteQuizQuestion, PdfStudyCard, StudyQaCard } from '@/features/study/types';
 import type {
   AppNotificationItem,
   CareAlertState,
@@ -61,7 +35,7 @@ import type {
   WearableDailyReading,
   WearableProviderId,
 } from '../types/clinical';
-import { computeCafeLevel, evaluateBrewCraft } from '@/features/cafe';
+import { computeCafeLevel, evaluateBrewCraft } from '@/features/cafe/engine';
 import { getInitialCycleHour } from '@/shared/utils/dayNightCycle';
 import {
   type CafeFlowState,
@@ -76,7 +50,7 @@ import {
   spawnGuestAtBottom,
   stepShiftSimulation,
   takeGuestOrder as takeGuestOrderInFlow,
-} from '@/features/cafe';
+} from '@/features/cafe/engine';
 import {
   type KettleInteractionResult,
   type KitchenActionResult,
@@ -92,7 +66,7 @@ import {
   interactTrashBin,
   pickBaseFromPantry,
   stepKitchenSimulation,
-} from '@/features/kitchen';
+} from '@/features/kitchen/engine';
 import {
   HOTEL_QUIZ_BASE_BEANS,
   HOTEL_QUIZ_CALM_BOOST,
@@ -128,17 +102,17 @@ import {
   getCafePlotSpec,
 } from '../lib/world25d';
 import { loadModuleBlob } from '@/shared/utils/moduleStorage';
-import { extractAllQuizQuestions } from '../lib/noteQuizEngine';
-import { extractPdfText } from '../lib/pdfText';
-import { buildModuleQuestions } from '../lib/quizClient';
-import { recordAnswer, type QuizStat } from '../lib/reviewScheduler';
+import { extractAllQuizQuestions } from '@/features/study/engine';
+import { extractPdfText } from '@/features/study/engine';
+import { buildModuleQuestions } from '@/features/study/engine';
+import { recordAnswer, type QuizStat } from '@/features/study/engine';
 import {
   DEFAULT_SLEEP_SETTINGS,
   SLEEP_CHECKIN_BEANS,
   SLEEP_CHECKIN_CALM_DELTA,
   evaluateMilestones,
-} from '../lib/sleepEngine';
-import { SAMPLE_SLEEP_HISTORY, SAMPLE_STUDY_NOTES } from '../lib/notesData';
+} from '@/features/wellness/engine';
+import { SAMPLE_SLEEP_HISTORY, SAMPLE_STUDY_NOTES } from '@/features/study/engine';
 import {
   type AmbienceMode,
   setAmbienceMode as applyAmbienceAudio,
@@ -156,7 +130,7 @@ import {
 import {
   DEFAULT_NOTIFICATION_PREFS,
   dispatchBrowserNotification,
-} from '@/features/hud';
+} from '@/features/hud/engine';
 import {
   type WearableSimPreset,
   generateSimulatedWearableWeek,
@@ -168,23 +142,19 @@ import {
   getDecorRotationDeg,
   isDecorAllowedAtAnchor,
   migrateAllLegacyDecorToGrid,
-} from '@/features/decor';
-import { extractPdfStudyCards, sanitizeQuizQuestion } from '../lib/pdfQuizOffline';
-import { getRecipeById, getUnlockedRecipesForLevel } from '@/features/cafe';
-import { computeBurnoutSnapshot } from '../lib/burnoutEngine';
-import { generateFinalsWeekDemoSchedule } from '../lib/calendarSync';
+} from '@/features/decor/engine';
+import { extractPdfStudyCards, sanitizeQuizQuestion } from '@/features/study/engine';
+import { getRecipeById, getUnlockedRecipesForLevel } from '@/features/cafe/engine';
+import { computeBurnoutSnapshot } from '@/features/wellness/engine';
+import { generateFinalsWeekDemoSchedule } from '@/features/wellness/engine';
 import type {
   CalendarEvent,
   CalendarSource,
   PulseCalibration,
-} from '../types/burnout';
-import type {
-  FocusSipState,
-  ModuleMeta,
-  TaskOrder,
-  TaskType,
-} from '../types/brew';
-import { reconcileOrders, countDeadlinesSoon, needsModule } from '../lib/taskOrders';
+} from '@/features/wellness/types';
+import type  { FocusSipState, ModuleMeta } from '@/features/study/types';
+import type  { TaskOrder, TaskType } from '@/features/wellness/types';
+import { reconcileOrders, countDeadlinesSoon, needsModule } from '@/features/wellness/engine';
 import {
   computeCalmTarget,
   computeReward,

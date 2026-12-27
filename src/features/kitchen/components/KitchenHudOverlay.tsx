@@ -13,8 +13,9 @@ import {
 } from '@/features/cafe';
 import { playTapSound } from '@/shared/utils/sound';
 import type { KitchenState } from '../types/kitchen.types';
-import type { CarryingCupState } from '@/types/quiz';
-import type { DrinkBaseId, DrinkModifierId } from '@/types/wellness';
+import type  { CarryingCupState } from '@/features/cafe';
+import type  { DrinkBaseId } from '@/shared/types';
+import type  { DrinkModifierId } from '@/features/cafe';
 import { DrinkCupSvg } from '@/shared/ui/icons';
 
 export interface KitchenHudOverlayProps {

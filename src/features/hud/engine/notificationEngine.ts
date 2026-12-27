@@ -1,4 +1,4 @@
-import type { TaskOrder } from '@/types/brew';
+import type  { TaskOrder } from '@/features/wellness/types';
 import type {
   AppNotificationItem,
   MedicationLog,

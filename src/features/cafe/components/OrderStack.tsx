@@ -7,7 +7,7 @@ import {
   getRecipeById,
 } from '../engine/recipes';
 import { playTapSound } from '@/shared/utils/sound';
-import type { ShiftMode } from '@/types/wellness';
+import type { ShiftMode } from '../types/cafe.types';
 import { DrinkCupSvg, GuestPortraitSvg } from '@/shared/ui/icons';
 
 export interface OrderStackProps {

@@ -9,15 +9,15 @@ import {
   migrateSteepState,
   useSteepStore,
 } from '../../store/useSteepStore';
-import type { NoteQuizQuestion, PdfStudyCard } from '../../types/quiz';
-import type { VisitorId } from '../../types/wellness';
+import type  { NoteQuizQuestion, PdfStudyCard } from '@/features/study';
+import type  { VisitorId } from '@/shared/types';
 import {
   REVIEW_SHIFT_DURATION_SEC,
   WALK_IN_DURATION_SEC,
 } from '@/features/cafe';
 import { ANCHOR_SLOTS, DECOR_CATALOG } from '@/features/decor';
 import { getRecipeById } from '@/features/cafe';
-import { SLEEP_CHECKIN_BEANS } from '../sleepEngine';
+import { SLEEP_CHECKIN_BEANS } from '@/features/wellness';
 
 describe('useSteepStore (v5 Steepy Café & 3D Theme Hotel Store)', () => {
   beforeEach(() => {

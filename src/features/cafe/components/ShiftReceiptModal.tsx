@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import type { ShiftSummary } from '@/types/wellness';
+import type  { ShiftSummary } from '../types/cafe.types';
 import { BeanIcon, BreatheWindIcon, StarBadgeIcon } from '@/shared/ui/icons';
 import { UI_ASSETS, UiAssetImg } from '@/shared/ui/UiAssetImg';
 

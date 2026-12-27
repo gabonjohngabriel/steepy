@@ -1,4 +1,5 @@
-import type { DrinkBaseId, DrinkModifierId, DrinkRecipe } from '@/types/wellness';
+import type  { DrinkBaseId } from '@/shared/types';
+import type  { DrinkModifierId, DrinkRecipe } from '../types/cafe.types';
 
 export interface DrinkBaseMeta {
   id: DrinkBaseId;

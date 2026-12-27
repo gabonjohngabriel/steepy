@@ -21,7 +21,7 @@ import {
   stepShiftSimulation,
   takeGuestOrder,
 } from '../engine/cafeFlow';
-import type { BrewResult } from '@/types/wellness';
+import type  { BrewResult } from '../types/cafe.types';
 
 const MOCK_PERFECT_BREW: BrewResult = {
   quality: 'cozy_perfect',

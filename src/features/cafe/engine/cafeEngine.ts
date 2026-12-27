@@ -1,12 +1,5 @@
-import type {
-  BrewQuality,
-  BrewResult,
-  DrinkBaseId,
-  DrinkModifierId,
-  VisitorId,
-  VisitorOrder,
-  VisitorProfileInfo,
-} from '@/types/wellness';
+import type  { BrewQuality, BrewResult, DrinkModifierId, VisitorOrder, VisitorProfileInfo } from '../types/cafe.types';
+import type  { DrinkBaseId, VisitorId } from '@/shared/types';
 import { DRINK_RECIPES, getRecipeById } from './recipes';
 
 export const WOODLAND_VISITORS: readonly VisitorProfileInfo[] = [

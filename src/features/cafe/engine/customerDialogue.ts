@@ -1,5 +1,5 @@
-import type { TaskOrder } from '@/types/brew';
-import { TASK_TYPE_LABEL, friendlyDue } from '@/lib/taskOrders';
+import type  { TaskOrder } from '@/features/wellness/types';
+import { TASK_TYPE_LABEL, friendlyDue } from '@/features/wellness/engine';
 import { calmBand } from '@/shared/utils/calm';
 
 export interface CustomerLine {

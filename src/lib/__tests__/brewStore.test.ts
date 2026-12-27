@@ -6,10 +6,10 @@ import {
   useSteepStore,
 } from '../../store/useSteepStore';
 import { WALK_IN_DURATION_SEC } from '@/features/cafe';
-import { mergeGoogleDelta } from '../calendarSync';
+import { mergeGoogleDelta } from '@/features/wellness';
 import { buildCustomerLine } from '@/features/cafe';
 import { getRecipeById } from '@/features/cafe';
-import type { CalendarEvent } from '../../types/burnout';
+import type { CalendarEvent } from '@/features/wellness';
 
 const HOUR = 3_600_000;
 
