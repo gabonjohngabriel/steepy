@@ -37,7 +37,7 @@ import type {
 import type {
   KitchenServeOutcome,
   KitchenState,
-} from '../types/kitchen';
+} from '@/features/kitchen';
 import type {
   CarryingCupState,
   DailyPlanState,
@@ -61,7 +61,7 @@ import type {
   WearableDailyReading,
   WearableProviderId,
 } from '../types/clinical';
-import { computeCafeLevel, evaluateBrewCraft } from '../lib/cafeEngine';
+import { computeCafeLevel, evaluateBrewCraft } from '@/features/cafe';
 import { getInitialCycleHour } from '@/shared/utils/dayNightCycle';
 import {
   type CafeFlowState,
@@ -76,7 +76,7 @@ import {
   spawnGuestAtBottom,
   stepShiftSimulation,
   takeGuestOrder as takeGuestOrderInFlow,
-} from '../lib/cafeFlow';
+} from '@/features/cafe';
 import {
   type KettleInteractionResult,
   type KitchenActionResult,
@@ -92,7 +92,7 @@ import {
   interactTrashBin,
   pickBaseFromPantry,
   stepKitchenSimulation,
-} from '../lib/kitchenEngine';
+} from '@/features/kitchen';
 import {
   HOTEL_QUIZ_BASE_BEANS,
   HOTEL_QUIZ_CALM_BOOST,
@@ -156,7 +156,7 @@ import {
 import {
   DEFAULT_NOTIFICATION_PREFS,
   dispatchBrowserNotification,
-} from '../lib/notificationEngine';
+} from '@/features/hud';
 import {
   type WearableSimPreset,
   generateSimulatedWearableWeek,
@@ -168,9 +168,9 @@ import {
   getDecorRotationDeg,
   isDecorAllowedAtAnchor,
   migrateAllLegacyDecorToGrid,
-} from '../lib/decorCatalog';
+} from '@/features/decor';
 import { extractPdfStudyCards, sanitizeQuizQuestion } from '../lib/pdfQuizOffline';
-import { getRecipeById, getUnlockedRecipesForLevel } from '../lib/recipes';
+import { getRecipeById, getUnlockedRecipesForLevel } from '@/features/cafe';
 import { computeBurnoutSnapshot } from '../lib/burnoutEngine';
 import { generateFinalsWeekDemoSchedule } from '../lib/calendarSync';
 import type {

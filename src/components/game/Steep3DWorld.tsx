@@ -12,14 +12,14 @@ import {
   getDecorRotationDeg,
   normalizeRotationDeg,
   snapRotationDeg45,
-} from '../../lib/decorCatalog';
+} from '@/features/decor';
 import {
   HOTEL_ROOM_CATALOG,
   getElevatorShaftCost,
   getWingExpansionCost,
 } from '../../lib/hotelEngine';
 import { pickInteractTarget, type InteractTarget } from '../../lib/interactTargets';
-import { getRecipeById } from '../../lib/recipes';
+import { getRecipeById } from '@/features/cafe';
 import {
   CourtyardSceneController,
   HOTEL_FLOOR_HEIGHT,
@@ -51,7 +51,7 @@ import {
 } from '../../store/useSteepStore';
 import { computeDailyHealthPulse } from '../../lib/clinicalEngine';
 import type { BuildableHotelRoomType } from '../../types/hotel';
-import type { HeldItem, KitchenState } from '../../types/kitchen';
+import type { HeldItem, KitchenState } from '@/features/kitchen';
 import type {
   ActiveGuestOrder,
   AnchorSlotId,

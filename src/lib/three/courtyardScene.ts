@@ -16,7 +16,7 @@ import {
   toGridKey,
   worldToGridCellDynamic,
   type DecorCatalogItem,
-} from '../decorCatalog';
+} from '@/features/decor';
 import {
   DEFAULT_DAY_CYCLE_DURATION_SEC,
   advanceCycleHour,
@@ -26,7 +26,7 @@ import {
   sampleDayNightLighting,
   type DayCycleMode,
 } from '@/shared/utils/dayNightCycle';
-import { getVisitorInfo } from '../cafeEngine';
+import { getVisitorInfo } from '@/features/cafe';
 import {
   CAFE_TABLE_POSITIONS,
   INITIAL_PLAYER_STATE,
@@ -43,13 +43,13 @@ import {
   type PlayerWorldState,
   type StationId,
 } from '../world25d';
-import { getWingCafeUpgrades } from '../kitchenEngine';
+import { getWingCafeUpgrades } from '@/features/kitchen';
 import { DEFAULT_HOTEL_COLOR_THEME } from '../hotelEngine';
 import {
   SIP_DELIGHT_SEC,
   WALK_IN_DURATION_SEC,
   WALK_OUT_DURATION_SEC,
-} from '../cafeFlow';
+} from '@/features/cafe';
 import type {
   ActiveGuestOrder,
   AnchorSlotId,
@@ -73,7 +73,7 @@ import type {
   HotelStaffMember,
   HotelState,
 } from '../../types/hotel';
-import type { HeldItem, KitchenState } from '../../types/kitchen';
+import type { HeldItem, KitchenState } from '@/features/kitchen';
 import type { CarryingCupState } from '../../types/quiz';
 import { loadStyledGlb } from './glbLoader';
 import {

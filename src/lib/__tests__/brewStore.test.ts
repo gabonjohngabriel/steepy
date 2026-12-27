@@ -5,10 +5,10 @@ import {
   migrateSteepState,
   useSteepStore,
 } from '../../store/useSteepStore';
-import { WALK_IN_DURATION_SEC } from '../cafeFlow';
+import { WALK_IN_DURATION_SEC } from '@/features/cafe';
 import { mergeGoogleDelta } from '../calendarSync';
-import { buildCustomerLine } from '../customerDialogue';
-import { getRecipeById } from '../recipes';
+import { buildCustomerLine } from '@/features/cafe';
+import { getRecipeById } from '@/features/cafe';
 import type { CalendarEvent } from '../../types/burnout';
 
 const HOUR = 3_600_000;

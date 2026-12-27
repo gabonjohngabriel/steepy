@@ -1,4 +1,5 @@
-import type { BrewResult, VisitorId } from './wellness';
+import type { CarryingCupState } from '@/features/cafe';
+export type { CarryingCupState };
 
 export type QuizFormat =
   | 'multiple_choice'
@@ -63,13 +64,4 @@ export interface DailyPlanState {
   completedAt: string;
 }
 
-export interface CarryingCupState {
-  guestId: string;
-  guestName: string;
-  visitorId: VisitorId;
-  recipeId: string;
-  recipeName: string;
-  brewResult: BrewResult;
-  beansAwarded: number;
-  rewardTier: 'full' | 'late' | 'relax';
-}
+

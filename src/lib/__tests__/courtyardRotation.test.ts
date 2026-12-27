@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TERRACE_GRID_CONFIG } from '../decorCatalog';
+import { TERRACE_GRID_CONFIG } from '@/features/decor';
 
 vi.mock('../three/glbLoader', () => ({
   loadStyledGlb: vi.fn(async () => {

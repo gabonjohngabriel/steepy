@@ -14,9 +14,9 @@ import type { VisitorId } from '../../types/wellness';
 import {
   REVIEW_SHIFT_DURATION_SEC,
   WALK_IN_DURATION_SEC,
-} from '../cafeFlow';
-import { ANCHOR_SLOTS, DECOR_CATALOG } from '../decorCatalog';
-import { getRecipeById } from '../recipes';
+} from '@/features/cafe';
+import { ANCHOR_SLOTS, DECOR_CATALOG } from '@/features/decor';
+import { getRecipeById } from '@/features/cafe';
 import { SLEEP_CHECKIN_BEANS } from '../sleepEngine';
 
 describe('useSteepStore (v5 Steepy Café & 3D Theme Hotel Store)', () => {

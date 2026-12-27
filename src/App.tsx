@@ -5,7 +5,7 @@ import {
   getDecorRotationDeg,
   normalizeRotationDeg,
   snapRotationDeg45,
-} from './lib/decorCatalog';
+} from '@/features/decor';
 import {
   computeHotelBuffs,
   computeMorningHotelBonus,
@@ -13,14 +13,14 @@ import {
 } from './lib/hotelEngine';
 import { DEFAULT_RECOVERY_MILESTONE_LABELS } from './lib/clinicalEngine';
 import { sampleDayNightLighting } from '@/shared/utils/dayNightCycle';
-import { evaluateDueReminders } from './lib/notificationEngine';
+import { evaluateDueReminders } from '@/features/hud';
 import type { AppNotificationItem } from './types/clinical';
 import { pickRandomQuizQuestion } from './lib/noteQuizEngine';
 import {
   getDrinkBaseMeta,
   getDrinkModifierMeta,
   getRecipeById,
-} from './lib/recipes';
+} from '@/features/cafe';
 import {
   evaluateMilestones,
   isEveningWindDown,
@@ -47,9 +47,9 @@ import type {
 } from './types/wellness';
 import type { OwlAppId } from '@/shared/ui/icons';
 import { Steep3DWorld } from './components/game/Steep3DWorld';
-import { TitleScreenOverlay } from './components/game/TitleScreenOverlay';
+import { TitleScreenOverlay } from '@/features/hud';
 import { MorningRitualModal } from './components/game/MorningRitualModal';
-import { SteepHudOverlay } from './components/game/SteepHudOverlay';
+import { SteepHudOverlay } from '@/features/hud';
 import {
   HotelControlBar,
   type HotelToolMode,
@@ -58,17 +58,17 @@ import {
   GuestReviewsModal,
   HotelCertificationModal,
 } from './components/game/HotelTycoonModals';
-import { KitchenHudOverlay } from './components/game/KitchenHudOverlay';
+import { KitchenHudOverlay } from '@/features/kitchen';
 import { GuestQuizModal } from './components/game/GuestQuizModal';
-import { OwlPhoneDrawer } from './components/game/OwlPhoneDrawer';
+import { OwlPhoneDrawer } from '@/features/hud';
 import {
   BrewStationStartModal,
   ShiftOpenSplash,
-} from './components/game/BrewStationStartModal';
-import { ShiftReceiptModal } from './components/game/ShiftReceiptModal';
-import { TactileBrewModal } from './components/game/TactileBrewModal';
+} from '@/features/cafe';
+import { ShiftReceiptModal } from '@/features/cafe';
+import { TactileBrewModal } from '@/features/cafe';
 import { NotesShelfModal } from './components/game/NotesShelfModal';
-import { FocusSipPanel } from './components/game/FocusSipPanel';
+import { FocusSipPanel } from '@/features/cafe';
 import { CareAlertModal } from './components/game/CareAlertModal';
 import {
   HealthHubView,
@@ -77,20 +77,20 @@ import {
 import {
   NotificationCenter,
   NotificationToastBanner,
-} from './components/game/NotificationCenter';
-import { ShortcutLegendModal } from './components/game/ShortcutLegendModal';
+} from '@/features/hud';
+import { ShortcutLegendModal } from '@/features/hud';
 import {
   RadialWheelOverlay,
   type RadialActionId,
-} from './components/game/RadialWheelOverlay';
+} from '@/features/hud';
 import { RecoveryStationsModal } from './components/game/RecoveryStationsModal';
 import { ScheduleModal } from './components/game/ScheduleModal';
 import {
   BuildModeBar,
   DecorShopModal,
-} from './components/game/DecorShopBuildBar';
-import { RecipeBookModal } from './components/game/RecipeBookModal';
-import { DemoModal, OptionsModal } from './components/game/OptionsDemoModals';
+} from '@/features/decor';
+import { RecipeBookModal } from '@/features/cafe';
+import { DemoModal, OptionsModal } from '@/features/hud';
 
 const OWL_COZY_TIPS: readonly string[] = [
   'Hoo-hoo! Tap a seated guest with "?" to take their order, brew at the counter, then walk their cup over!',
