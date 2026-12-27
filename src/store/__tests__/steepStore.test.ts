@@ -9,6 +9,7 @@ import {
   migrateSteepState,
   useSteepStore,
 } from '../useSteepStore';
+import { mergeSteepState } from '../persistence/merge';
 import type  { NoteQuizQuestion, PdfStudyCard } from '@/features/study';
 import type  { VisitorId } from '@/shared/types';
 import {
@@ -37,6 +38,8 @@ describe('useSteepStore (v5 Steepy Café & 3D Theme Hotel Store)', () => {
     expect(state.dailyPlan).toBeNull();
     expect(state.carryingCup).toBeNull();
     expect(state.ambienceMode).toBe('off');
+    expect(state.musicEnabled).toBe(true);
+    expect(state.musicVolume).toBeCloseTo(0.35, 5);
   });
 
   it('runs a Review shift with physical order-taking, cup carrying, delivery, and Paper Receipt', () => {
@@ -293,7 +296,7 @@ describe('useSteepStore (v5 Steepy Café & 3D Theme Hotel Store)', () => {
 
   it('buys decor with Beans and enforces curated anchor slot validation & anti-overlap', () => {
     expect(ANCHOR_SLOTS.length).toBe(12);
-    expect(DECOR_CATALOG.length).toBe(22);
+    expect(DECOR_CATALOG.length).toBe(26);
     expect(useSteepStore.getState().placeDecorAtAnchor('patio_rug', 'parol')).toBe(false);
     expect(useSteepStore.getState().placeDecorAtAnchor('porch_hook_left', 'parol')).toBe(true);
 
@@ -322,8 +325,8 @@ describe('useSteepStore (v5 Steepy Café & 3D Theme Hotel Store)', () => {
     expect(useSteepStore.getState().placedDecor.porch_hook_left).toBe('parol');
   });
 
-  it('migrates v6 saves to v9 without losing progress, migrates legacy decor to grid, and clears placedDecor', () => {
-    expect(STORE_VERSION).toBe(9);
+  it('migrates v6 saves to v10 without losing progress, migrates legacy decor to grid, and creates starter outdoor tables', () => {
+    expect(STORE_VERSION).toBe(10);
 
     const legacyV6 = {
       profile: { name: 'Gab' },
@@ -375,15 +378,17 @@ describe('useSteepStore (v5 Steepy Café & 3D Theme Hotel Store)', () => {
 
     expect(migrated.pdfStudyCards).toEqual([]);
     const grid = migrated.placedGridDecor as Array<{ decorId: string }>;
-    expect(grid).toHaveLength(1);
-    expect(grid[0].decorId).toBe('parol');
+    expect(grid).toHaveLength(3);
+    expect(grid.filter((g) => g.decorId === 'seating_bistro')).toHaveLength(2);
+    expect(grid.filter((g) => g.decorId === 'parol')).toHaveLength(1);
+    expect(migrated.ownedSeatingCounts).toEqual({ seating_bistro: 2 });
     expect(migrated.clinicalVitals).toEqual([]);
     expect(migrated.medicationLogs).toEqual([]);
     expect(migrated.clinicalLanguage).toBe('en');
     expect(migrated.lastOrderQuizQuestion).toBeNull();
   });
 
-  it('migrates v7 saves to v8 converting hanging, tabletop, and ground legacy placedDecor without duplicating existing grid decor', () => {
+  it('migrates v7 saves to v10 converting hanging, ground, and tabletop legacy placedDecor while shifting grid columns to preserve world X', () => {
     const legacyV7 = {
       profile: { name: 'Sam' },
       beans: 300,
@@ -399,7 +404,10 @@ describe('useSteepStore (v5 Steepy Café & 3D Theme Hotel Store)', () => {
     };
 
     const migrated = migrateSteepState(legacyV7);
-    expect(migrated.placedDecor).toEqual({});
+    const placedDecor = migrated.placedDecor as Record<string, string>;
+    expect(placedDecor).toEqual({
+      cafe_table_top_migrated_table_2: 'teapot',
+    });
 
     const grid = migrated.placedGridDecor as Array<{
       id: string;
@@ -407,15 +415,18 @@ describe('useSteepStore (v5 Steepy Café & 3D Theme Hotel Store)', () => {
       col: number;
       row: number;
       rotation: number;
+      seatIndex?: number;
     }>;
-    expect(grid).toHaveLength(4);
+    // 1 shifted existing lantern + 2 migrated starter tables + 2 migrated legacy non-tabletop items (parol, poinsettia)
+    expect(grid).toHaveLength(5);
     expect(grid.filter((d) => d.decorId === 'lantern_post')).toEqual([
-      { id: 'existing-lantern', decorId: 'lantern_post', col: 1, row: 5, rotation: 0 },
+      { id: 'existing-lantern', decorId: 'lantern_post', col: 5, row: 5, rotation: 0 },
     ]);
     const decorIds = grid.map((d) => d.decorId);
     expect(decorIds).toContain('parol');
-    expect(decorIds).toContain('teapot');
     expect(decorIds).toContain('poinsettia');
+    expect(grid.filter((d) => d.decorId === 'seating_bistro').map((d) => d.seatIndex)).toEqual([0, 2]);
+    expect(migrated.ownedSeatingCounts).toEqual({ seating_bistro: 2 });
   });
 
   it('supports v7 actions for PDF study cards, order quiz, grid decor, clinical vitals, meds, and language', () => {
@@ -452,23 +463,26 @@ describe('useSteepStore (v5 Steepy Café & 3D Theme Hotel Store)', () => {
     store.setLastOrderQuizQuestion(quizQ);
     expect(useSteepStore.getState().lastOrderQuizQuestion).toEqual(quizQ);
 
-    // Grid Decor placement & removal
+    // Grid Decor placement & removal (starts with 2 starter outdoor tables)
+    const initialCount = useSteepStore.getState().placedGridDecor.length;
+    expect(initialCount).toBe(2);
     const placed = store.placeDecorOnGrid('lantern_post', 3, 2, 1);
     expect(placed.decorId).toBe('lantern_post');
     expect(placed.col).toBe(3);
     expect(placed.row).toBe(2);
     expect(placed.rotation).toBe(1);
-    expect(useSteepStore.getState().placedGridDecor.length).toBe(1);
+    expect(useSteepStore.getState().placedGridDecor.length).toBe(initialCount + 1);
 
-    store.removeGridDecor(placed.id);
-    expect(useSteepStore.getState().placedGridDecor).toEqual([]);
+    expect(store.removeGridDecor(placed.id)).toEqual({ ok: true });
+    expect(useSteepStore.getState().placedGridDecor.length).toBe(initialCount);
 
-    // All 12 items can be placed on the grid, and clearGridDecor clears both placedGridDecor and placedDecor
+    // clearGridDecor clears all un-occupied grid items and placedDecor
     store.placeDecorOnGrid('parol', 0, 5, 0);
     store.placeDecorOnGrid('teapot', 1, 5, 0);
     store.placeDecorAtAnchor('porch_hook_left', 'parol');
-    expect(useSteepStore.getState().placedGridDecor).toHaveLength(2);
-    store.clearGridDecor();
+    expect(useSteepStore.getState().placedGridDecor).toHaveLength(initialCount + 2);
+    const cleared = store.clearGridDecor();
+    expect(cleared).toEqual({ removedCount: initialCount + 2, keptOccupiedCount: 0 });
     expect(useSteepStore.getState().placedGridDecor).toEqual([]);
     expect(useSteepStore.getState().placedDecor).toEqual({});
 
@@ -683,7 +697,11 @@ describe('useSteepStore (v5 Steepy Café & 3D Theme Hotel Store)', () => {
     const e2 = useSteepStore.getState().expandCafePlot();
     expect(e2).toMatchObject({ ok: true, cost: 165, plotTier: 2, gridLabel: '15×15', tableCount: 7 });
 
-    // Start shift & tick until > 3 guests spawn simultaneously
+    // Start shift & tick until > 3 guests spawn simultaneously by placing 2 extra owned tables
+    store.buySeating('seating_bistro');
+    store.buySeating('seating_study_desk');
+    expect(useSteepStore.getState().placeGridDecor('seating_bistro', 6, 8, 0).ok).toBe(true);
+    expect(useSteepStore.getState().placeGridDecor('seating_study_desk', 14, 8, 0).ok).toBe(true);
     useSteepStore.getState().startCafeShift('relax');
     for (let i = 0; i < 6; i++) {
       useSteepStore.getState().tickCafeShift(8, false);
@@ -789,5 +807,391 @@ describe('useSteepStore (v5 Steepy Café & 3D Theme Hotel Store)', () => {
       },
     });
     expect((migrated.kitchen as { kettles: unknown[] }).kettles).toHaveLength(5);
+  });
+
+  it('persists independent background music preferences, clamps volume, and migrates missing/corrupt fields', () => {
+    const store = useSteepStore.getState();
+    expect(store.soundEnabled).toBe(true);
+    expect(store.musicEnabled).toBe(true);
+    expect(store.musicVolume).toBeCloseTo(0.35, 5);
+
+    // Independent from toggleSound()
+    store.toggleSound();
+    expect(useSteepStore.getState().soundEnabled).toBe(false);
+    expect(useSteepStore.getState().musicEnabled).toBe(true);
+
+    store.toggleMusic();
+    expect(useSteepStore.getState().musicEnabled).toBe(false);
+    expect(useSteepStore.getState().soundEnabled).toBe(false);
+
+    store.setMusicVolume(-0.5);
+    expect(useSteepStore.getState().musicVolume).toBe(0);
+    store.setMusicVolume(1.8);
+    expect(useSteepStore.getState().musicVolume).toBe(1);
+    store.setMusicVolume(Number.NaN);
+    expect(useSteepStore.getState().musicVolume).toBeCloseTo(0.35, 5);
+    store.setMusicVolume(0.6);
+    expect(useSteepStore.getState().musicVolume).toBeCloseTo(0.6, 5);
+
+    // Backup JSON round-trip preserves musicEnabled & musicVolume
+    const json = useSteepStore.getState().exportBackupJson();
+    useSteepStore.getState().resetFresh();
+    expect(useSteepStore.getState().musicEnabled).toBe(true);
+    expect(useSteepStore.getState().musicVolume).toBeCloseTo(0.35, 5);
+
+    expect(useSteepStore.getState().importBackupJson(json)).toBe(true);
+    expect(useSteepStore.getState().musicEnabled).toBe(false);
+    expect(useSteepStore.getState().musicVolume).toBeCloseTo(0.6, 5);
+
+    // Legacy / corrupt save migration normalizes safely without bumping STORE_VERSION
+    expect(STORE_VERSION).toBe(10);
+    const missingMusic = migrateSteepState({ profile: { name: 'Old' }, beans: 50 });
+    expect(missingMusic.musicEnabled).toBe(true);
+    expect(missingMusic.musicVolume).toBeCloseTo(0.35, 5);
+
+    const corruptMusic = migrateSteepState({
+      profile: { name: 'Bad' },
+      musicEnabled: 'yes',
+      musicVolume: -99,
+    });
+    expect(corruptMusic.musicEnabled).toBe(true);
+    expect(corruptMusic.musicVolume).toBe(0);
+
+    const nanMusic = migrateSteepState({
+      profile: { name: 'NaN' },
+      musicEnabled: false,
+      musicVolume: 'loud',
+    });
+    expect(nanMusic.musicEnabled).toBe(false);
+    expect(nanMusic.musicVolume).toBeCloseTo(0.35, 5);
+  });
+
+  it('starts fresh with 2 owned starter outdoor tables (seatIndex 0 and 2)', () => {
+    const state = useSteepStore.getState();
+    expect(state.ownedSeatingCounts).toEqual({ seating_bistro: 2 });
+    expect(state.placedGridDecor).toHaveLength(2);
+    expect(state.placedGridDecor.map((e) => e.seatIndex)).toEqual([0, 2]);
+    expect(state.placedGridDecor.every((e) => e.decorId === 'seating_bistro')).toBe(true);
+    expect(state.placedGridDecor.every((e) => e.finishId === 'honey_oak')).toBe(true);
+  });
+
+  it('buySeating deducts Beans, increments ownedSeatingCounts, enforces 16-seat cap (15 outdoor + 1 indoor)', () => {
+    useSteepStore.getState().addDemoBeans(2000);
+    const beans0 = useSteepStore.getState().beans;
+
+    const first = useSteepStore.getState().buySeating('seating_study_desk');
+    expect(first).toEqual({ ok: true, ownedCount: 1, totalOwnedSeats: 4 });
+    expect(useSteepStore.getState().beans).toBe(beans0 - 60);
+    expect(useSteepStore.getState().ownedSeatingCounts.seating_study_desk).toBe(1);
+
+    // buyDecor routes seating items through buySeating
+    expect(useSteepStore.getState().buyDecor('seating_lounge_table')).toBe(true);
+    expect(useSteepStore.getState().ownedSeatingCounts.seating_lounge_table).toBe(1);
+
+    // Fill up to 15 outdoor seats (16 total including indoor lobby table)
+    while (
+      1 +
+        Object.values(useSteepStore.getState().ownedSeatingCounts).reduce(
+          (sum, n) => sum + (n ?? 0),
+          0
+        ) <
+      16
+    ) {
+      expect(useSteepStore.getState().buySeating('seating_bistro').ok).toBe(true);
+    }
+
+    const capped = useSteepStore.getState().buySeating('seating_bistro');
+    expect(capped.ok).toBe(false);
+    expect(capped.totalOwnedSeats).toBe(16);
+    expect(capped.reason).toBe('Max 16 seats reached');
+  });
+
+  it('placeGridDecor enforces owned seating stock, assigns unique non-1 seatIndex and default finishId', () => {
+    const store = useSteepStore.getState();
+    // Fresh save owns 2 bistro tables and both are already placed
+    expect(store.placeGridDecor('seating_bistro', 6, 8, 0)).toEqual({
+      ok: false,
+      reason: 'No unplaced stock left',
+    });
+
+    store.addDemoBeans(300);
+    expect(store.buySeating('seating_study_desk').ok).toBe(true);
+    expect(store.buySeating('seating_study_desk').ok).toBe(true);
+
+    const p1 = store.placeGridDecor('seating_study_desk', 6, 8, 0);
+    expect(p1.ok).toBe(true);
+    expect(p1.entry?.seatIndex).toBe(3);
+    expect(p1.entry?.finishId).toBe('honey_oak');
+
+    const p2 = store.placeGridDecor('seating_study_desk', 14, 8, 0);
+    expect(p2.ok).toBe(true);
+    expect(p2.entry?.seatIndex).toBe(4);
+    expect(p2.entry?.finishId).toBe('honey_oak');
+
+    // No unplaced study desks left
+    expect(store.placeGridDecor('seating_study_desk', 6, 11, 0)).toEqual({
+      ok: false,
+      reason: 'No unplaced stock left',
+    });
+  });
+
+  it('moveGridDecor allows 1-tile overlapping nudge, preserves id/seatIndex/finishId, and is free; setGridDecorFinish updates finish for free', () => {
+    const store = useSteepStore.getState();
+    const west = store.placedGridDecor.find((e) => e.seatIndex === 0)!;
+    const beans0 = store.beans;
+
+    expect(store.setGridDecorFinish(west.id, 'matcha_cedar')).toBe(true);
+    expect(store.setGridDecorFinish('nonexistent', 'walnut_amber')).toBe(false);
+    expect(useSteepStore.getState().beans).toBe(beans0);
+
+    // Nudge 1 tile down (row 2 -> row 3), overlapping its own old footprint
+    const moved = store.moveGridDecor(west.id, west.col, west.row + 1, 1, 90);
+    expect(moved.ok).toBe(true);
+    expect(moved.entry?.id).toBe(west.id);
+    expect(moved.entry?.seatIndex).toBe(0);
+    expect(moved.entry?.finishId).toBe('matcha_cedar');
+    expect(moved.entry?.row).toBe(west.row + 1);
+    expect(moved.entry?.rotationDeg).toBe(90);
+    expect(useSteepStore.getState().beans).toBe(beans0);
+  });
+
+  it('removeGridDecor blocks stashing occupied tables, cleans tabletop anchor & dirty dish when empty; clearGridDecor keeps occupied tables', () => {
+    const store = useSteepStore.getState();
+    const west = store.placedGridDecor.find((e) => e.seatIndex === 0)!;
+    const east = store.placedGridDecor.find((e) => e.seatIndex === 2)!;
+
+    // Decorate both tabletops and add a non-seating item
+    store.placeDecor('cafe_table_top_starter_table_west', 'teapot');
+    store.placeDecor('cafe_table_top_starter_table_east', 'matcha_set');
+    store.placeDecorOnGrid('lantern_post', 2, 10, 0);
+
+    // Seat a guest at table 0 (west) and leave a dirty dish on table 2 (east)
+    store.startCafeShift('review');
+    const guestAtWest = {
+      ...useSteepStore.getState().cafeFlow.guests[0],
+      tableIndex: 0,
+      phase: 'seated_ordered' as const,
+    };
+    useSteepStore.setState((s) => ({
+      cafeFlow: { ...s.cafeFlow, guests: [guestAtWest] },
+      kitchen: {
+        ...s.kitchen,
+        dirtyTables: [{ tableIndex: 2, elapsedSec: 1.5 }],
+      },
+    }));
+
+    // Occupied west table cannot be removed
+    const blocked = useSteepStore.getState().removeGridDecor(west.id);
+    expect(blocked.ok).toBe(false);
+    expect(blocked.reason).toBe('A guest is currently using this table!');
+
+    // Empty east table removes cleanly along with its tabletop anchor and dirty dish
+    const removed = useSteepStore.getState().removeGridDecor(east.id);
+    expect(removed).toEqual({ ok: true });
+    expect(useSteepStore.getState().placedDecor['cafe_table_top_starter_table_east']).toBeUndefined();
+    expect(useSteepStore.getState().kitchen.dirtyTables).toEqual([]);
+
+    // Re-add east table and call clearGridDecor -> keeps occupied west table and its teapot only
+    useSteepStore.getState().placeGridDecor('seating_bistro', 14, 2, 0);
+    const cleared = useSteepStore.getState().clearGridDecor();
+    expect(cleared).toEqual({ removedCount: 2, keptOccupiedCount: 1 });
+    expect(useSteepStore.getState().placedGridDecor.map((e) => e.id)).toEqual([west.id]);
+    expect(useSteepStore.getState().placedDecor).toEqual({
+      cafe_table_top_starter_table_west: 'teapot',
+    });
+  });
+
+  it('migrates v9 save with cafePlotTier = 4 (10 outdoor tables) into 10 movable seating_bistro entries, shifts grid cols, and remaps tabletop anchors', () => {
+    const legacyV9 = {
+      profile: { name: 'Chef' },
+      beans: 500,
+      cafePlotTier: 4,
+      hotel: {
+        ...useSteepStore.getState().hotel,
+        slotsPerFloor: 4,
+      },
+      placedDecor: {
+        reading_nook: 'candle_cluster',
+        table_center: 'teapot',
+        cafe_table_top_3: 'matcha_set',
+      },
+      placedGridDecor: [
+        { id: 'lantern-a', decorId: 'lantern_post', col: 1, row: 3, rotation: 0 },
+      ],
+    };
+
+    const migrated = migrateSteepState(legacyV9);
+    expect(migrated.ownedSeatingCounts).toEqual({ seating_bistro: 10 });
+
+    const grid = migrated.placedGridDecor as Array<{
+      id: string;
+      decorId: string;
+      col: number;
+      row: number;
+      seatIndex?: number;
+      finishId?: string;
+    }>;
+
+    // oldMinX for tier 4 = -(5.6 + 4*1.6) = -12.0; colShift = Math.round((-12.0 - (-8.8)) / 0.8) = -4 -> clamped to 0
+    const lantern = grid.find((e) => e.id === 'lantern-a')!;
+    expect(lantern.col).toBe(0);
+    expect(lantern.row).toBe(3);
+
+    const tables = grid.filter((e) => e.decorId === 'seating_bistro');
+    expect(tables).toHaveLength(10);
+    expect(tables.every((t) => t.seatIndex !== 1)).toBe(true);
+    expect(tables.every((t) => t.finishId === 'honey_oak')).toBe(true);
+    expect(new Set(tables.map((t) => t.seatIndex)).size).toBe(10);
+
+    const placedDecor = migrated.placedDecor as Record<string, string>;
+    expect(placedDecor['cafe_table_top_migrated_table_0']).toBe('candle_cluster');
+    expect(placedDecor['cafe_table_top_migrated_table_2']).toBe('teapot');
+    expect(placedDecor['cafe_table_top_migrated_table_3']).toBe('matcha_set');
+  });
+
+  it('reconciles 11 persisted guests (tableIndex 0..10) and orphaned dirtyTables on a 3-seat terrace in migrateSteepState and mergeSteepState', () => {
+    const elevenGuests = Array.from({ length: 11 }, (_, idx) => ({
+      id: `old-guest-${idx}`,
+      visitorId: 'hedgehog' as const,
+      visitorName: 'Hedgehog',
+      recipeId: 'chamomile-honey',
+      storyLine: 'Legacy save guest',
+      tableIndex: idx,
+      phase: 'seated_ordered' as const,
+      phaseElapsedSec: 0,
+      patienceTier: 'regular' as const,
+      elapsedSec: 0,
+      maxSec: 120,
+      fullRewardSec: 90,
+      beansAwarded: 0,
+    }));
+
+    const starterTables = useSteepStore.getState().placedGridDecor;
+    const rawSave = {
+      profile: { name: 'Legacy' },
+      beans: 120,
+      ownedSeatingCounts: { seating_bistro: 2 },
+      placedGridDecor: starterTables,
+      cafeFlow: {
+        ...useSteepStore.getState().cafeFlow,
+        mode: 'relax' as const,
+        guests: elevenGuests,
+      },
+      kitchen: {
+        ...useSteepStore.getState().kitchen,
+        dirtyTables: [
+          { tableIndex: 0, elapsedSec: 1 },
+          { tableIndex: 5, elapsedSec: 2 },
+          { tableIndex: 9, elapsedSec: 3 },
+        ],
+      },
+    };
+
+    // migrateSteepState prunes 11 -> 3 unique active seats {0, 1, 2} and drops orphaned dirtyTables
+    const migrated = migrateSteepState(rawSave);
+    const migratedGuests = (migrated.cafeFlow as { guests: Array<{ tableIndex: number }> }).guests;
+    const migratedDirty = (migrated.kitchen as { dirtyTables: Array<{ tableIndex: number }> }).dirtyTables;
+    expect(migratedGuests).toHaveLength(3);
+    expect(migratedGuests.map((g) => g.tableIndex).sort((a, b) => a - b)).toEqual([0, 1, 2]);
+    expect(migratedDirty.map((d) => d.tableIndex)).toEqual([0]);
+
+    // mergeSteepState reconciles the same save AND remaps orphan/duplicate onto free non-dirty seat
+    const hydrated = mergeSteepState(rawSave, useSteepStore.getState());
+    expect(hydrated.cafeFlow.guests).toHaveLength(3);
+    expect(hydrated.cafeFlow.guests.map((g) => g.tableIndex).sort((a, b) => a - b)).toEqual([0, 1, 2]);
+    expect(hydrated.kitchen.dirtyTables.map((d) => d.tableIndex)).toEqual([0]);
+
+    const remapSave = {
+      ...rawSave,
+      cafeFlow: {
+        ...rawSave.cafeFlow,
+        guests: [
+          { ...elevenGuests[0], id: 'keep-0', tableIndex: 0 },
+          { ...elevenGuests[1], id: 'dup-0', tableIndex: 0 },
+          { ...elevenGuests[7], id: 'orphan-7', tableIndex: 7 },
+        ],
+      },
+      kitchen: {
+        ...rawSave.kitchen,
+        dirtyTables: [
+          { tableIndex: 1, elapsedSec: 1 },
+          { tableIndex: 8, elapsedSec: 2 },
+        ],
+      },
+    };
+    const remapped = mergeSteepState(remapSave, useSteepStore.getState());
+    expect(remapped.cafeFlow.guests.map((g) => [g.id, g.tableIndex])).toEqual([
+      ['keep-0', 0],
+      ['dup-0', 2],
+    ]);
+    expect(remapped.kitchen.dirtyTables.map((d) => d.tableIndex)).toEqual([1]);
+  });
+
+  it('tickCafeShift skips seated_unordered without quiz material and uses 0.65 orderQuizChance when quiz material exists', () => {
+    const dt = WALK_IN_DURATION_SEC + 0.1;
+
+    // 1. No quiz material: always seats directly as seated_ordered even with Math.random() = 0
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      useSteepStore.getState().startCafeShift('review');
+      useSteepStore.getState().tickCafeShift(dt, false);
+      expect(useSteepStore.getState().cafeFlow.guests[0].phase).toBe('seated_ordered');
+    } finally {
+      spy.mockRestore();
+    }
+
+    // 2. Quiz material via note Q&A card: 0.64 -> seated_unordered, 0.65 -> seated_ordered
+    const note = useSteepStore
+      .getState()
+      .addStudyNote('Tea Quiz', 'Chamomile is calming', 'study', ['Tea']);
+    useSteepStore.getState().addNoteQaCard(note!.id, {
+      format: 'identification',
+      prompt: 'Which herb is calming?',
+      answer: 'Chamomile',
+    });
+
+    const spyBelow = vi.spyOn(Math, 'random').mockReturnValue(0.64);
+    try {
+      useSteepStore.getState().startCafeShift('review');
+      useSteepStore.getState().tickCafeShift(dt, false);
+      expect(useSteepStore.getState().cafeFlow.guests[0].phase).toBe('seated_unordered');
+    } finally {
+      spyBelow.mockRestore();
+    }
+
+    const spyAt = vi.spyOn(Math, 'random').mockReturnValue(0.65);
+    try {
+      useSteepStore.getState().startCafeShift('review');
+      useSteepStore.getState().tickCafeShift(dt, false);
+      expect(useSteepStore.getState().cafeFlow.guests[0].phase).toBe('seated_ordered');
+    } finally {
+      spyAt.mockRestore();
+    }
+
+    // 3. Quiz material via moduleQuestions alone also enables orderQuizChance
+    useSteepStore.getState().resetFresh();
+    useSteepStore.setState({
+      moduleQuestions: {
+        'mod-1': [
+          {
+            id: 'mq-1',
+            format: 'identification',
+            prompt: 'What is FIFO?',
+            answer: 'First In First Out',
+            sourceTitle: 'Module 1',
+            sourceExcerpt: 'Queues are FIFO.',
+            sourceKind: 'pdf',
+          },
+        ],
+      },
+    });
+    const spyMod = vi.spyOn(Math, 'random').mockReturnValue(0.64);
+    try {
+      useSteepStore.getState().startCafeShift('review');
+      useSteepStore.getState().tickCafeShift(dt, false);
+      expect(useSteepStore.getState().cafeFlow.guests[0].phase).toBe('seated_unordered');
+    } finally {
+      spyMod.mockRestore();
+    }
   });
 });

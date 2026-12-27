@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { playModalClose, playModalOpen } from '@/shared/utils/sound';
 import { AC_SPRING } from './springs';
 
 export interface AcModalShellProps {
@@ -27,6 +28,18 @@ export function AcModalShell({
   hideWatermark = false,
   children,
 }: AcModalShellProps) {
+  const prevOpenRef = useRef(open);
+
+  useEffect(() => {
+    if (prevOpenRef.current === open) return;
+    prevOpenRef.current = open;
+    if (open) {
+      playModalOpen();
+    } else {
+      playModalClose();
+    }
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
 

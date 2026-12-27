@@ -11,7 +11,12 @@ import {
   isWithinBedtime,
   minutesUntilWake,
 } from '../../engine/sleepEngine';
-import { playCareChime, playOrderDelight, playTapSound } from '@/shared/utils/sound';
+import {
+  playCareChime,
+  playMilestoneFanfare,
+  playSoftError,
+  playTapSound,
+} from '@/shared/utils/sound';
 import { getLocalDateKey, useSteepStore } from '@/store/useSteepStore';
 import { BeanIcon, CalmLeafIcon, SleepMoonIcon, StarBadgeIcon } from '@/shared/ui/icons';
 import { UI_ASSETS } from '@/shared/ui/UiAssetImg';
@@ -208,7 +213,7 @@ export function SleepWellnessModal({
   const handleLogSleep = (quality: SleepQuality) => {
     const res = logSleepCheckIn(quality);
     if (res.alreadyLogged) {
-      playTapSound(soundEnabled);
+      playSoftError(soundEnabled);
       setSleepToast('You already checked in for today — rest well tonight!');
     } else {
       playCareChime(soundEnabled);
@@ -221,10 +226,10 @@ export function SleepWellnessModal({
   const handleClaimMilestone = (id: WellnessMilestoneId, title: string) => {
     const res = claimMilestone(id);
     if (res.ok) {
-      playOrderDelight(soundEnabled);
+      playMilestoneFanfare(soundEnabled);
       setClaimToast(`Claimed "${title}" — +${res.beansAwarded} Beans!`);
     } else {
-      playTapSound(soundEnabled);
+      playSoftError(soundEnabled);
     }
   };
 
@@ -239,7 +244,7 @@ export function SleepWellnessModal({
       }
     }
     if (count > 0) {
-      playOrderDelight(soundEnabled);
+      playMilestoneFanfare(soundEnabled);
       setClaimToast(
         `Claimed ${count} badge${count > 1 ? 's' : ''} — +${total} Beans!`
       );

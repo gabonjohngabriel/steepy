@@ -1,4 +1,11 @@
-import type { AnchorSlotId, DecorItemId, GridRotation, PlacedGridDecor } from '@/features/decor/types';
+import type {
+  AnchorSlotId,
+  DecorItemId,
+  GridRotation,
+  PlacedGridDecor,
+  SeatingDecorItemId,
+  TableFinishId,
+} from '@/features/decor/types';
 import type { BrewResult, CarryingCupState, DrinkModifierId, ShiftSummary } from '@/features/cafe/types';
 import type { CafeFlowState, GuestRewardTier, OrderQuizResult } from '@/features/cafe/engine';
 import type {
@@ -127,6 +134,7 @@ export interface SteepStoreState {
   cafeLevel: 1 | 2 | 3 | 4 | 5;
   unlockedRecipeIds: string[];
   ownedDecorIds: DecorItemId[];
+  ownedSeatingCounts: Partial<Record<SeatingDecorItemId, number>>;
   placedDecor: Partial<Record<AnchorSlotId, DecorItemId>>;
   visitorHearts: Record<VisitorId, number>;
   checkIns: DailyCheckIn[];
@@ -136,6 +144,10 @@ export interface SteepStoreState {
   dayCycleMode: DayCycleMode;
   cycleHour: number;
   soundEnabled: boolean;
+  sfxVolume: number;
+  ambienceVolume: number;
+  musicEnabled: boolean;
+  musicVolume: number;
   hasStarted: boolean;
   activeOrderId: string | null;
 
@@ -452,6 +464,10 @@ export interface SteepStoreState {
   setDayCycleMode: (mode: DayCycleMode) => void;
   setCycleHour: (hour: number) => void;
   toggleSound: () => void;
+  setSfxVolume: (volume: number) => void;
+  setAmbienceVolume: (volume: number) => void;
+  toggleMusic: () => void;
+  setMusicVolume: (volume: number) => void;
   setActiveOrderId: (orderId: string | null) => void;
 
   setCalendarSync: (events: CalendarEvent[], source: CalendarSource) => void;
@@ -477,6 +493,12 @@ export interface SteepStoreState {
   ) => { beansAwarded: number; calmDelta: number; note: GratitudeNote } | null;
 
   buyDecor: (decorId: DecorItemId) => boolean;
+  buySeating: (decorId: SeatingDecorItemId) => {
+    ok: boolean;
+    ownedCount: number;
+    totalOwnedSeats: number;
+    reason?: string;
+  };
   placeDecorAtAnchor: (
     anchorId: AnchorSlotId,
     decorId: DecorItemId | null
@@ -501,8 +523,16 @@ export interface SteepStoreState {
     rotation: GridRotation,
     rotationDeg?: number
   ) => { ok: boolean; entry?: PlacedGridDecor; reason?: string };
-  removeGridDecor: (id: string) => void;
-  clearGridDecor: () => void;
+  moveGridDecor: (
+    id: string,
+    col: number,
+    row: number,
+    rotation: GridRotation,
+    rotationDeg?: number
+  ) => { ok: boolean; entry?: PlacedGridDecor; reason?: string };
+  setGridDecorFinish: (id: string, finishId: TableFinishId) => boolean;
+  removeGridDecor: (id: string) => { ok: boolean; reason?: string };
+  clearGridDecor: () => { removedCount: number; keptOccupiedCount: number };
   addClinicalVital: (
     entry: Omit<ClinicalVitalLog, 'id'> | ClinicalVitalLog
   ) => ClinicalVitalLog;

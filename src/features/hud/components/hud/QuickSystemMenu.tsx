@@ -4,6 +4,7 @@ import {
   Compass,
   FlaskConical,
   Keyboard,
+  Music,
   Volume2,
   VolumeX,
   X,
@@ -13,7 +14,17 @@ import {
   type DayNightSample,
 } from '@/shared/utils/dayNightCycle';
 import type { DayCycleMode } from '@/shared/types';
-import { playTapSound, type AmbienceMode } from '@/shared/utils/sound';
+import {
+  DEFAULT_AMBIENCE_VOLUME,
+  DEFAULT_SFX_VOLUME,
+  playTapSound,
+  type AmbienceMode,
+} from '@/shared/utils/sound';
+import {
+  DEFAULT_MUSIC_VOLUME,
+  MUSIC_TRACKS,
+  type MusicMood,
+} from '@/shared/utils/music';
 import { FIGMA_ASSETS } from '@/shared/ui/figmaTokens';
 import { NotesBookIcon } from '@/shared/ui/icons';
 import { UiAssetImg } from '@/shared/ui/UiAssetImg';
@@ -31,6 +42,15 @@ export interface QuickSystemMenuProps {
   onSetDayCycleMode: (mode: DayCycleMode) => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
+  sfxVolume?: number;
+  ambienceVolume?: number;
+  onChangeSfxVolume?: (volume: number) => void;
+  onChangeAmbienceVolume?: (volume: number) => void;
+  musicEnabled?: boolean;
+  musicVolume?: number;
+  musicMood?: MusicMood;
+  onToggleMusic?: () => void;
+  onChangeMusicVolume?: (volume: number) => void;
   ambienceMode: AmbienceMode;
   onSetAmbienceMode: (mode: AmbienceMode) => void;
   studyNotesCount: number;
@@ -51,6 +71,15 @@ export function QuickSystemMenu({
   onSetDayCycleMode,
   soundEnabled,
   onToggleSound,
+  sfxVolume = DEFAULT_SFX_VOLUME,
+  ambienceVolume = DEFAULT_AMBIENCE_VOLUME,
+  onChangeSfxVolume,
+  onChangeAmbienceVolume,
+  musicEnabled = true,
+  musicVolume = DEFAULT_MUSIC_VOLUME,
+  musicMood = 'day',
+  onToggleMusic,
+  onChangeMusicVolume,
   ambienceMode,
   onSetAmbienceMode,
   studyNotesCount,
@@ -227,29 +256,131 @@ export function QuickSystemMenu({
 
       {/* Sound & Ambience */}
       <div className="mt-2.5">
-        <button
-          type="button"
-          onClick={onToggleSound}
-          className="flex w-full cursor-pointer items-center justify-between rounded-xl border-2 border-[#4A3525]/35 bg-[#FFFDF7] px-2.5 py-1.5 text-xs font-extrabold text-[#4A3525] hover:border-[#4A3525]"
-        >
-          <span className="flex items-center gap-1.5">
-            {soundEnabled ? (
-              <Volume2 className="h-3.5 w-3.5" strokeWidth={2.5} />
-            ) : (
-              <VolumeX className="h-3.5 w-3.5 text-[#C96778]" strokeWidth={2.5} />
-            )}
-            <span>Café Sound Effects</span>
-          </span>
-          <span
-            className={`rounded-full border border-[#4A3525] px-2 py-0.5 text-[10px] font-black ${
-              soundEnabled
-                ? 'bg-[#6FB07B] text-[#FFFBF0]'
-                : 'bg-[#F7EFE0] text-[#7D6452]'
-            }`}
+        {onToggleMusic && (
+          <div className="mb-2 rounded-xl border-2 border-[#4A3525]/35 bg-[#FFFDF7] p-2">
+            <button
+              type="button"
+              onClick={tap(onToggleMusic)}
+              aria-label="Background Music"
+              aria-pressed={musicEnabled}
+              className="flex w-full cursor-pointer items-center justify-between text-xs font-extrabold text-[#4A3525]"
+            >
+              <span className="flex items-center gap-1.5">
+                {musicEnabled ? (
+                  <Music className="h-3.5 w-3.5 text-[#D47452]" strokeWidth={2.5} />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5 text-[#C96778]" strokeWidth={2.5} />
+                )}
+                <span>Background Music</span>
+              </span>
+              <span
+                className={`rounded-full border border-[#4A3525] px-2 py-0.5 text-[10px] font-black ${
+                  musicEnabled
+                    ? 'bg-[#6FB07B] text-[#FFFBF0]'
+                    : 'bg-[#F7EFE0] text-[#7D6452]'
+                }`}
+              >
+                {musicEnabled ? 'ON' : 'MUTED'}
+              </span>
+            </button>
+            <div className="mt-1.5 flex items-center gap-2">
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={Math.round(musicVolume * 100)}
+                onChange={(e) =>
+                  onChangeMusicVolume?.(Number(e.target.value) / 100)
+                }
+                aria-label="Music volume"
+                className={`h-1.5 w-full cursor-pointer accent-[#6FB07B] ${
+                  musicEnabled ? '' : 'opacity-45'
+                }`}
+              />
+              <span className="w-8 shrink-0 text-right text-[10px] font-black text-[#7D6452] tabular-nums">
+                {Math.round(musicVolume * 100)}%
+              </span>
+            </div>
+            <div className="mt-1 truncate text-[9.5px] font-bold text-[#7D6452]">
+              {MUSIC_TRACKS[musicMood].moodLabel} · {MUSIC_TRACKS[musicMood].title}
+            </div>
+          </div>
+        )}
+
+        <div className="rounded-xl border-2 border-[#4A3525]/35 bg-[#FFFDF7] p-2">
+          <button
+            type="button"
+            onClick={onToggleSound}
+            className="flex w-full cursor-pointer items-center justify-between text-xs font-extrabold text-[#4A3525]"
           >
-            {soundEnabled ? 'ON' : 'MUTED'}
-          </span>
-        </button>
+            <span className="flex items-center gap-1.5">
+              {soundEnabled ? (
+                <Volume2 className="h-3.5 w-3.5" strokeWidth={2.5} />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5 text-[#C96778]" strokeWidth={2.5} />
+              )}
+              <span>Café Sound Effects</span>
+            </span>
+            <span
+              className={`rounded-full border border-[#4A3525] px-2 py-0.5 text-[10px] font-black ${
+                soundEnabled
+                  ? 'bg-[#6FB07B] text-[#FFFBF0]'
+                  : 'bg-[#F7EFE0] text-[#7D6452]'
+              }`}
+            >
+              {soundEnabled ? 'ON' : 'MUTED'}
+            </span>
+          </button>
+
+          <div className="mt-1.5 flex items-center gap-2">
+            <span className="w-10 shrink-0 text-[9.5px] font-extrabold text-[#7D6452] uppercase">
+              SFX
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(sfxVolume * 100)}
+              onChange={(e) =>
+                onChangeSfxVolume?.(Number(e.target.value) / 100)
+              }
+              onPointerUp={() => playTapSound(soundEnabled)}
+              onKeyUp={() => playTapSound(soundEnabled)}
+              aria-label="SFX volume"
+              className={`h-1.5 w-full cursor-pointer accent-[#6FB07B] ${
+                soundEnabled ? '' : 'opacity-45'
+              }`}
+            />
+            <span className="w-8 shrink-0 text-right text-[10px] font-black text-[#7D6452] tabular-nums">
+              {Math.round(sfxVolume * 100)}%
+            </span>
+          </div>
+
+          <div className="mt-1 flex items-center gap-2">
+            <span className="w-10 shrink-0 text-[9.5px] font-extrabold text-[#7D6452] uppercase">
+              Amb.
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(ambienceVolume * 100)}
+              onChange={(e) =>
+                onChangeAmbienceVolume?.(Number(e.target.value) / 100)
+              }
+              aria-label="Ambience volume"
+              className={`h-1.5 w-full cursor-pointer accent-[#5B6FA8] ${
+                soundEnabled ? '' : 'opacity-45'
+              }`}
+            />
+            <span className="w-8 shrink-0 text-right text-[10px] font-black text-[#7D6452] tabular-nums">
+              {Math.round(ambienceVolume * 100)}%
+            </span>
+          </div>
+        </div>
 
         <div className="mt-2 text-[9.5px] font-extrabold tracking-wide text-[#7D6452] uppercase">
           Background Ambience

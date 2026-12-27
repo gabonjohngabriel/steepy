@@ -2,7 +2,14 @@ import { useEffect } from 'react';
 import { evaluateDueReminders, type AppNotificationItem, type NotificationPreferences } from '@/features/hud';
 import type { MedicationLog, RecoveryCheckIn } from '@/features/clinical';
 import type { TaskOrder } from '@/features/wellness';
-import { setAmbienceMode, type AmbienceMode } from '@/shared/utils/sound';
+import {
+  DEFAULT_AMBIENCE_VOLUME,
+  DEFAULT_SFX_VOLUME,
+  installAudioUnlock,
+  setAmbienceMode,
+  syncAudioSettings,
+  type AmbienceMode,
+} from '@/shared/utils/sound';
 
 export interface UseAppTimersOptions {
   setNow: (date: Date) => void;
@@ -11,6 +18,8 @@ export interface UseAppTimersOptions {
   clearOwlToast: () => void;
   ambienceMode: AmbienceMode;
   soundEnabled: boolean;
+  sfxVolume?: number;
+  ambienceVolume?: number;
   showTitleScreen: boolean;
   morningRitualOpen: boolean;
   now: Date;
@@ -32,6 +41,8 @@ export function useAppTimers({
   clearOwlToast,
   ambienceMode,
   soundEnabled,
+  sfxVolume = DEFAULT_SFX_VOLUME,
+  ambienceVolume = DEFAULT_AMBIENCE_VOLUME,
   showTitleScreen,
   morningRitualOpen,
   now,
@@ -51,7 +62,16 @@ export function useAppTimers({
     return () => window.clearInterval(id);
   }, [setNow]);
 
-  // Keep offline ambience audio in sync with settings
+  // Install one-time user-gesture Web Audio unlock listener
+  useEffect(() => {
+    installAudioUnlock();
+  }, []);
+
+  // Keep offline ambience audio & volume buses in sync with settings
+  useEffect(() => {
+    syncAudioSettings({ soundEnabled, sfxVolume, ambienceVolume, ambienceMode });
+  }, [soundEnabled, sfxVolume, ambienceVolume, ambienceMode]);
+
   useEffect(() => {
     setAmbienceMode(ambienceMode, soundEnabled);
   }, [ambienceMode, soundEnabled]);

@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getLocalDateKey, useSteepStore } from '@/store/useSteepStore';
 import { isTypingElement } from '@/shared/utils';
 import { useAppTimers } from './hooks/useAppTimers';
 import { HudLayer } from './components/HudLayer';
 import { OWL_COZY_TIPS, type ActiveQuizState } from './types';
 import {
+  degToGridRotation,
   getDecorById,
   getDecorRotationDeg,
+  isSeatingDecorId,
   normalizeRotationDeg,
   snapRotationDeg45,
 } from '@/features/decor';
@@ -31,17 +33,32 @@ import {
 } from '@/features/wellness';
 import {
   playDecorPlace,
+  playDoorTransition,
   playFluffChime,
+  playGreetingChirp,
+  playKettleLoad,
+  playKettleReady,
   playOrderDelight,
   playRoomBell,
+  playSoftError,
   playTapSound,
-  setAmbienceMode,
+  playTrashSoft,
+  playWaterWash,
 } from '@/shared/utils/sound';
+import {
+  resolveMusicDirective,
+  syncBackgroundMusic,
+  unlockBackgroundMusic,
+} from '@/shared/utils/music';
 import type { BuildableHotelRoomType } from '@/features/hotel/types';
 import type { StationId } from '@/features/world3d/engine';
-import type  { BuildRotationMode, DecorItemId } from '@/features/decor';
+import type {
+  BuildRotationMode,
+  BuildToolMode,
+  DecorItemId,
+  TableFinishId,
+} from '@/features/decor';
 import type { CameraFocusMode, DrinkBaseId } from '@/shared/types';
-import type  { DrinkModifierId } from '@/features/cafe';
 import type { OwlAppId } from '@/shared/ui/icons';
 import { Steep3DWorld } from '@/features/world3d';
 import { MorningRitualModal } from '@/features/wellness';
@@ -58,6 +75,7 @@ import {
 } from '@/features/cafe';
 import { ShiftReceiptModal } from '@/features/cafe';
 import { TactileBrewModal } from '@/features/cafe';
+import { PantryBaseModal } from '@/features/kitchen';
 import { NotesShelfModal } from '@/features/study';
 import { FocusSipPanel } from '@/features/cafe';
 import { CareAlertModal } from '@/features/clinical';
@@ -95,21 +113,25 @@ export function App() {
   const shiftQuizBonusBeans = useSteepStore((s) => s.shiftQuizBonusBeans);
   const studyNotes = useSteepStore((s) => s.studyNotes);
   const taskOrders = useSteepStore((s) => s.taskOrders);
+  const shelf = useSteepStore((s) => s.shelf);
   const moduleQuestions = useSteepStore((s) => s.moduleQuestions);
+  const moduleTextless = useSteepStore((s) => s.moduleTextless);
   const quizStats = useSteepStore((s) => s.quizStats);
   const sleepSettings = useSteepStore((s) => s.sleepSettings);
   const simulateBedtimeLock = useSteepStore((s) => s.simulateBedtimeLock);
   const cycleHour = useSteepStore((s) => s.cycleHour);
   const soundEnabled = useSteepStore((s) => s.soundEnabled);
+  const sfxVolume = useSteepStore((s) => s.sfxVolume);
+  const ambienceVolume = useSteepStore((s) => s.ambienceVolume);
+  const musicEnabled = useSteepStore((s) => s.musicEnabled);
+  const musicVolume = useSteepStore((s) => s.musicVolume);
   const hasStarted = useSteepStore((s) => s.hasStarted);
   const calm = useSteepStore((s) => s.calm);
   const cafeStars = useSteepStore((s) => s.cafeStars);
   const cafeLevel = useSteepStore((s) => s.cafeLevel);
   const lastShiftSummary = useSteepStore((s) => s.lastShiftSummary);
   const shiftOpenSplashTick = useSteepStore((s) => s.shiftOpenSplashTick);
-  const ownedDecorIds = useSteepStore((s) => s.ownedDecorIds);
   const placedGridDecor = useSteepStore((s) => s.placedGridDecor);
-  const cafePlotTier = useSteepStore((s) => s.cafePlotTier);
   const claimedMilestones = useSteepStore((s) => s.claimedMilestones);
   const totalCupsServed = useSteepStore((s) => s.totalCupsServed);
   const totalNotesRead = useSteepStore((s) => s.totalNotesRead);
@@ -129,6 +151,9 @@ export function App() {
   const takeGuestOrder = useSteepStore((s) => s.takeGuestOrder);
   const deliverCarriedCup = useSteepStore((s) => s.deliverCarriedCup);
   const recordQuizResult = useSteepStore((s) => s.recordQuizResult);
+  const generateModuleQuestions = useSteepStore(
+    (s) => s.generateModuleQuestions
+  );
   const fluffHotelRoom = useSteepStore((s) => s.fluffHotelRoom);
   const repairHotelRoom = useSteepStore((s) => s.repairHotelRoom);
   const checkInHotelGuest = useSteepStore((s) => s.checkInHotelGuest);
@@ -152,8 +177,11 @@ export function App() {
   const refreshCalm = useSteepStore((s) => s.refreshCalm);
   const placeDecor = useSteepStore((s) => s.placeDecor);
   const removeDecor = useSteepStore((s) => s.removeDecor);
-  const placeDecorOnGrid = useSteepStore((s) => s.placeDecorOnGrid);
+  const placeGridDecor = useSteepStore((s) => s.placeGridDecor);
+  const moveGridDecor = useSteepStore((s) => s.moveGridDecor);
+  const setGridDecorFinish = useSteepStore((s) => s.setGridDecorFinish);
   const removeGridDecor = useSteepStore((s) => s.removeGridDecor);
+  const clearGridDecor = useSteepStore((s) => s.clearGridDecor);
   const setLastOrderQuizQuestion = useSteepStore(
     (s) => s.setLastOrderQuizQuestion
   );
@@ -181,11 +209,6 @@ export function App() {
     const id = window.setInterval(() => setNow(new Date()), 30_000);
     return () => window.clearInterval(id);
   }, []);
-
-  // Cozy Web Audio Ambience sync
-  useEffect(() => {
-    setAmbienceMode(ambienceMode, soundEnabled);
-  }, [ambienceMode, soundEnabled]);
 
   const todayKey = getLocalDateKey(now);
   const isBedtimeLocked = isWithinBedtime(
@@ -269,9 +292,7 @@ export function App() {
   const [hotelToolMode, setHotelToolMode] = useState<HotelToolMode>('select');
   const [selectedBuildRoomType, setSelectedBuildRoomType] =
     useState<BuildableHotelRoomType | null>(null);
-  const [nearestKitchenStation, setNearestKitchenStation] =
-    useState<StationId | null>(null);
-  const [pantryPickerPinned, setPantryPickerPinned] = useState(false);
+  const [pantryModalOpen, setPantryModalOpen] = useState(false);
   const [walkToStationTick, setWalkToStationTick] = useState<{
     stationId: StationId;
     tick: number;
@@ -288,31 +309,14 @@ export function App() {
 
   // Build Mode state
   const [buildMode, setBuildMode] = useState(false);
+  const [buildToolMode, setBuildToolMode] = useState<BuildToolMode>('select');
+  const [selectedPlacedId, setSelectedPlacedId] = useState<string | null>(null);
+  const [movingPlacedId, setMovingPlacedId] = useState<string | null>(null);
   const [buildRotationDeg, setBuildRotationDeg] = useState<number>(0);
   const [buildRotationMode, setBuildRotationMode] =
     useState<BuildRotationMode>('snap45');
   const [selectedBuildDecorId, setSelectedBuildDecorId] =
-    useState<DecorItemId | null>(ownedDecorIds[0] ?? null);
-
-  const handleRotateBuild = useCallback(
-    (direction: 1 | -1 = 1) => {
-      setBuildRotationDeg((prev) =>
-        buildRotationMode === 'free'
-          ? normalizeRotationDeg(prev + direction * 5)
-          : snapRotationDeg45(prev + direction * 45)
-      );
-    },
-    [buildRotationMode]
-  );
-
-  const handleToggleBuildRotationMode = useCallback(() => {
-    if (buildRotationMode === 'snap45') {
-      setBuildRotationMode('free');
-    } else {
-      setBuildRotationMode('snap45');
-      setBuildRotationDeg((prevDeg) => snapRotationDeg45(prevDeg));
-    }
-  }, [buildRotationMode]);
+    useState<DecorItemId | null>(null);
 
   // Modal & drawer states
   const [phoneOpen, setPhoneOpen] = useState(false);
@@ -343,17 +347,254 @@ export function App() {
   const [reviewsOpen, setReviewsOpen] = useState(false);
   const [loanOpen, setLoanOpen] = useState(false);
 
-  // Auto-cancel Hotel placement mode whenever leaving Hotel Tower view
+  // Auto-cancel Hotel placement mode whenever leaving Hotel Tower view; close Pantry modal when leaving Café
   useEffect(() => {
     if (activeView !== 'tower') {
       setSelectedBuildRoomType(null);
       setHotelToolMode('select');
     }
+    if (activeView !== 'cafe') {
+      setPantryModalOpen(false);
+    }
   }, [activeView]);
+
+  // Dynamic Stardew-style background music synced with day/night, Café Lobby, Breathing & Bedtime
+  const cyclePhase = sampleDayNightLighting(cycleHour).phase;
+  const musicDirective = useMemo(
+    () =>
+      resolveMusicDirective({
+        phase: cyclePhase,
+        activeView,
+        cafeMode: cafeFlow.mode,
+        isBedtimeLocked,
+        isBreathingOpen: recoveryOpen,
+        isEveningWindDown: eveningWindDown,
+      }),
+    [
+      cyclePhase,
+      activeView,
+      cafeFlow.mode,
+      isBedtimeLocked,
+      recoveryOpen,
+      eveningWindDown,
+    ]
+  );
+
+  useEffect(() => {
+    syncBackgroundMusic({
+      enabled: musicEnabled,
+      volume: musicVolume,
+      mood: musicDirective.mood,
+      duckFactor: musicDirective.duckFactor,
+    });
+  }, [
+    musicEnabled,
+    musicVolume,
+    musicDirective.mood,
+    musicDirective.duckFactor,
+  ]);
 
   // Fleeting Owl toast
   const [owlTipIdx, setOwlTipIdx] = useState(0);
   const [owlToast, setOwlToast] = useState<string | null>(null);
+
+  const rotatePlacedEntryTo = useCallback(
+    (entryId: string, nextDeg: number) => {
+      const entry = useSteepStore
+        .getState()
+        .placedGridDecor.find((e) => e.id === entryId);
+      if (!entry) return;
+      const normalized = normalizeRotationDeg(nextDeg);
+      const res = moveGridDecor(
+        entry.id,
+        entry.col,
+        entry.row,
+        degToGridRotation(normalized),
+        normalized
+      );
+      if (res.ok) {
+        setBuildRotationDeg(normalized);
+      } else {
+        setOwlToast(res.reason ?? 'Could not rotate item there.');
+      }
+    },
+    [moveGridDecor]
+  );
+
+  const handleRotateBuild = useCallback(
+    (direction: 1 | -1 = 1) => {
+      if (movingPlacedId) {
+        setBuildRotationDeg((prev) =>
+          buildRotationMode === 'free'
+            ? normalizeRotationDeg(prev + direction * 5)
+            : snapRotationDeg45(prev + direction * 45)
+        );
+        return;
+      }
+      if (selectedPlacedId) {
+        const entry = useSteepStore
+          .getState()
+          .placedGridDecor.find((e) => e.id === selectedPlacedId);
+        if (entry) {
+          const currentDeg = getDecorRotationDeg(
+            entry.rotation,
+            entry.rotationDeg
+          );
+          const nextDeg =
+            buildRotationMode === 'free'
+              ? normalizeRotationDeg(currentDeg + direction * 5)
+              : snapRotationDeg45(currentDeg + direction * 45);
+          rotatePlacedEntryTo(entry.id, nextDeg);
+          return;
+        }
+      }
+      setBuildRotationDeg((prev) =>
+        buildRotationMode === 'free'
+          ? normalizeRotationDeg(prev + direction * 5)
+          : snapRotationDeg45(prev + direction * 45)
+      );
+    },
+    [buildRotationMode, movingPlacedId, selectedPlacedId, rotatePlacedEntryTo]
+  );
+
+  const handleRotateSelectedStep = useCallback(
+    (deltaDeg: number) => {
+      if (!selectedPlacedId) return;
+      if (movingPlacedId === selectedPlacedId) {
+        setBuildRotationDeg((prev) => normalizeRotationDeg(prev + deltaDeg));
+        return;
+      }
+      const entry = useSteepStore
+        .getState()
+        .placedGridDecor.find((e) => e.id === selectedPlacedId);
+      if (!entry) return;
+      const currentDeg = getDecorRotationDeg(entry.rotation, entry.rotationDeg);
+      rotatePlacedEntryTo(entry.id, currentDeg + deltaDeg);
+    },
+    [selectedPlacedId, movingPlacedId, rotatePlacedEntryTo]
+  );
+
+  const handleSetSelectedRotationDeg = useCallback(
+    (deg: number) => {
+      if (!selectedPlacedId) return;
+      if (movingPlacedId === selectedPlacedId) {
+        setBuildRotationDeg(normalizeRotationDeg(deg));
+        return;
+      }
+      rotatePlacedEntryTo(selectedPlacedId, deg);
+    },
+    [selectedPlacedId, movingPlacedId, rotatePlacedEntryTo]
+  );
+
+  const handleToggleBuildRotationMode = useCallback(() => {
+    if (buildRotationMode === 'snap45') {
+      setBuildRotationMode('free');
+    } else {
+      setBuildRotationMode('snap45');
+      setBuildRotationDeg((prevDeg) => snapRotationDeg45(prevDeg));
+    }
+  }, [buildRotationMode]);
+
+  const handleChangeBuildToolMode = useCallback((mode: BuildToolMode) => {
+    setBuildToolMode(mode);
+    setMovingPlacedId(null);
+    if (mode === 'select') {
+      setSelectedBuildDecorId(null);
+    } else if (mode === 'remove') {
+      setSelectedBuildDecorId(null);
+      setSelectedPlacedId(null);
+    } else if (mode === 'place') {
+      setSelectedPlacedId(null);
+    }
+  }, []);
+
+  const handleSelectBuildDecor = useCallback((decorId: DecorItemId | null) => {
+    if (decorId === null) {
+      setBuildToolMode('remove');
+      setSelectedBuildDecorId(null);
+      setSelectedPlacedId(null);
+      setMovingPlacedId(null);
+    } else {
+      setBuildToolMode('place');
+      setSelectedBuildDecorId(decorId);
+      setSelectedPlacedId(null);
+      setMovingPlacedId(null);
+    }
+  }, []);
+
+  const handleSelectPlacedDecor = useCallback((id: string | null) => {
+    setSelectedPlacedId(id);
+    setMovingPlacedId(null);
+    if (id !== null) {
+      setBuildToolMode('select');
+      setSelectedBuildDecorId(null);
+      const entry = useSteepStore
+        .getState()
+        .placedGridDecor.find((e) => e.id === id);
+      if (entry) {
+        setBuildRotationDeg(
+          getDecorRotationDeg(entry.rotation, entry.rotationDeg)
+        );
+      }
+    }
+  }, []);
+
+  const handleToggleMoveSelected = useCallback(() => {
+    if (!selectedPlacedId) return;
+    if (movingPlacedId === selectedPlacedId) {
+      setMovingPlacedId(null);
+      return;
+    }
+    const entry = useSteepStore
+      .getState()
+      .placedGridDecor.find((e) => e.id === selectedPlacedId);
+    if (!entry) return;
+    setBuildRotationDeg(getDecorRotationDeg(entry.rotation, entry.rotationDeg));
+    setMovingPlacedId(entry.id);
+  }, [selectedPlacedId, movingPlacedId]);
+
+  const handleSetSelectedFinish = useCallback(
+    (finishId: TableFinishId) => {
+      if (!selectedPlacedId) return;
+      setGridDecorFinish(selectedPlacedId, finishId);
+    },
+    [selectedPlacedId, setGridDecorFinish]
+  );
+
+  const handleStashSelected = useCallback(() => {
+    if (!selectedPlacedId) return;
+    const res = removeGridDecor(selectedPlacedId);
+    if (!res.ok) {
+      playTapSound(soundEnabled);
+      setOwlToast(res.reason ?? 'Could not stash item.');
+      return;
+    }
+    setSelectedPlacedId(null);
+    setMovingPlacedId(null);
+    playTapSound(soundEnabled);
+    setOwlToast('Stashed item back into inventory.');
+  }, [selectedPlacedId, removeGridDecor, soundEnabled]);
+
+  const handleClearGridWithToast = useCallback(() => {
+    const res = clearGridDecor();
+    setSelectedPlacedId(null);
+    setMovingPlacedId(null);
+    if (res.keptOccupiedCount > 0) {
+      setOwlToast(
+        `Cleared ${res.removedCount} item${res.removedCount === 1 ? '' : 's'} — kept ${res.keptOccupiedCount} occupied table${res.keptOccupiedCount === 1 ? '' : 's'} safe!`
+      );
+    } else if (res.removedCount > 0) {
+      setOwlToast(
+        `Stashed ${res.removedCount} item${res.removedCount === 1 ? '' : 's'} back into inventory.`
+      );
+    }
+  }, [clearGridDecor]);
+
+  const handleExitBuildMode = useCallback(() => {
+    setBuildMode(false);
+    setSelectedPlacedId(null);
+    setMovingPlacedId(null);
+  }, []);
 
 
   // Keyboard shortcuts: Tab (OwlPhone), Q (Radial Wheel), N (Notes), R (Build Rotate), B (Breathe / Close Top Modal), H (Café ⇄ Hotel Tower)
@@ -367,6 +608,7 @@ export function App() {
         Boolean(activeCareAlert) ||
         Boolean(activeQuiz) ||
         brewOpen ||
+        pantryModalOpen ||
         notesOpen ||
         sipPanelOpen ||
         recoveryOpen ||
@@ -540,6 +782,7 @@ export function App() {
     sleepOpen,
     clinicalOpen,
     scheduleOpen,
+    pantryModalOpen,
     shopOpen,
     recipesOpen,
     optionsOpen,
@@ -578,7 +821,6 @@ export function App() {
   const openGarnishIfSteeped = useCallback(() => {
     const { held, prepCounter } = useSteepStore.getState().kitchen;
     if (held?.kind === 'cup' || prepCounter.item?.kind === 'cup') {
-      setNearestKitchenStation('garnish_counter');
       setPracticeRecipeId(null);
       setBrewOpen(true);
       return true;
@@ -644,7 +886,6 @@ export function App() {
         );
         return;
       }
-      setPantryPickerPinned(true);
       guideToStation('pantry');
       setOwlToast(formatOrderReminder(target.visitorName, target.recipeId));
     },
@@ -693,12 +934,11 @@ export function App() {
 
   const handleInteractKitchenStation = useCallback(
     (station: StationId) => {
-      playTapSound(soundEnabled);
       switch (station) {
         case 'pantry': {
-          setNearestKitchenStation('pantry');
-          setPantryPickerPinned(true);
-          setOwlToast('Pantry open — pick a base (keys 1–6 or tap below)!');
+          playTapSound(soundEnabled);
+          setPantryModalOpen(true);
+          setOwlToast('Pantry open — pick a base (keys 1–6 or tap)!');
           break;
         }
         case 'kettle_0':
@@ -709,29 +949,35 @@ export function App() {
           const idx = Number(station.slice('kettle_'.length));
           const res = interactKettle(idx);
           if (res.action === 'loaded') {
+            playKettleLoad(soundEnabled);
             setOwlToast(`Kettle ${idx + 1} brewing! Watch for the gold glow.`);
           } else if (res.action === 'picked') {
-            playOrderDelight(soundEnabled);
+            playKettleReady(soundEnabled);
             setOwlToast(`Picked up cup from Kettle ${idx + 1}! Add garnish or serve.`);
           } else if (res.action === 'hands_full') {
+            playSoftError(soundEnabled);
             setOwlToast('Hands full — set item on Prep Counter or serve guest.');
           } else if (res.action === 'empty') {
+            playSoftError(soundEnabled);
             setOwlToast(`Kettle ${idx + 1} is empty — grab a base at the Pantry!`);
           } else {
+            playSoftError(soundEnabled);
             setOwlToast(`Kettle ${idx + 1} is still steeping — give it a moment!`);
           }
           break;
         }
         case 'garnish_counter': {
+          playTapSound(soundEnabled);
           openGarnishIfSteeped();
           break;
         }
         case 'dish_sink': {
           const res = interactSink();
           if (res.ok) {
-            playFluffChime(soundEnabled);
+            playWaterWash(soundEnabled);
             setOwlToast('Washing mug in sink (+2 Beans when clean)!');
           } else {
+            playSoftError(soundEnabled);
             setOwlToast('Pick up a dirty mug from a table first.');
           }
           break;
@@ -739,7 +985,10 @@ export function App() {
         case 'trash_bin': {
           const res = interactTrash();
           if (res.ok) {
+            playTrashSoft(soundEnabled);
             setOwlToast('Tossed item cleanly (zero Bean penalty).');
+          } else {
+            playSoftError(soundEnabled);
           }
           break;
         }
@@ -840,23 +1089,21 @@ export function App() {
         }
       }
 
-      // 2. Taking order from a newly seated guest (Review Mode asks a quiz when pool is non-empty)
+      // 2. Taking order from a newly seated guest (Review & Relax ask a quiz when pool is non-empty)
       if (guest.phase === 'seated_unordered') {
         const recipe = getRecipeById(guest.recipeId);
-        const question =
-          cafeFlow.mode === 'review'
-            ? pickRandomQuizQuestion(
-                studyNotes,
-                taskOrders,
-                Math.random,
-                recentQuizIds,
-                allModuleQuestions,
-                quizStats
-              )
-            : null;
+        const question = pickRandomQuizQuestion(
+          studyNotes,
+          taskOrders,
+          Math.random,
+          recentQuizIds,
+          allModuleQuestions,
+          quizStats
+        );
 
-        // Review Focus #1: skip quiz and go straight to brewing when pool is empty (or Relax Mode)
+        // Skip quiz and go straight to brewing when no quiz material exists
         if (!question) {
+          playGreetingChirp(soundEnabled, 'guest');
           setLastOrderQuizQuestion(null);
           takeGuestOrder(guest.id, 'skipped');
           setBrewGuestId(guest.id);
@@ -866,6 +1113,7 @@ export function App() {
           return;
         }
 
+        playGreetingChirp(soundEnabled, 'guest');
         setRecentQuizIds((prev) => [...prev.slice(-8), question.id]);
         setActiveQuiz({
           mode: 'cafe_order',
@@ -892,7 +1140,6 @@ export function App() {
     },
     [
       cafeFlow.guests,
-      cafeFlow.mode,
       kitchen.held,
       serveKitchenCupToGuest,
       carryingCup,
@@ -1003,7 +1250,7 @@ export function App() {
   );
 
   const handleClickOwl = useCallback(() => {
-    playTapSound(soundEnabled);
+    playGreetingChirp(soundEnabled, 'owl');
     setOwlToast(OWL_COZY_TIPS[owlTipIdx % OWL_COZY_TIPS.length]);
     setOwlTipIdx((i) => (i + 1) % OWL_COZY_TIPS.length);
   }, [owlTipIdx, soundEnabled]);
@@ -1053,20 +1300,26 @@ export function App() {
     [soundEnabled, openBrewStation, handleInteractKitchenStation]
   );
 
-  const handleEnterBuildMode = useCallback(
-    (decorId?: DecorItemId) => {
-      setShopOpen(false);
-      setPhoneOpen(false);
-      setCameraViewMode('cafe');
-      setBuildMode(true);
-      if (decorId) {
-        setSelectedBuildDecorId(decorId);
-      } else if (!selectedBuildDecorId && ownedDecorIds.length > 0) {
-        setSelectedBuildDecorId(ownedDecorIds[0]);
-      }
-    },
-    [ownedDecorIds, selectedBuildDecorId]
-  );
+  const handleEnterBuildMode = useCallback((decorId?: DecorItemId) => {
+    setShopOpen(false);
+    setPhoneOpen(false);
+    setActiveView('cafe');
+    setCameraViewMode('cafe');
+    setBuildMode(true);
+    setSelectedPlacedId(null);
+    setMovingPlacedId(null);
+    if (decorId) {
+      setBuildToolMode('place');
+      setSelectedBuildDecorId(decorId);
+    } else {
+      setBuildToolMode('select');
+      setSelectedBuildDecorId(null);
+    }
+  }, []);
+
+  const handleOpenSelectMode = useCallback(() => {
+    handleEnterBuildMode();
+  }, [handleEnterBuildMode]);
 
   const handleSelectPhoneApp = useCallback(
     (appId: OwlAppId) => {
@@ -1223,6 +1476,8 @@ export function App() {
     clearOwlToast: useCallback(() => setOwlToast(null), []),
     ambienceMode,
     soundEnabled,
+    sfxVolume,
+    ambienceVolume,
     showTitleScreen,
     morningRitualOpen,
     now,
@@ -1268,6 +1523,7 @@ export function App() {
     morningRitualOpen ||
     Boolean(activeQuiz) ||
     brewOpen ||
+    pantryModalOpen ||
     notesOpen ||
     sipPanelOpen ||
     recoveryOpen ||
@@ -1295,6 +1551,42 @@ export function App() {
     }
   }, [showTitleScreen, morningRitualOpen, cafeFlow.mode, startCafeShift]);
 
+  // Background PDF/TXT/MD quiz generation so uploaded modules feed café quizzes without opening NotesShelfModal
+  const attemptedModuleIdsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (showTitleScreen || isBedtimeLocked || shelf.length === 0) return;
+    const missing = shelf.filter(
+      (mod) =>
+        moduleQuestions[mod.id] === undefined &&
+        !moduleTextless[mod.id] &&
+        !attemptedModuleIdsRef.current.has(mod.id)
+    );
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    void (async () => {
+      for (const mod of missing) {
+        if (cancelled) return;
+        attemptedModuleIdsRef.current.add(mod.id);
+        try {
+          await generateModuleQuestions(mod.id);
+        } catch {
+          // attemptedModuleIdsRef prevents retrying failed or empty modules in a loop
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    showTitleScreen,
+    isBedtimeLocked,
+    shelf,
+    moduleQuestions,
+    moduleTextless,
+    generateModuleQuestions,
+  ]);
+
   // Global Keybinds: [1][2][3] views, [T]/[V] Health tabs, [M] Notifs, [C] Schedule, [?] Help, [Esc] Cancel Hotel Placement
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
@@ -1304,6 +1596,17 @@ export function App() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const key = e.key.toLowerCase();
 
+      if (e.key === 'Escape' && buildMode && !anyModalOpen && !notificationsOpen && !shortcutsOpen) {
+        e.preventDefault();
+        if (movingPlacedId) {
+          setMovingPlacedId(null);
+        } else if (selectedPlacedId) {
+          setSelectedPlacedId(null);
+        } else {
+          handleExitBuildMode();
+        }
+        return;
+      }
       if (e.key === 'Escape' && hotelToolMode === 'build' && selectedBuildRoomType) {
         e.preventDefault();
         setSelectedBuildRoomType(null);
@@ -1351,6 +1654,10 @@ export function App() {
   }, [
     showTitleScreen,
     morningRitualOpen,
+    buildMode,
+    movingPlacedId,
+    selectedPlacedId,
+    handleExitBuildMode,
     hotelToolMode,
     selectedBuildRoomType,
     anyModalOpen,
@@ -1406,7 +1713,6 @@ export function App() {
 
   return (
     <main
-      data-cafe-plot-tier={cafePlotTier}
       className={`relative h-dvh w-screen overflow-hidden bg-[#F7EFE0] ${
         useTwilightTheme ? 'theme-twilight' : ''
       }`}
@@ -1419,14 +1725,18 @@ export function App() {
         isShiftTimerPaused={isShiftTimerPaused}
         cameraFocus={cameraFocus}
         buildMode={buildMode}
+        buildToolMode={buildToolMode}
+        selectedPlacedId={selectedPlacedId}
+        movingPlacedId={movingPlacedId}
         buildRotationDeg={buildRotationDeg}
         buildRotationMode={buildRotationMode}
         onChangeBuildRotationDeg={setBuildRotationDeg}
         selectedBuildDecorId={selectedBuildDecorId}
+        onSelectPlacedDecor={handleSelectPlacedDecor}
         teleportToCounterTick={teleportToCounterTick}
         walkToGuestTick={walkToGuestTick}
         onSelectAnchorSlot={(anchorId) => {
-          if (selectedBuildDecorId === null) {
+          if (buildToolMode === 'remove' || selectedBuildDecorId === null) {
             removeDecor(anchorId);
             playTapSound(soundEnabled);
             setOwlToast('Removed decor item from anchor spot.');
@@ -1449,19 +1759,67 @@ export function App() {
           }
         }}
         onPlaceGridDecor={(decorId, col, row, rotation, rotationDeg) => {
-          placeDecorOnGrid(decorId, col, row, rotation, rotationDeg);
+          const res = placeGridDecor(decorId, col, row, rotation, rotationDeg);
+          if (!res.ok) {
+            playTapSound(soundEnabled);
+            setOwlToast(res.reason ?? 'Could not place item here.');
+            return;
+          }
           playDecorPlace(soundEnabled);
           const item = getDecorById(decorId);
           const placedDeg =
             Math.round(getDecorRotationDeg(rotation, rotationDeg)) % 360;
+          if (res.entry && isSeatingDecorId(decorId)) {
+            const nextState = useSteepStore.getState();
+            const ownedCount = nextState.ownedSeatingCounts[decorId] ?? 0;
+            const placedCount = nextState.placedGridDecor.filter(
+              (e) => e.decorId === decorId
+            ).length;
+            const remaining = Math.max(0, ownedCount - placedCount);
+            if (remaining === 0) {
+              setBuildToolMode('select');
+              setSelectedBuildDecorId(null);
+              setSelectedPlacedId(res.entry.id);
+              setBuildRotationDeg(placedDeg);
+              setOwlToast(
+                `Placed ${item?.name ?? 'table'} (${placedDeg}°) — customize its finish or angle!`
+              );
+              return;
+            }
+            setOwlToast(
+              `Placed ${item?.name ?? 'table'} (${placedDeg}°) · ${remaining} left to place!`
+            );
+            return;
+          }
           setOwlToast(
             `Placed ${item?.name ?? 'decor'} on terrace grid (${placedDeg}°)!`
           );
         }}
+        onMoveGridDecor={(id, col, row, rotation, rotationDeg) => {
+          const res = moveGridDecor(id, col, row, rotation, rotationDeg);
+          if (!res.ok) {
+            playTapSound(soundEnabled);
+            setOwlToast(res.reason ?? 'Could not move item there.');
+            return;
+          }
+          setMovingPlacedId(null);
+          setSelectedPlacedId(id);
+          playDecorPlace(soundEnabled);
+          const placedDeg =
+            Math.round(getDecorRotationDeg(rotation, rotationDeg)) % 360;
+          setOwlToast(`Moved item to new spot (${placedDeg}°)!`);
+        }}
         onRemoveGridDecor={(id) => {
-          removeGridDecor(id);
+          const res = removeGridDecor(id);
+          if (!res.ok) {
+            playTapSound(soundEnabled);
+            setOwlToast(res.reason ?? 'Could not remove item.');
+            return;
+          }
+          if (selectedPlacedId === id) setSelectedPlacedId(null);
+          if (movingPlacedId === id) setMovingPlacedId(null);
           playTapSound(soundEnabled);
-          setOwlToast('Removed decor item from terrace grid.');
+          setOwlToast('Stashed item back into inventory.');
         }}
         onInteractStation={handleInteractStation}
         onInteractGuest={handleClickSeatedGuest}
@@ -1473,12 +1831,6 @@ export function App() {
         towerZoomPreset={towerZoomPreset}
         hotelToolMode={hotelToolMode}
         selectedBuildRoomType={selectedBuildRoomType}
-        onNearestKitchenStationChange={(station) => {
-          setNearestKitchenStation(station);
-          if (station !== 'pantry') {
-            setPantryPickerPinned(false);
-          }
-        }}
         walkToStationTick={walkToStationTick}
         onExpandWing={() => {
           const res = expandHotelWing();
@@ -1565,10 +1917,12 @@ export function App() {
         playerName={profile.name}
         onChangePlayerName={setPlayerName}
         onPlay={() => {
+          unlockBackgroundMusic();
           setHasStarted(true);
           setShowTitleScreen(false);
         }}
         onLoadDemo={() => {
+          unlockBackgroundMusic();
           loadFinalsWeekDemo();
           setHasStarted(true);
           setShowTitleScreen(false);
@@ -1576,13 +1930,24 @@ export function App() {
         onOpenOptions={() => setOptionsOpen(true)}
         buildMode={buildMode}
         selectedBuildDecorId={selectedBuildDecorId}
+        buildToolMode={buildToolMode}
+        selectedPlacedId={selectedPlacedId}
+        movingPlacedId={movingPlacedId}
         buildRotationDeg={buildRotationDeg}
         buildRotationMode={buildRotationMode}
+        onChangeBuildToolMode={handleChangeBuildToolMode}
+        onSelectPlacedId={handleSelectPlacedDecor}
+        onToggleMoveSelected={handleToggleMoveSelected}
+        onRotateSelectedStep={handleRotateSelectedStep}
+        onSetSelectedRotationDeg={handleSetSelectedRotationDeg}
+        onSetSelectedFinish={handleSetSelectedFinish}
+        onStashSelected={handleStashSelected}
+        onClearGridWithToast={handleClearGridWithToast}
         onToggleRotationMode={handleToggleBuildRotationMode}
         onChangeRotationDeg={setBuildRotationDeg}
         onRotateBuild={handleRotateBuild}
-        onSelectDecor={setSelectedBuildDecorId}
-        onExitBuildMode={() => setBuildMode(false)}
+        onSelectDecor={handleSelectBuildDecor}
+        onExitBuildMode={handleExitBuildMode}
         onOpenShop={() => setShopOpen(true)}
         owlToast={owlToast}
         onDismissOwlToast={() => setOwlToast(null)}
@@ -1609,6 +1974,9 @@ export function App() {
         activeView={activeView}
         cameraViewMode={cameraViewMode}
         onChangeView={(view) => {
+          if (view !== activeView) {
+            playDoorTransition(soundEnabled);
+          }
           setBuildMode(false);
           setActiveView(view);
           if (view === 'cafe' || view === 'tower') {
@@ -1616,12 +1984,18 @@ export function App() {
           }
         }}
         onToggleCameraView={(mode) => {
+          if (mode !== activeView) {
+            playDoorTransition(soundEnabled);
+          }
           setBuildMode(false);
           setActiveView(mode);
           setCameraViewMode(mode);
         }}
         onOpenNotifications={() => setNotificationsOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
+        onOpenPantryModal={() => {
+          setPantryModalOpen(true);
+        }}
         onOpenGarnishModal={() => {
           openGarnishIfSteeped();
         }}
@@ -1634,11 +2008,10 @@ export function App() {
         }}
         kitchen={kitchen}
         cafeMode={cafeFlow.mode}
+        onSwitchCafeMode={(mode) => startCafeShift(mode)}
         cafeGuests={cafeFlow.guests}
-        nearestKitchenStation={nearestKitchenStation}
         soundEnabled={soundEnabled}
         hotel={hotel}
-        pantryPickerPinned={pantryPickerPinned}
         carryingCup={carryingCup}
         showBedtimeOverlay={showBedtimeOverlay}
         anyModalOpen={anyModalOpen}
@@ -1657,13 +2030,6 @@ export function App() {
           setCameraViewMode('cafe');
         }}
         onTakeQuickQuizForEvent={handleTakeQuickQuizForEvent}
-        onPickBase={(base: DrinkBaseId) => {
-          pickPantryBase(base);
-          setPantryPickerPinned(false);
-        }}
-        onToggleGarnish={(modifier: DrinkModifierId) => {
-          interactGarnish(modifier);
-        }}
         onClearTrash={() => {
           interactTrash();
         }}
@@ -1880,6 +2246,21 @@ export function App() {
       />
 
       {/* Gameplay, Study, Mental Health & Sleep Modals */}
+      <PantryBaseModal
+        open={pantryModalOpen}
+        activeGuests={cafeFlow.guests}
+        heldBase={kitchen.held?.kind === 'raw_base' ? kitchen.held.base : null}
+        soundEnabled={soundEnabled}
+        onPickBase={(base: DrinkBaseId) => {
+          pickPantryBase(base);
+          setPantryModalOpen(false);
+          setOwlToast(
+            `Grabbed ${getDrinkBaseMeta(base).label} leaves — walk to an empty kettle!`
+          );
+        }}
+        onClose={() => setPantryModalOpen(false)}
+      />
+
       <TactileBrewModal
         open={brewOpen}
         guestId={practiceRecipeId ? null : brewGuestId}
@@ -1955,6 +2336,7 @@ export function App() {
         open={shopOpen}
         onClose={() => setShopOpen(false)}
         onPlaceInBuildMode={(decorId) => handleEnterBuildMode(decorId)}
+        onOpenSelectMode={handleOpenSelectMode}
       />
 
       <RecipeBookModal
@@ -1964,7 +2346,7 @@ export function App() {
           const rec = getRecipeById(recipeId);
           setRecipesOpen(false);
           if (cafeFlow.mode !== 'idle') {
-            setPantryPickerPinned(true);
+            setPantryModalOpen(true);
             guideToStation('pantry');
             setOwlToast(
               `Practice ${rec?.name ?? 'this recipe'} live at the Pantry & Kettles!`

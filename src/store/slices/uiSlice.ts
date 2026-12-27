@@ -1,13 +1,22 @@
 import type { StateCreator } from 'zustand';
 import type { SteepStoreState } from '../types';
-import { setAmbienceMode as applyAmbienceAudio } from '@/shared/utils/sound';
+import {
+  setAmbienceMode as applyAmbienceAudio,
+  syncAudioSettings,
+} from '@/shared/utils/sound';
+import { unlockBackgroundMusic } from '@/shared/utils/music';
 import { dispatchBrowserNotification } from '@/features/hud/engine';
 import {
   STEEP_STORAGE_KEY,
   mergeVisitorHearts,
+  normalizeAmbienceVolume,
   normalizeDayCycleMode,
   normalizeLightingMode,
+  normalizeMusicVolume,
+  normalizeSfxVolume,
   sanitizeEnabledHealthTrackers,
+  sanitizeOwnedSeatingCounts,
+  sanitizePlacedSeatingEntries,
 } from '../constants';
 import { createFreshDataState } from '../persistence/initialState';
 import { migrateHotelToV6 } from '../persistence/migrations';
@@ -75,9 +84,39 @@ export const createUiSlice: StateCreator<
       toggleSound: () =>
         set((state) => {
           const next = !state.soundEnabled;
+          syncAudioSettings({
+            soundEnabled: next,
+            sfxVolume: state.sfxVolume,
+            ambienceVolume: state.ambienceVolume,
+            ambienceMode: state.ambienceMode,
+          });
           applyAmbienceAudio(state.ambienceMode, next);
           return { soundEnabled: next };
         }),
+
+      setSfxVolume: (volume) =>
+        set(() => {
+          const next = normalizeSfxVolume(volume);
+          syncAudioSettings({ sfxVolume: next });
+          return { sfxVolume: next };
+        }),
+
+      setAmbienceVolume: (volume) =>
+        set(() => {
+          const next = normalizeAmbienceVolume(volume);
+          syncAudioSettings({ ambienceVolume: next });
+          return { ambienceVolume: next };
+        }),
+
+      toggleMusic: () =>
+        set((state) => {
+          const next = !state.musicEnabled;
+          if (next) unlockBackgroundMusic();
+          return { musicEnabled: next };
+        }),
+
+      setMusicVolume: (volume) =>
+        set({ musicVolume: normalizeMusicVolume(volume) }),
 
       setActiveOrderId: (orderId) => set({ activeOrderId: orderId }),
 
@@ -128,7 +167,14 @@ export const createUiSlice: StateCreator<
 
       resetFresh: () => {
         applyAmbienceAudio('off', false);
-        set(createFreshDataState());
+        const fresh = createFreshDataState();
+        syncAudioSettings({
+          soundEnabled: fresh.soundEnabled,
+          sfxVolume: fresh.sfxVolume,
+          ambienceVolume: fresh.ambienceVolume,
+          ambienceMode: fresh.ambienceMode,
+        });
+        set(fresh);
       },
 
       exportBackupJson: () => {
@@ -144,6 +190,7 @@ export const createUiSlice: StateCreator<
             cafeLevel: s.cafeLevel,
             unlockedRecipeIds: s.unlockedRecipeIds,
             ownedDecorIds: s.ownedDecorIds,
+            ownedSeatingCounts: s.ownedSeatingCounts,
             placedDecor: s.placedDecor,
             placedGridDecor: s.placedGridDecor,
             pdfStudyCards: s.pdfStudyCards,
@@ -174,6 +221,11 @@ export const createUiSlice: StateCreator<
             bestShiftBeans: s.bestShiftBeans,
             lightingMode: s.lightingMode,
             dayCycleMode: s.dayCycleMode,
+            soundEnabled: s.soundEnabled,
+            sfxVolume: s.sfxVolume,
+            ambienceVolume: s.ambienceVolume,
+            musicEnabled: s.musicEnabled,
+            musicVolume: s.musicVolume,
             calendarEvents: s.calendarEvents,
             calendarSource: s.calendarSource,
             lastSyncedAt: s.lastSyncedAt,
@@ -225,12 +277,16 @@ export const createUiSlice: StateCreator<
             ownedDecorIds: Array.isArray(parsed.ownedDecorIds)
               ? parsed.ownedDecorIds
               : current.ownedDecorIds,
+            ownedSeatingCounts: sanitizeOwnedSeatingCounts(
+              parsed.ownedSeatingCounts,
+              current.ownedSeatingCounts
+            ),
             placedDecor:
               parsed.placedDecor && typeof parsed.placedDecor === 'object'
                 ? parsed.placedDecor
                 : {},
             placedGridDecor: Array.isArray(parsed.placedGridDecor)
-              ? parsed.placedGridDecor
+              ? sanitizePlacedSeatingEntries(parsed.placedGridDecor)
               : [],
             pdfStudyCards: Array.isArray(parsed.pdfStudyCards)
               ? parsed.pdfStudyCards
@@ -304,6 +360,23 @@ export const createUiSlice: StateCreator<
             lightingMode: normalizeLightingMode(parsed.lightingMode),
             dayCycleMode: normalizeDayCycleMode(
               parsed.dayCycleMode ?? current.dayCycleMode
+            ),
+            soundEnabled:
+              typeof parsed.soundEnabled === 'boolean'
+                ? parsed.soundEnabled
+                : current.soundEnabled,
+            sfxVolume: normalizeSfxVolume(
+              parsed.sfxVolume ?? current.sfxVolume
+            ),
+            ambienceVolume: normalizeAmbienceVolume(
+              parsed.ambienceVolume ?? current.ambienceVolume
+            ),
+            musicEnabled:
+              typeof parsed.musicEnabled === 'boolean'
+                ? parsed.musicEnabled
+                : current.musicEnabled,
+            musicVolume: normalizeMusicVolume(
+              parsed.musicVolume ?? current.musicVolume
             ),
             calendarEvents: Array.isArray(parsed.calendarEvents)
               ? parsed.calendarEvents

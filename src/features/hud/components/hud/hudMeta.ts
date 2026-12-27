@@ -44,6 +44,7 @@ export interface SteepHudOverlayProps {
   onOpenCertification?: () => void;
   onTriggerScholarQuiz?: (guestId: string) => void;
   onOpenClinical?: (tab?: 'brief' | 'vitals' | 'evidence') => void;
+  onSwitchCafeMode?: (mode: 'review' | 'relax') => void;
   comboStreak?: number;
-  leftRailKitchenSlot?: ReactNode;
+  topCenterKitchenSlot?: ReactNode;
 }

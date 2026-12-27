@@ -1,4 +1,9 @@
-import type { AnchorSlotId, DecorItemId, PlacedGridDecor } from '@/features/decor/types';
+import type {
+  AnchorSlotId,
+  DecorItemId,
+  SeatingDecorItemId,
+} from '@/features/decor/types';
+import { createStarterOutdoorTables } from '@/features/decor/engine';
 import type { CarryingCupState, ShiftSummary } from '@/features/cafe/types';
 import { createInitialCafeFlowState, getUnlockedRecipesForLevel } from '@/features/cafe/engine';
 import type {
@@ -36,7 +41,12 @@ import type {
 import { DEFAULT_ENABLED_HEALTH_TRACKERS, generateSimulatedWearableWeek } from '@/features/clinical/engine';
 import type { AppNotificationItem, NotificationPreferences } from '@/features/hud/types';
 import { DEFAULT_NOTIFICATION_PREFS } from '@/features/hud/engine';
-import type { AmbienceMode } from '@/shared/utils/sound';
+import {
+  DEFAULT_AMBIENCE_VOLUME,
+  DEFAULT_SFX_VOLUME,
+  type AmbienceMode,
+} from '@/shared/utils/sound';
+import { DEFAULT_MUSIC_VOLUME } from '@/shared/utils/music';
 import { DEFAULT_HEARTS, STARTING_BEANS } from '../constants';
 import type { FocusLogEntry } from '../types';
 
@@ -75,7 +85,10 @@ export function createV5Slices(
 
     // v7 PDF Study Cards, Grid Build Mode, Clinical PGD & Order Quiz slices
     pdfStudyCards: [] as PdfStudyCard[],
-    placedGridDecor: [] as PlacedGridDecor[],
+    ownedSeatingCounts: { seating_bistro: 2 } as Partial<
+      Record<SeatingDecorItemId, number>
+    >,
+    placedGridDecor: createStarterOutdoorTables(),
     clinicalVitals: [] as ClinicalVitalLog[],
     medicationLogs: [] as MedicationLog[],
     clinicalLanguage: 'en' as ClinicalLanguage,
@@ -138,6 +151,10 @@ export function createFreshDataState() {
     dayCycleMode: 'auto' as DayCycleMode,
     cycleHour: getInitialCycleHour(),
     soundEnabled: true,
+    sfxVolume: DEFAULT_SFX_VOLUME,
+    ambienceVolume: DEFAULT_AMBIENCE_VOLUME,
+    musicEnabled: true,
+    musicVolume: DEFAULT_MUSIC_VOLUME,
     hasStarted: false,
     activeOrderId: null as string | null,
     calendarEvents: [] as CalendarEvent[],

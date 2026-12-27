@@ -8,6 +8,7 @@ import {
   FlaskConical,
   Home,
   Moon,
+  Music,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -49,10 +50,18 @@ export function OptionsModal({
 }: OptionsModalProps) {
   const profile = useSteepStore((s) => s.profile);
   const soundEnabled = useSteepStore((s) => s.soundEnabled);
+  const sfxVolume = useSteepStore((s) => s.sfxVolume);
+  const ambienceVolume = useSteepStore((s) => s.ambienceVolume);
+  const musicEnabled = useSteepStore((s) => s.musicEnabled);
+  const musicVolume = useSteepStore((s) => s.musicVolume);
   const ambienceMode = useSteepStore((s) => s.ambienceMode);
   const geminiApiKey = useSteepStore((s) => s.geminiApiKey);
   const setPlayerName = useSteepStore((s) => s.setPlayerName);
   const toggleSound = useSteepStore((s) => s.toggleSound);
+  const setSfxVolume = useSteepStore((s) => s.setSfxVolume);
+  const setAmbienceVolume = useSteepStore((s) => s.setAmbienceVolume);
+  const toggleMusic = useSteepStore((s) => s.toggleMusic);
+  const setMusicVolume = useSteepStore((s) => s.setMusicVolume);
   const setAmbienceMode = useSteepStore((s) => s.setAmbienceMode);
   const setGeminiApiKey = useSteepStore((s) => s.setGeminiApiKey);
   const exportBackupJson = useSteepStore((s) => s.exportBackupJson);
@@ -116,39 +125,112 @@ export function OptionsModal({
           />
         </div>
 
-        {/* Sound Toggle */}
-        <div className="ac-card flex items-center justify-between gap-3 p-3.5">
-          <div>
-            <div className="text-xs font-extrabold text-[#4A3525]">
-              Cozy Sound Effects
+        {/* Background Music Toggle & Volume */}
+        <div className="ac-card space-y-2.5 p-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#4A3525]">
+                <Music className="h-3.5 w-3.5 text-[#D47452]" />
+                <span>Background Music</span>
+              </div>
+              <p className="mt-0.5 text-[11px] font-semibold text-[#7D6452]">
+                Pastoral acoustic loops synced to time of day &amp; Café Lobby.
+              </p>
             </div>
-            <p className="mt-0.5 text-[11px] font-semibold text-[#7D6452]">
-              Soft pours, chimes, room bells, and wooden tap feedback.
-            </p>
+            <button
+              type="button"
+              role="switch"
+              aria-label="Background Music"
+              aria-checked={musicEnabled}
+              onClick={() => toggleMusic()}
+              className={`relative h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-[#4A3525] transition-colors ${
+                musicEnabled ? 'bg-[#6FB07B]' : 'bg-[#E2D7C5]'
+              }`}
+            >
+              <span
+                className={`block h-5 w-5 rounded-full border-2 border-[#4A3525] bg-[#FFFDF7] transition-transform ${
+                  musicEnabled ? 'translate-x-5' : 'translate-x-0.5'
+                }`}
+              />
+            </button>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-label="Cozy Sound Effects"
-            aria-checked={soundEnabled}
-            onClick={() => toggleSound()}
-            className={`relative h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-[#4A3525] transition-colors ${
-              soundEnabled ? 'bg-[#6FB07B]' : 'bg-[#E2D7C5]'
-            }`}
-          >
-            <span
-              className={`block h-5 w-5 rounded-full border-2 border-[#4A3525] bg-[#FFFDF7] transition-transform ${
-                soundEnabled ? 'translate-x-5' : 'translate-x-0.5'
+          <div className="flex items-center gap-2.5">
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(musicVolume * 100)}
+              onChange={(e) => setMusicVolume(Number(e.target.value) / 100)}
+              aria-label="Music volume"
+              className={`h-2 w-full cursor-pointer accent-[#6FB07B] ${
+                musicEnabled ? '' : 'opacity-45'
               }`}
             />
-          </button>
+            <span className="w-9 shrink-0 text-right text-xs font-black text-[#4A3525] tabular-nums">
+              {Math.round(musicVolume * 100)}%
+            </span>
+          </div>
+          <p className="text-[10.5px] font-semibold text-[#7D6452]">
+            CC0 1.0 tracks by Écrivain, cynicmusic &amp; Kistol via OpenGameArt
+            (see <code>.licenses/ASSETS.md</code>).
+          </p>
         </div>
 
-        {/* 100% Offline Cozy Ambience Selector */}
-        <div className="ac-card space-y-2 p-3.5">
+        {/* Sound Toggle & SFX Volume */}
+        <div className="ac-card space-y-2.5 p-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-extrabold text-[#4A3525]">
+                Cozy Sound Effects
+              </div>
+              <p className="mt-0.5 text-[11px] font-semibold text-[#7D6452]">
+                Soft pours, chimes, room bells, footsteps, and wooden tap feedback.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-label="Cozy Sound Effects"
+              aria-checked={soundEnabled}
+              onClick={() => toggleSound()}
+              className={`relative h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-[#4A3525] transition-colors ${
+                soundEnabled ? 'bg-[#6FB07B]' : 'bg-[#E2D7C5]'
+              }`}
+            >
+              <span
+                className={`block h-5 w-5 rounded-full border-2 border-[#4A3525] bg-[#FFFDF7] transition-transform ${
+                  soundEnabled ? 'translate-x-5' : 'translate-x-0.5'
+                }`}
+              />
+            </button>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(sfxVolume * 100)}
+              onChange={(e) => setSfxVolume(Number(e.target.value) / 100)}
+              onPointerUp={() => playTapSound(soundEnabled)}
+              onKeyUp={() => playTapSound(soundEnabled)}
+              aria-label="SFX volume"
+              className={`h-2 w-full cursor-pointer accent-[#6FB07B] ${
+                soundEnabled ? '' : 'opacity-45'
+              }`}
+            />
+            <span className="w-9 shrink-0 text-right text-xs font-black text-[#4A3525] tabular-nums">
+              {Math.round(sfxVolume * 100)}%
+            </span>
+          </div>
+        </div>
+
+        {/* 100% Offline Cozy Ambience Selector & Volume */}
+        <div className="ac-card space-y-2.5 p-3.5">
           <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#4A3525]">
             <Volume2 className="h-3.5 w-3.5 text-[#5B6FA8]" />
-            <span>Cozy Ambience (100% Offline Web Audio)</span>
+            <span>Cozy Ambience (100% Offline)</span>
           </div>
           <div className="grid grid-cols-2 gap-2">
             {AMBIENCE_OPTIONS.map((opt) => {
@@ -172,6 +254,26 @@ export function OptionsModal({
                 </button>
               );
             })}
+          </div>
+          <div className="flex items-center gap-2.5">
+            <span className="text-[11px] font-extrabold text-[#7D6452]">
+              Ambience
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(ambienceVolume * 100)}
+              onChange={(e) => setAmbienceVolume(Number(e.target.value) / 100)}
+              aria-label="Ambience volume"
+              className={`h-2 w-full cursor-pointer accent-[#5B6FA8] ${
+                soundEnabled ? '' : 'opacity-45'
+              }`}
+            />
+            <span className="w-9 shrink-0 text-right text-xs font-black text-[#4A3525] tabular-nums">
+              {Math.round(ambienceVolume * 100)}%
+            </span>
           </div>
         </div>
 

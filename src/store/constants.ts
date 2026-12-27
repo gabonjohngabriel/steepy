@@ -18,14 +18,53 @@ import {
   getUnlockedRecipesForLevel,
   type CafeFlowState,
 } from '@/features/cafe/engine';
+import {
+  DEFAULT_TABLE_FINISH_ID,
+  INDOOR_LOBBY_SEAT_INDEX,
+  TABLE_FINISH_PRESETS,
+  isSeatingDecorId,
+} from '@/features/decor/engine';
+import type {
+  PlacedGridDecor,
+  SeatingDecorItemId,
+  TableFinishId,
+} from '@/features/decor/types';
 import type { SteepStoreState } from './types';
+import {
+  DEFAULT_MUSIC_VOLUME,
+  normalizeMusicVolume,
+} from '@/shared/utils/music';
+import {
+  DEFAULT_AMBIENCE_VOLUME,
+  DEFAULT_SFX_VOLUME,
+  clampVolume01,
+} from '@/shared/utils/sound';
+
+export {
+  DEFAULT_MUSIC_VOLUME,
+  normalizeMusicVolume,
+  DEFAULT_SFX_VOLUME,
+  DEFAULT_AMBIENCE_VOLUME,
+};
+
+export function normalizeSfxVolume(value: unknown): number {
+  return typeof value === 'number'
+    ? clampVolume01(value, DEFAULT_SFX_VOLUME)
+    : DEFAULT_SFX_VOLUME;
+}
+
+export function normalizeAmbienceVolume(value: unknown): number {
+  return typeof value === 'number'
+    ? clampVolume01(value, DEFAULT_AMBIENCE_VOLUME)
+    : DEFAULT_AMBIENCE_VOLUME;
+}
 
 export const STEEP_STORAGE_KEY = 'steep_and_pause_v6';
 export const LEGACY_V5_STORAGE_KEY = 'steep_and_pause_v5';
 export const LEGACY_V4_STORAGE_KEY = 'steep_and_pause_v4';
 export const LEGACY_V3_STORAGE_KEY = 'steep_and_pause_v3';
 export const LEGACY_V2_STORAGE_KEY = 'steep_and_pause_v2';
-export const STORE_VERSION = 9;
+export const STORE_VERSION = 10;
 
 export const STARTING_BEANS = 40;
 export const MIN_SIP_MINUTES = 10;
@@ -222,6 +261,75 @@ export function sanitizeModuleQuestionsMap(
     result[key] = cleaned;
   }
   return result;
+}
+
+const VALID_TABLE_FINISH_IDS = new Set<string>(
+  TABLE_FINISH_PRESETS.map((p) => p.id)
+);
+
+export function sanitizeOwnedSeatingCounts(
+  raw: unknown,
+  fallback: Partial<Record<SeatingDecorItemId, number>> = {}
+): Partial<Record<SeatingDecorItemId, number>> {
+  if (!raw || typeof raw !== 'object') {
+    return { ...fallback };
+  }
+  const result: Partial<Record<SeatingDecorItemId, number>> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isSeatingDecorId(key)) continue;
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+      result[key] = Math.floor(value);
+    }
+  }
+  return result;
+}
+
+export function sanitizePlacedSeatingEntries(
+  entries: readonly PlacedGridDecor[]
+): PlacedGridDecor[] {
+  const usedSeatIndices = new Set<number>([INDOOR_LOBBY_SEAT_INDEX]);
+  const sanitized: PlacedGridDecor[] = [];
+
+  for (const entry of entries) {
+    if (!isSeatingDecorId(entry.decorId)) {
+      sanitized.push(entry);
+      continue;
+    }
+
+    let seatIndex: number;
+    if (
+      typeof entry.seatIndex === 'number' &&
+      Number.isInteger(entry.seatIndex) &&
+      entry.seatIndex >= 0 &&
+      entry.seatIndex !== INDOOR_LOBBY_SEAT_INDEX &&
+      !usedSeatIndices.has(entry.seatIndex)
+    ) {
+      seatIndex = entry.seatIndex;
+    } else {
+      let candidate = 0;
+      while (
+        candidate === INDOOR_LOBBY_SEAT_INDEX ||
+        usedSeatIndices.has(candidate)
+      ) {
+        candidate += 1;
+      }
+      seatIndex = candidate;
+    }
+    usedSeatIndices.add(seatIndex);
+
+    const finishId: TableFinishId =
+      entry.finishId && VALID_TABLE_FINISH_IDS.has(entry.finishId)
+        ? entry.finishId
+        : DEFAULT_TABLE_FINISH_ID;
+
+    sanitized.push({
+      ...entry,
+      seatIndex,
+      finishId,
+    });
+  }
+
+  return sanitized;
 }
 
 export function pickCustomer(

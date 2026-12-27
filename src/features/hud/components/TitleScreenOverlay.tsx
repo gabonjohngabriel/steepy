@@ -1,5 +1,7 @@
 import { motion } from 'framer-motion';
+import { Music, VolumeX } from 'lucide-react';
 import { playTapSound } from '@/shared/utils/sound';
+import { unlockBackgroundMusic } from '@/shared/utils/music';
 import { useSteepStore } from '@/store/useSteepStore';
 import {
   BeanIcon,
@@ -25,6 +27,8 @@ export function TitleScreenOverlay({
   onChangePlayerName,
 }: TitleScreenOverlayProps) {
   const soundEnabled = useSteepStore((s) => s.soundEnabled);
+  const musicEnabled = useSteepStore((s) => s.musicEnabled);
+  const toggleMusic = useSteepStore((s) => s.toggleMusic);
   const storeName = useSteepStore((s) => s.profile.name);
   const updateProfile = useSteepStore((s) => s.updateProfile);
 
@@ -52,6 +56,33 @@ export function TitleScreenOverlay({
       role="dialog"
       aria-label="Steepy Title Screen"
     >
+      {/* Subtle floating top-right Background Music mute toggle */}
+      <button
+        type="button"
+        onClick={() => {
+          playTapSound(soundEnabled);
+          if (!musicEnabled) unlockBackgroundMusic();
+          toggleMusic();
+        }}
+        aria-label={
+          musicEnabled ? 'Mute background music' : 'Unmute background music'
+        }
+        title={
+          musicEnabled ? 'Mute background music' : 'Unmute background music'
+        }
+        className={`ac-pill-btn fixed top-4 right-4 z-40 flex h-9 w-9 cursor-pointer items-center justify-center sm:top-5 sm:right-6 ${
+          musicEnabled
+            ? 'bg-[#FFFBF0]/95 text-[#4A3525] hover:bg-[#FFF1B8]'
+            : 'bg-[#F7EFE0]/90 text-[#8D6E63] hover:bg-[#FFF1B8]'
+        }`}
+      >
+        {musicEnabled ? (
+          <Music className="h-4 w-4" strokeWidth={2.5} />
+        ) : (
+          <VolumeX className="h-4 w-4 text-[#C96778]" strokeWidth={2.5} />
+        )}
+      </button>
+
       {/* Top Scalloped Cloud Hero Card with Painted Nano Banana Crest */}
       <motion.div
         initial={{ opacity: 0, y: -16, scale: 0.95 }}

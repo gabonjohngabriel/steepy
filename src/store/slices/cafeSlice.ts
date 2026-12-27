@@ -1,14 +1,22 @@
 import type { StateCreator } from 'zustand';
 import type { SteepStoreState } from '../types';
-import type { PlacedGridDecor } from '@/features/decor/types';
+import type { AnchorSlotId, PlacedGridDecor } from '@/features/decor/types';
 import {
+  DEFAULT_TABLE_FINISH_ID,
+  MAX_CUSTOMER_SEATS,
+  allocateNextSeatIndex,
   canPlaceGridDecorDynamic,
+  countOwnedSeatingTotal,
   degToGridRotation,
+  getActiveSeatIndices,
   getDecorById,
   getDecorRotationDeg,
+  getPlacedSeatingEntries,
   isDecorAllowedAtAnchor,
+  isSeatingDecorId,
 } from '@/features/decor/engine';
 import {
+  DEFAULT_ORDER_QUIZ_CHANCE,
   computeCafeLevel,
   createInitialCafeFlowState,
   deliverCupToGuest,
@@ -20,11 +28,10 @@ import {
   stepShiftSimulation,
   takeGuestOrder as takeGuestOrderInFlow,
 } from '@/features/cafe/engine';
+import { extractAllQuizQuestions } from '@/features/study/engine';
 import { sendCafeGuestToHotel } from '@/features/hotel/engine';
-import { getCafePlotSpec } from '@/features/world3d/engine';
 import type { CarryingCupState } from '@/features/cafe/types';
 import type { KitchenState } from '@/features/kitchen/types';
-import type { AnchorSlotId } from '@/features/decor/types';
 import { finalizeShiftState, makeId, pickCustomer } from '../constants';
 
 export const createCafeSlice: StateCreator<
@@ -35,6 +42,9 @@ export const createCafeSlice: StateCreator<
 > = (set, get) => ({
       startCafeShift: (mode) => {
         const state = get();
+        const availableTableIndices = getActiveSeatIndices(
+          state.placedGridDecor
+        );
         const initial = createInitialCafeFlowState(
           mode,
           state.unlockedRecipeIds,
@@ -43,6 +53,7 @@ export const createCafeSlice: StateCreator<
         const withFirstGuest = spawnGuestAtBottom(initial, {
           nowMs: Date.now(),
           linkedTaskEventId: state.customerEventId ?? undefined,
+          availableTableIndices,
         });
         set({
           cafeFlow: withFirstGuest,
@@ -60,13 +71,19 @@ export const createCafeSlice: StateCreator<
         const dirtyTableIndices = state.kitchen.dirtyTables.map(
           (d) => d.tableIndex
         );
-        const maxTables = getCafePlotSpec(state.cafePlotTier).tableCount;
+        const availableTableIndices = getActiveSeatIndices(
+          state.placedGridDecor
+        );
+        const hasQuizMaterial =
+          Object.values(state.moduleQuestions).some((qs) => qs.length > 0) ||
+          extractAllQuizQuestions(state.studyNotes, state.taskOrders).length > 0;
         const nextFlow = stepShiftSimulation(state.cafeFlow, deltaSec, {
           paused,
           nowMs: Date.now(),
-          autoOrderOnSeat: true,
+          autoOrderOnSeat: !hasQuizMaterial,
+          orderQuizChance: hasQuizMaterial ? DEFAULT_ORDER_QUIZ_CHANCE : 0,
           dirtyTableIndices,
-          maxTables,
+          availableTableIndices,
         });
         if (nextFlow === state.cafeFlow) return;
 
@@ -297,7 +314,55 @@ export const createCafeSlice: StateCreator<
 
       demoGrantBeans: (amount) => get().addDemoBeans(amount),
 
+      buySeating: (decorId) => {
+        const state = get();
+        const totalOwned = countOwnedSeatingTotal(state.ownedSeatingCounts);
+        if (!isSeatingDecorId(decorId)) {
+          return {
+            ok: false,
+            ownedCount: 0,
+            totalOwnedSeats: 1 + totalOwned,
+            reason: 'Unknown seating item',
+          };
+        }
+        const currentOwned = state.ownedSeatingCounts[decorId] ?? 0;
+        if (1 + totalOwned >= MAX_CUSTOMER_SEATS) {
+          return {
+            ok: false,
+            ownedCount: currentOwned,
+            totalOwnedSeats: 1 + totalOwned,
+            reason: 'Max 16 seats reached',
+          };
+        }
+        const item = getDecorById(decorId);
+        if (!item || state.beans < item.cost) {
+          return {
+            ok: false,
+            ownedCount: currentOwned,
+            totalOwnedSeats: 1 + totalOwned,
+            reason: item ? `Need ${item.cost} Beans` : 'Unknown seating item',
+          };
+        }
+
+        const nextCount = currentOwned + 1;
+        set({
+          beans: state.beans - item.cost,
+          ownedSeatingCounts: {
+            ...state.ownedSeatingCounts,
+            [decorId]: nextCount,
+          },
+        });
+        return {
+          ok: true,
+          ownedCount: nextCount,
+          totalOwnedSeats: 1 + totalOwned + 1,
+        };
+      },
+
       buyDecor: (decorId) => {
+        if (isSeatingDecorId(decorId)) {
+          return get().buySeating(decorId).ok;
+        }
         const state = get();
         if (state.ownedDecorIds.includes(decorId)) return false;
         const item = getDecorById(decorId);
@@ -354,6 +419,7 @@ export const createCafeSlice: StateCreator<
         }),
 
       placeDecorOnGrid: (decorId, col, row, rotation, rotationDeg) => {
+        const state = get();
         const resolvedDeg = getDecorRotationDeg(rotation, rotationDeg);
         const resolvedRot = degToGridRotation(resolvedDeg);
         const entry: PlacedGridDecor = {
@@ -363,15 +429,36 @@ export const createCafeSlice: StateCreator<
           row,
           rotation: resolvedRot,
           rotationDeg: resolvedDeg,
+          ...(isSeatingDecorId(decorId)
+            ? {
+                seatIndex: allocateNextSeatIndex(state.placedGridDecor),
+                finishId: DEFAULT_TABLE_FINISH_ID,
+              }
+            : {}),
         };
-        set((state) => ({
+        set({
           placedGridDecor: [...state.placedGridDecor, entry],
-        }));
+        });
         return entry;
       },
 
       placeGridDecor: (decorId, col, row, rotation, rotationDeg) => {
         const state = get();
+        if (isSeatingDecorId(decorId)) {
+          const placedOfType = state.placedGridDecor.filter(
+            (e) => e.decorId === decorId
+          ).length;
+          const ownedOfType = state.ownedSeatingCounts[decorId] ?? 0;
+          if (placedOfType >= ownedOfType) {
+            return { ok: false, reason: 'No unplaced stock left' };
+          }
+          const placedSeatingCount = getPlacedSeatingEntries(
+            state.placedGridDecor
+          ).length;
+          if (1 + placedSeatingCount >= MAX_CUSTOMER_SEATS) {
+            return { ok: false, reason: 'Max 16 seats reached' };
+          }
+        }
         const check = canPlaceGridDecorDynamic(
           decorId,
           { col, row },
@@ -393,14 +480,145 @@ export const createCafeSlice: StateCreator<
         return { ok: true, entry };
       },
 
-      removeGridDecor: (id) =>
-        set((state) => ({
-          placedGridDecor: state.placedGridDecor.filter((d) => d.id !== id),
-        })),
-
-      clearGridDecor: () =>
+      moveGridDecor: (id, col, row, rotation, rotationDeg) => {
+        const state = get();
+        const existing = state.placedGridDecor.find((e) => e.id === id);
+        if (!existing) {
+          return { ok: false, reason: 'Item not found' };
+        }
+        const check = canPlaceGridDecorDynamic(
+          existing.decorId,
+          { col, row },
+          rotation,
+          state.placedGridDecor,
+          state.cafePlotTier,
+          rotationDeg,
+          id
+        );
+        if (!check.ok) {
+          return { ok: false, reason: check.reason };
+        }
+        const resolvedDeg = getDecorRotationDeg(rotation, rotationDeg);
+        const resolvedRot = degToGridRotation(resolvedDeg);
+        const updated: PlacedGridDecor = {
+          ...existing,
+          col,
+          row,
+          rotation: resolvedRot,
+          rotationDeg: resolvedDeg,
+        };
         set({
-          placedGridDecor: [],
-          placedDecor: {},
-        }),
+          placedGridDecor: state.placedGridDecor.map((e) =>
+            e.id === id ? updated : e
+          ),
+        });
+        return { ok: true, entry: updated };
+      },
+
+      setGridDecorFinish: (id, finishId) => {
+        const state = get();
+        const existing = state.placedGridDecor.find((e) => e.id === id);
+        if (!existing || !isSeatingDecorId(existing.decorId)) {
+          return false;
+        }
+        set({
+          placedGridDecor: state.placedGridDecor.map((e) =>
+            e.id === id ? { ...e, finishId } : e
+          ),
+        });
+        return true;
+      },
+
+      removeGridDecor: (id) => {
+        const state = get();
+        const entry = state.placedGridDecor.find((e) => e.id === id);
+        if (!entry) {
+          return { ok: false, reason: 'Item not found' };
+        }
+        const isSeating =
+          isSeatingDecorId(entry.decorId) && entry.seatIndex !== undefined;
+        if (
+          isSeating &&
+          state.cafeFlow.guests.some((g) => g.tableIndex === entry.seatIndex)
+        ) {
+          return { ok: false, reason: 'A guest is currently using this table!' };
+        }
+        const anchorKey = `cafe_table_top_${id}` as AnchorSlotId;
+        const nextPlacedDecor = { ...state.placedDecor };
+        delete nextPlacedDecor[anchorKey];
+
+        const nextDirtyTables = isSeating
+          ? state.kitchen.dirtyTables.filter(
+              (d) => d.tableIndex !== entry.seatIndex
+            )
+          : state.kitchen.dirtyTables;
+
+        set({
+          placedGridDecor: state.placedGridDecor.filter((d) => d.id !== id),
+          placedDecor: nextPlacedDecor,
+          ...(isSeating
+            ? {
+                kitchen: {
+                  ...state.kitchen,
+                  dirtyTables: nextDirtyTables,
+                },
+              }
+            : {}),
+        });
+        return { ok: true };
+      },
+
+      clearGridDecor: () => {
+        const state = get();
+        const occupiedSeatIndices = new Set<number>(
+          state.cafeFlow.guests.map((g) => g.tableIndex)
+        );
+        const kept = state.placedGridDecor.filter(
+          (e) =>
+            isSeatingDecorId(e.decorId) &&
+            e.seatIndex !== undefined &&
+            occupiedSeatIndices.has(e.seatIndex)
+        );
+        const keptIds = new Set(kept.map((e) => e.id));
+        const removedCount = state.placedGridDecor.length - kept.length;
+        const removedSeatIndices = new Set<number>();
+        for (const entry of state.placedGridDecor) {
+          if (
+            !keptIds.has(entry.id) &&
+            isSeatingDecorId(entry.decorId) &&
+            entry.seatIndex !== undefined
+          ) {
+            removedSeatIndices.add(entry.seatIndex);
+          }
+        }
+
+        const nextPlacedDecor: Partial<Record<AnchorSlotId, typeof state.placedDecor[AnchorSlotId]>> = {};
+        for (const keptEntry of kept) {
+          const anchorKey = `cafe_table_top_${keptEntry.id}` as AnchorSlotId;
+          if (state.placedDecor[anchorKey]) {
+            nextPlacedDecor[anchorKey] = state.placedDecor[anchorKey];
+          }
+        }
+
+        const nextDirtyTables =
+          removedSeatIndices.size > 0
+            ? state.kitchen.dirtyTables.filter(
+                (d) => !removedSeatIndices.has(d.tableIndex)
+              )
+            : state.kitchen.dirtyTables;
+
+        set({
+          placedGridDecor: kept,
+          placedDecor: nextPlacedDecor,
+          ...(removedSeatIndices.size > 0
+            ? {
+                kitchen: {
+                  ...state.kitchen,
+                  dirtyTables: nextDirtyTables,
+                },
+              }
+            : {}),
+        });
+        return { removedCount, keptOccupiedCount: kept.length };
+      },
 });

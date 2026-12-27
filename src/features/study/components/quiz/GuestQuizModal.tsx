@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { BookOpen, RotateCcw, Sparkles } from 'lucide-react';
 import { checkQuizAnswer } from '../../engine/noteQuizEngine';
-import { playQuizSuccess, playTapSound } from '@/shared/utils/sound';
+import { playQuizSuccess, playSoftError, playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '@/store/useSteepStore';
 import type { NoteQuizQuestion } from '../../types/study.types';
 import type { DrinkBaseId, VisitorId } from '@/shared/types';
@@ -126,7 +126,7 @@ export function GuestQuizModal({
       playQuizSuccess(soundEnabled);
       setOutcome('correct');
     } else {
-      playTapSound(soundEnabled);
+      playSoftError(soundEnabled);
       setOutcome('review');
     }
   };
@@ -134,7 +134,7 @@ export function GuestQuizModal({
   const handlePeek = () => {
     if (!question || outcome !== 'pending') return;
     recordQuizAnswer(question.id, false);
-    playTapSound(soundEnabled);
+    playSoftError(soundEnabled);
     setOutcome('review');
   };
 

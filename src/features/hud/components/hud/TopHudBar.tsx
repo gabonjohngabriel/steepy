@@ -11,7 +11,13 @@ import {
 } from 'lucide-react';
 import type { DayNightSample } from '@/shared/utils/dayNightCycle';
 import type { DayCycleMode } from '@/shared/types';
-import { playTapSound, type AmbienceMode } from '@/shared/utils/sound';
+import {
+  DEFAULT_AMBIENCE_VOLUME,
+  DEFAULT_SFX_VOLUME,
+  playTapSound,
+  type AmbienceMode,
+} from '@/shared/utils/sound';
+import { DEFAULT_MUSIC_VOLUME, type MusicMood } from '@/shared/utils/music';
 import { FIGMA_ASSETS, FIGMA_COLORS, FIGMA_SHADOWS } from '@/shared/ui/figmaTokens';
 import {
   BeanIcon,
@@ -43,6 +49,11 @@ export interface TopHudBarProps {
   calmBarClass: string;
   calmIsLow: boolean;
   soundEnabled: boolean;
+  sfxVolume?: number;
+  ambienceVolume?: number;
+  musicEnabled?: boolean;
+  musicVolume?: number;
+  musicMood?: MusicMood;
   ambienceMode: AmbienceMode;
   studyNotesCount: number;
   unreadNotificationsCount: number;
@@ -53,6 +64,10 @@ export interface TopHudBarProps {
   onToggleCameraView: (mode: 'cafe' | 'tower') => void;
   onSetDayCycleMode: (mode: DayCycleMode) => void;
   onToggleSound: () => void;
+  onChangeSfxVolume?: (volume: number) => void;
+  onChangeAmbienceVolume?: (volume: number) => void;
+  onToggleMusic?: () => void;
+  onChangeMusicVolume?: (volume: number) => void;
   onSetAmbienceMode: (mode: AmbienceMode) => void;
   onOpenBreathe: () => void;
   onOpenNotifications?: () => void;
@@ -83,6 +98,11 @@ export function TopHudBar({
   calmBarClass,
   calmIsLow,
   soundEnabled,
+  sfxVolume = DEFAULT_SFX_VOLUME,
+  ambienceVolume = DEFAULT_AMBIENCE_VOLUME,
+  musicEnabled = true,
+  musicVolume = DEFAULT_MUSIC_VOLUME,
+  musicMood = 'day',
   ambienceMode,
   studyNotesCount,
   unreadNotificationsCount,
@@ -93,6 +113,10 @@ export function TopHudBar({
   onToggleCameraView,
   onSetDayCycleMode,
   onToggleSound,
+  onChangeSfxVolume,
+  onChangeAmbienceVolume,
+  onToggleMusic,
+  onChangeMusicVolume,
   onSetAmbienceMode,
   onOpenBreathe,
   onOpenNotifications,
@@ -463,6 +487,15 @@ export function TopHudBar({
             onSetDayCycleMode={onSetDayCycleMode}
             soundEnabled={soundEnabled}
             onToggleSound={onToggleSound}
+            sfxVolume={sfxVolume}
+            ambienceVolume={ambienceVolume}
+            onChangeSfxVolume={onChangeSfxVolume}
+            onChangeAmbienceVolume={onChangeAmbienceVolume}
+            musicEnabled={musicEnabled}
+            musicVolume={musicVolume}
+            musicMood={musicMood}
+            onToggleMusic={onToggleMusic}
+            onChangeMusicVolume={onChangeMusicVolume}
             ambienceMode={ambienceMode}
             onSetAmbienceMode={onSetAmbienceMode}
             studyNotesCount={studyNotesCount}

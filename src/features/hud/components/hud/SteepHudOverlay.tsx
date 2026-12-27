@@ -13,6 +13,7 @@ import {
 } from '@/features/hotel/engine';
 import { evaluateMilestones } from '@/features/wellness';
 import { playTapSound } from '@/shared/utils/sound';
+import { resolveMusicDirective } from '@/shared/utils/music';
 import { useSteepStore } from '@/store/useSteepStore';
 import { FIGMA_ASSETS } from '@/shared/ui/figmaTokens';
 import { HintPill } from '@/shared/ui/HintPill';
@@ -43,8 +44,9 @@ export function SteepHudOverlay({
   onOpenCertification,
   onTriggerScholarQuiz,
   onOpenClinical,
+  onSwitchCafeMode,
   comboStreak = 0,
-  leftRailKitchenSlot,
+  topCenterKitchenSlot,
 }: SteepHudOverlayProps) {
   const effectiveView = activeView ?? cameraViewMode;
   const beans = useSteepStore((s) => s.beans);
@@ -71,10 +73,18 @@ export function SteepHudOverlay({
   const dayCycleMode = useSteepStore((s) => s.dayCycleMode);
   const cycleHour = useSteepStore((s) => s.cycleHour);
   const soundEnabled = useSteepStore((s) => s.soundEnabled);
+  const sfxVolume = useSteepStore((s) => s.sfxVolume);
+  const ambienceVolume = useSteepStore((s) => s.ambienceVolume);
+  const musicEnabled = useSteepStore((s) => s.musicEnabled);
+  const musicVolume = useSteepStore((s) => s.musicVolume);
   const ambienceMode = useSteepStore((s) => s.ambienceMode);
 
   const setDayCycleMode = useSteepStore((s) => s.setDayCycleMode);
   const toggleSound = useSteepStore((s) => s.toggleSound);
+  const setSfxVolume = useSteepStore((s) => s.setSfxVolume);
+  const setAmbienceVolume = useSteepStore((s) => s.setAmbienceVolume);
+  const toggleMusic = useSteepStore((s) => s.toggleMusic);
+  const setMusicVolume = useSteepStore((s) => s.setMusicVolume);
   const setAmbienceMode = useSteepStore((s) => s.setAmbienceMode);
   const renameHotel = useSteepStore((s) => s.renameHotel);
 
@@ -166,6 +176,18 @@ export function SteepHudOverlay({
     () => sampleDayNightLighting(cycleHour),
     [cycleHour]
   );
+  const musicMood = useMemo(
+    () =>
+      resolveMusicDirective({
+        phase: cycleSample.phase,
+        activeView: effectiveView,
+        cafeMode: cafeFlow.mode,
+        isBedtimeLocked: false,
+        isBreathingOpen: false,
+        isEveningWindDown: false,
+      }).mood,
+    [cycleSample.phase, effectiveView, cafeFlow.mode]
+  );
   const cycleClock = formatCycleClock(cycleHour);
   const cycleProgressPct = Math.max(
     0,
@@ -178,8 +200,16 @@ export function SteepHudOverlay({
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex flex-col p-2.5 sm:p-3.5">
-      {/* Top-center HintPill directly under the top HUD bar */}
-      <HintPill message={owlToast} onDone={onDismissOwlToast} />
+      {/* Top-center HintPill directly under the top HUD bar (or Hands bar) */}
+      <HintPill
+        message={owlToast}
+        onDone={onDismissOwlToast}
+        topOffsetClass={
+          effectiveView === 'cafe' && topCenterKitchenSlot
+            ? 'top-[122px]'
+            : 'top-[72px]'
+        }
+      />
 
       {/* Collision-free single-row 3-zone Top HUD */}
       <TopHudBar
@@ -202,6 +232,11 @@ export function SteepHudOverlay({
         calmBarClass={calmStyle.bar}
         calmIsLow={calmIsLow}
         soundEnabled={soundEnabled}
+        sfxVolume={sfxVolume}
+        ambienceVolume={ambienceVolume}
+        musicEnabled={musicEnabled}
+        musicVolume={musicVolume}
+        musicMood={musicMood}
         ambienceMode={ambienceMode}
         studyNotesCount={studyNotes.length}
         unreadNotificationsCount={unreadNotificationsCount}
@@ -212,6 +247,10 @@ export function SteepHudOverlay({
         onToggleCameraView={onToggleCameraView}
         onSetDayCycleMode={setDayCycleMode}
         onToggleSound={toggleSound}
+        onChangeSfxVolume={setSfxVolume}
+        onChangeAmbienceVolume={setAmbienceVolume}
+        onToggleMusic={toggleMusic}
+        onChangeMusicVolume={setMusicVolume}
         onSetAmbienceMode={setAmbienceMode}
         onOpenBreathe={onOpenBreathe}
         onOpenNotifications={onOpenNotifications}
@@ -221,6 +260,13 @@ export function SteepHudOverlay({
         onOpenDemo={onOpenDemo}
         onOpenPhone={onOpenPhone}
       />
+
+      {/* Compact top-center Kitchen Hands HUD overlaid below primary view switcher so left rail never shifts */}
+      {effectiveView === 'cafe' && topCenterKitchenSlot && (
+        <div className="pointer-events-none absolute top-[58px] left-1/2 z-20 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 justify-center sm:top-[62px]">
+          {topCenterKitchenSlot}
+        </div>
+      )}
 
       {/* CAFÉ LEFT RAIL: cleanly stacked below top-left bar (bottom edge stays 100% open) */}
       {effectiveView === 'cafe' && (
@@ -251,6 +297,55 @@ export function SteepHudOverlay({
             </button>
           )}
 
+          {cafeFlow.mode !== 'idle' && onSwitchCafeMode && (
+            <div
+              role="group"
+              aria-label="Café shift mode"
+              className="cafe-pill pointer-events-auto grid w-full max-w-[236px] grid-cols-2 gap-1 bg-[#FFFBF0]/96 p-0.5"
+            >
+              {(
+                [
+                  {
+                    mode: 'relax',
+                    label: 'Relax',
+                    title:
+                      'Switch to Relax Mode (untimed calm shift — starts a fresh Relax shift)',
+                    activeClass:
+                      'border border-[#4A3525] bg-[#3E7E4D] text-[#FFFBF0] shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]',
+                  },
+                  {
+                    mode: 'review',
+                    label: 'Review 4:00',
+                    title:
+                      'Switch to Review Mode (4:00 timed shift with patience timers — starts a fresh Review shift)',
+                    activeClass:
+                      'border border-[#4A3525] bg-[#F6C453] text-[#4A3525] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]',
+                  },
+                ] as const
+              ).map(({ mode, label, title, activeClass }) => {
+                const isActive = cafeFlow.mode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={isActive}
+                    title={title}
+                    onClick={
+                      isActive ? undefined : tap(() => onSwitchCafeMode(mode))
+                    }
+                    className={`rounded-full px-2 py-1 text-[10.5px] leading-tight font-extrabold whitespace-nowrap transition-[background-color,color,transform] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#4A3525] active:scale-[0.97] ${
+                      isActive
+                        ? `cursor-default ${activeClass}`
+                        : 'cursor-pointer border border-transparent text-[#5E4738] hover:bg-[#F2E7D3] hover:text-[#4A3525]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <OrderStack
             guests={cafeFlow.guests}
             mode={cafeFlow.mode}
@@ -260,9 +355,6 @@ export function SteepHudOverlay({
             onOpenBrewGuest={onOpenBrewGuest}
             onTriggerScholarQuiz={onTriggerScholarQuiz}
           />
-
-          {/* Compact left-rail KitchenHandsPanel + contextual Pantry/Garnish drawer */}
-          {leftRailKitchenSlot}
 
           {/* Compact Sideline Hotel Pulse pill */}
           <button

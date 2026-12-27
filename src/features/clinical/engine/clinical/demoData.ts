@@ -267,9 +267,9 @@ export function buildJudgeDemoData(now: Date = new Date()): JudgeDemoBundle {
   };
 
   const placedGridDecor: PlacedGridDecor[] = [
-    { id: 'demo-grid-lantern', decorId: 'lantern_post', col: 4, row: 0, rotation: 0 },
-    { id: 'demo-grid-poinsettia', decorId: 'poinsettia', col: 3, row: 4, rotation: 0 },
-    { id: 'demo-grid-tea-sign', decorId: 'tea_sign', col: 9, row: 0, rotation: 0 },
+    { id: 'demo-grid-lantern', decorId: 'lantern_post', col: 8, row: 0, rotation: 0 },
+    { id: 'demo-grid-poinsettia', decorId: 'poinsettia', col: 7, row: 4, rotation: 0 },
+    { id: 'demo-grid-tea-sign', decorId: 'tea_sign', col: 13, row: 0, rotation: 0 },
   ];
 
   const baseHotel = createInitialHotelState();

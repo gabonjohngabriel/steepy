@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
-import { playTapSound } from '../utils/sound';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { playModalClose, playModalOpen, playTapSound } from '../utils/sound';
 
 export interface ModalFrameProps {
   open: boolean;
@@ -21,6 +21,17 @@ export function ModalFrame({
   soundEnabled = true,
   children,
 }: ModalFrameProps) {
+  const prevOpenRef = useRef(open);
+
+  useEffect(() => {
+    if (prevOpenRef.current === open) return;
+    prevOpenRef.current = open;
+    if (open) {
+      playModalOpen(soundEnabled);
+    } else {
+      playModalClose(soundEnabled);
+    }
+  }, [open, soundEnabled]);
 
   useEffect(() => {
     if (!open) return;

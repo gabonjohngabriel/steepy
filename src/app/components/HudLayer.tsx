@@ -2,23 +2,22 @@ import { TitleScreenOverlay, SteepHudOverlay } from "@/features/hud";
 import {
     BuildModeBar,
     type BuildRotationMode,
+    type BuildToolMode,
     type DecorItemId,
+    type TableFinishId,
 } from "@/features/decor";
 import { HealthHubView, type HealthHubTab } from "@/features/clinical";
 import { KitchenHandsPanel } from "@/features/kitchen";
 import { HotelControlBar, type HotelToolMode } from "@/features/hotel";
 import {
-    getDrinkBaseMeta,
     type CafeFlowGuest,
     type CarryingCupState,
-    type DrinkModifierId,
 } from "@/features/cafe";
 import type {
     BuildableHotelRoomType,
     HotelState,
 } from "@/features/hotel/types";
 import type { KitchenState } from "@/features/kitchen/types";
-import type { DrinkBaseId } from "@/shared/types";
 import type { StationId } from "@/features/world3d/engine";
 import type { AppViewMode } from "../types";
 
@@ -31,8 +30,19 @@ export interface HudLayerProps {
     onOpenOptions: () => void;
     buildMode: boolean;
     selectedBuildDecorId: DecorItemId | null;
+    buildToolMode: BuildToolMode;
+    selectedPlacedId: string | null;
+    movingPlacedId: string | null;
     buildRotationDeg: number;
     buildRotationMode: BuildRotationMode;
+    onChangeBuildToolMode: (mode: BuildToolMode) => void;
+    onSelectPlacedId: (id: string | null) => void;
+    onToggleMoveSelected: () => void;
+    onRotateSelectedStep: (deltaDeg: number) => void;
+    onSetSelectedRotationDeg: (deg: number) => void;
+    onSetSelectedFinish: (finishId: TableFinishId) => void;
+    onStashSelected: () => void;
+    onClearGridWithToast: () => void;
     onToggleRotationMode: () => void;
     onChangeRotationDeg: (deg: number) => void;
     onRotateBuild: (direction?: 1 | -1) => void;
@@ -57,18 +67,18 @@ export interface HudLayerProps {
     onToggleCameraView: (mode: "cafe" | "tower") => void;
     onOpenNotifications: () => void;
     onOpenShortcuts: () => void;
+    onOpenPantryModal: () => void;
     onOpenGarnishModal: () => void;
     unreadNotificationsCount: number;
     onOpenCertification: () => void;
     onTriggerScholarQuiz: (guestId: string) => void;
     onOpenClinical: (tab?: "brief" | "vitals" | "evidence") => void;
+    onSwitchCafeMode?: (mode: "review" | "relax") => void;
     kitchen: KitchenState;
     cafeMode: "idle" | "review" | "relax";
     cafeGuests: readonly CafeFlowGuest[];
-    nearestKitchenStation: StationId | null;
     soundEnabled: boolean;
     hotel: HotelState;
-    pantryPickerPinned: boolean;
     carryingCup: CarryingCupState | null;
     showBedtimeOverlay: boolean;
     anyModalOpen: boolean;
@@ -81,8 +91,6 @@ export interface HudLayerProps {
     onOpenHealthBreathe: () => void;
     onGoToCafe: () => void;
     onTakeQuickQuizForEvent: (eventId: string) => void;
-    onPickBase: (base: DrinkBaseId) => void;
-    onToggleGarnish: (modifier: DrinkModifierId) => void;
     onClearTrash: () => void;
     onTogglePrepSlot: () => void;
     onInteractKettle: (idx: number) => void;
@@ -125,8 +133,19 @@ export function HudLayer(props: HudLayerProps) {
             ) : props.buildMode ? (
                 <BuildModeBar
                     selectedDecorId={props.selectedBuildDecorId}
+                    buildToolMode={props.buildToolMode}
+                    selectedPlacedId={props.selectedPlacedId}
+                    movingPlacedId={props.movingPlacedId}
                     buildRotationDeg={props.buildRotationDeg}
                     buildRotationMode={props.buildRotationMode}
+                    onChangeToolMode={props.onChangeBuildToolMode}
+                    onSelectPlacedId={props.onSelectPlacedId}
+                    onToggleMoveSelected={props.onToggleMoveSelected}
+                    onRotateSelectedStep={props.onRotateSelectedStep}
+                    onSetSelectedRotationDeg={props.onSetSelectedRotationDeg}
+                    onSetSelectedFinish={props.onSetSelectedFinish}
+                    onStashSelected={props.onStashSelected}
+                    onClearGridWithToast={props.onClearGridWithToast}
                     onToggleRotationMode={props.onToggleRotationMode}
                     onChangeRotationDeg={props.onChangeRotationDeg}
                     onRotate={props.onRotateBuild}
@@ -158,29 +177,20 @@ export function HudLayer(props: HudLayerProps) {
                     onOpenCertification={props.onOpenCertification}
                     onTriggerScholarQuiz={props.onTriggerScholarQuiz}
                     onOpenClinical={props.onOpenClinical}
+                    onSwitchCafeMode={props.onSwitchCafeMode}
                     comboStreak={props.kitchen.comboStreak}
-                    leftRailKitchenSlot={
+                    topCenterKitchenSlot={
                         showKitchenHands ? (
                             <KitchenHandsPanel
                                 kitchen={props.kitchen}
                                 activeGuests={props.cafeGuests}
-                                nearestStation={props.nearestKitchenStation}
                                 soundEnabled={props.soundEnabled}
                                 slotsPerFloor={props.hotel.slotsPerFloor}
-                                forceShowPantry={props.pantryPickerPinned}
                                 carryingCup={props.carryingCup}
                                 onDeliverCarrying={props.onClickSeatedGuest}
+                                onOpenPantryModal={props.onOpenPantryModal}
                                 onOpenGarnishModal={props.onOpenGarnishModal}
                                 visible
-                                onPickBase={(base: DrinkBaseId) => {
-                                    props.onPickBase(base);
-                                    const baseLabel =
-                                        getDrinkBaseMeta(base).label;
-                                    props.onSetOwlToast(
-                                        `Grabbed ${baseLabel} leaves — walk to an empty kettle!`,
-                                    );
-                                }}
-                                onToggleGarnish={props.onToggleGarnish}
                                 onClearTrash={props.onClearTrash}
                                 onTogglePrepSlot={props.onTogglePrepSlot}
                                 onInteractKettle={props.onInteractKettle}

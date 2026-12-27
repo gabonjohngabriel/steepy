@@ -12,12 +12,14 @@ export interface HintPillProps {
   message: string | null;
   onDone: () => void;
   durationMs?: number;
+  topOffsetClass?: string;
 }
 
 export function HintPill({
   message,
   onDone,
   durationMs = 4000,
+  topOffsetClass = 'top-[72px]',
 }: HintPillProps) {
   useEffect(() => {
     if (!message) return;
@@ -38,7 +40,7 @@ export function HintPill({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -6, scale: 0.96 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}
-          className="pointer-events-auto fixed top-[72px] left-1/2 z-30 w-max max-w-[min(520px,92vw)] -translate-x-1/2"
+          className={`pointer-events-auto fixed left-1/2 z-30 w-max max-w-[min(520px,92vw)] -translate-x-1/2 ${topOffsetClass}`}
         >
           <button
             type="button"

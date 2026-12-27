@@ -8,29 +8,27 @@ import {
 import type { KitchenState } from '../types/kitchen.types';
 import type { CarryingCupState } from '@/features/cafe';
 
-function renderPanel(opts: {
-  kitchen?: KitchenState;
-  slotsPerFloor?: number;
-  nearestStation?: string | null;
-  forceShowPantry?: boolean;
-  carryingCup?: CarryingCupState | null;
-  onPickBase?: ReturnType<typeof vi.fn>;
-  onToggleGarnish?: ReturnType<typeof vi.fn>;
-  onOpenGarnishModal?: ReturnType<typeof vi.fn>;
-  onDeliverCarrying?: ReturnType<typeof vi.fn>;
-  onClearTrash?: ReturnType<typeof vi.fn>;
-  onTogglePrepSlot?: ReturnType<typeof vi.fn>;
-  onInteractKettle?: ReturnType<typeof vi.fn>;
-  onWalkToStation?: ReturnType<typeof vi.fn>;
-} = {}) {
+function renderPanel(
+  opts: {
+    kitchen?: KitchenState;
+    slotsPerFloor?: number;
+    carryingCup?: CarryingCupState | null;
+    onOpenPantryModal?: ReturnType<typeof vi.fn>;
+    onOpenGarnishModal?: ReturnType<typeof vi.fn>;
+    onDeliverCarrying?: ReturnType<typeof vi.fn>;
+    onClearTrash?: ReturnType<typeof vi.fn>;
+    onTogglePrepSlot?: ReturnType<typeof vi.fn>;
+    onInteractKettle?: ReturnType<typeof vi.fn>;
+    onWalkToStation?: ReturnType<typeof vi.fn>;
+  } = {}
+) {
   const kitchen =
     opts.kitchen ??
     ensureKitchenKettlesForWing(
       createInitialKitchenState(),
       opts.slotsPerFloor ?? 3
     );
-  const onPickBase = opts.onPickBase ?? vi.fn();
-  const onToggleGarnish = opts.onToggleGarnish ?? vi.fn();
+  const onOpenPantryModal = opts.onOpenPantryModal;
   const onOpenGarnishModal = opts.onOpenGarnishModal ?? vi.fn();
   const onDeliverCarrying = opts.onDeliverCarrying ?? vi.fn();
 
@@ -38,13 +36,10 @@ function renderPanel(opts: {
     <KitchenHandsPanel
       kitchen={kitchen}
       activeGuests={[]}
-      nearestStation={opts.nearestStation ?? null}
       soundEnabled={false}
       slotsPerFloor={opts.slotsPerFloor}
-      forceShowPantry={opts.forceShowPantry}
       carryingCup={opts.carryingCup ?? null}
-      onPickBase={onPickBase}
-      onToggleGarnish={onToggleGarnish}
+      onOpenPantryModal={onOpenPantryModal}
       onOpenGarnishModal={onOpenGarnishModal}
       onDeliverCarrying={onDeliverCarrying}
       onClearTrash={opts.onClearTrash ?? vi.fn()}
@@ -55,25 +50,34 @@ function renderPanel(opts: {
   );
 
   return {
-    onPickBase,
-    onToggleGarnish,
+    onOpenPantryModal,
     onOpenGarnishModal,
     onDeliverCarrying,
   };
 }
 
-describe('KitchenHandsPanel', () => {
+describe('KitchenHandsPanel (compact top-center bar)', () => {
   afterEach(() => {
     cleanup();
   });
 
-  it('renders Hands Empty and walks to Pantry on click (no kettle strip)', () => {
+  it('renders Hands Empty and opens Pantry modal on click', () => {
+    const onOpenPantryModal = vi.fn();
     const onWalkToStation = vi.fn();
-    renderPanel({ onWalkToStation });
+    renderPanel({ onOpenPantryModal, onWalkToStation });
 
     expect(screen.getByText('Hands Empty')).toBeDefined();
     expect(screen.getByText('1. Pantry')).toBeDefined();
     expect(screen.queryByText('K1')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Hands Empty/i }));
+    expect(onOpenPantryModal).toHaveBeenCalledTimes(1);
+    expect(onWalkToStation).not.toHaveBeenCalled();
+  });
+
+  it('falls back to walking to Pantry when onOpenPantryModal is omitted', () => {
+    const onWalkToStation = vi.fn();
+    renderPanel({ onWalkToStation });
 
     fireEvent.click(screen.getByRole('button', { name: /Hands Empty/i }));
     expect(onWalkToStation).toHaveBeenCalledWith('pantry');
@@ -81,16 +85,30 @@ describe('KitchenHandsPanel', () => {
 
   it('renders raw tea leaves state and walks to first empty kettle', () => {
     const onInteractKettle = vi.fn();
+    const onClearTrash = vi.fn();
+    const onTogglePrepSlot = vi.fn();
     const kitchen = createInitialKitchenState();
     kitchen.held = { kind: 'raw_base', base: 'matcha' };
-    renderPanel({ kitchen, onInteractKettle });
+    renderPanel({
+      kitchen,
+      onInteractKettle,
+      onClearTrash,
+      onTogglePrepSlot,
+    });
 
     expect(screen.getByText('Matcha Leaves')).toBeDefined();
+    expect(screen.getByText('2. Load Kettle')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: /Matcha Leaves/i }));
     expect(onInteractKettle).toHaveBeenCalledWith(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Prep' }));
+    expect(onTogglePrepSlot).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toss' }));
+    expect(onClearTrash).toHaveBeenCalledTimes(1);
   });
 
-  it('renders steeped cup state with contextual Garnish button', () => {
+  it('renders steeped cup state with contextual Garnish button and no inline garnish drawer', () => {
     const kitchen = createInitialKitchenState();
     kitchen.held = {
       kind: 'cup',
@@ -104,6 +122,8 @@ describe('KitchenHandsPanel', () => {
 
     expect(screen.getByText('Chamomile Cup')).toBeDefined();
     expect(screen.getByText('Perfect!')).toBeDefined();
+    expect(screen.queryByLabelText('Garnish counter toppings')).toBeNull();
+    expect(screen.queryByLabelText('Pantry base picker')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Garnish' }));
     expect(onOpenGarnishModal).toHaveBeenCalledTimes(1);
   });
@@ -168,36 +188,5 @@ describe('KitchenHandsPanel', () => {
     expect(screen.getByLabelText('Wing cafe perk').textContent).toBe(
       '🥐 +25% Tips · Grand Bar'
     );
-  });
-
-  it('shows inline Pantry drawer only when at pantry and supports keys 1–6', () => {
-    renderPanel({ nearestStation: null });
-    expect(screen.queryByLabelText('Pantry base picker')).toBeNull();
-    cleanup();
-
-    const { onPickBase } = renderPanel({ nearestStation: 'pantry' });
-    expect(screen.getByLabelText('Pantry base picker')).toBeDefined();
-    fireEvent.keyDown(window, { key: '1' });
-    expect(onPickBase).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows inline Garnish drawer only at garnish counter with a cup and supports keys 1–6', () => {
-    const kitchen = createInitialKitchenState();
-    kitchen.held = {
-      kind: 'cup',
-      base: 'hibiscus',
-      steep01: 0.9,
-      steepStatus: 'perfect',
-      modifiers: [],
-      recipeId: null,
-    };
-    const { onToggleGarnish } = renderPanel({
-      kitchen,
-      nearestStation: 'garnish_counter',
-    });
-
-    expect(screen.getByLabelText('Garnish counter toppings')).toBeDefined();
-    fireEvent.keyDown(window, { key: '2' });
-    expect(onToggleGarnish).toHaveBeenCalledTimes(1);
   });
 });

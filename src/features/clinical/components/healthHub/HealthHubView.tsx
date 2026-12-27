@@ -60,6 +60,7 @@ import type {
   WearableProviderId,
 } from '../../types';
 import { FIGMA_COLORS } from '@/shared/ui/figmaTokens';
+import { EkonsultaLogoSvg } from '@/shared/ui/icons';
 import { KeybindPill } from '@/shared/ui/KeybindPill';
 
 import { COMFORT_OPTIONS, DIFFICULTY_TAGS, METRIC_META, type HealthHubTab, type VitalMetricId } from './healthHubMeta';
@@ -482,7 +483,7 @@ export function HealthHubView({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 10 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}
-          className="pointer-events-none fixed inset-0 z-20 flex flex-col items-center px-3 pt-16 pb-4 sm:px-6"
+          className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center px-3 py-16 sm:px-6"
         >
           {/* Semi-translucent warm scrim so the cozy 3D Café/Hotel gently breathes behind */}
           <div
@@ -490,7 +491,7 @@ export function HealthHubView({
             className="pointer-events-none fixed inset-0 -z-10 bg-[#FAF3E0]/58 backdrop-blur-[2.5px]"
           />
 
-          <div className="pointer-events-auto ac-panel flex max-h-[calc(100dvh-5.25rem)] w-full max-w-5xl flex-col overflow-hidden bg-[#FFFBF0]/96">
+          <div className="pointer-events-auto ac-panel flex h-[min(740px,calc(100dvh-8rem))] w-full max-w-5xl flex-col overflow-hidden bg-[#FFFBF0]/96">
             {/* Compact Header + 2-Screen Switcher (balanced 3-column grid so tabs sit dead-center) */}
             <div className="grid grid-cols-1 items-center gap-2 px-4 pt-3.5 pb-2.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:px-5">
               <div className="flex min-w-0 items-center gap-2.5 sm:justify-self-start">
@@ -596,7 +597,7 @@ export function HealthHubView({
             </div>
 
             {/* Scrollable Screen Body */}
-            <div className="flex-1 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4">
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4">
               {activeTab === 'today' ? (
                 <div className="space-y-3.5">
                   {/* Upcoming Exam / Burnout Anti-Stress Strip */}
@@ -1124,191 +1125,372 @@ export function HealthHubView({
                   </div>
                 </div>
               ) : (
-                /* ═══════════════ SCREEN 2: SHARE FOR VISIT (MY VITALS) ═══════════════ */
+                /* ═══════════════ SCREEN 2: SHARE FOR VISIT (FORMAL MEDICAL REPORT) ═══════════════ */
                 <div className="space-y-3.5">
-                  {/* Crisp Clinical Shareable Card */}
+                  {/* Interactive Chart Metric Selector (kept outside printable report sheet) */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-extrabold text-[#4A3525]">
+                      Select chart metric for report preview:
+                    </div>
+                    <div
+                      className="inline-flex rounded-full border border-slate-300 bg-white p-0.5 shadow-xs"
+                      role="group"
+                      aria-label="Vital metric"
+                    >
+                      {(
+                        [
+                          ['bp', 'Blood Pressure'],
+                          ['glucose', 'Glucose'],
+                          ['weight', 'Weight'],
+                        ] as const
+                      ).map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => {
+                            playTapSound(soundEnabled);
+                            setMetric(id);
+                          }}
+                          className={`cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                            metric === id
+                              ? 'bg-[#1E3A5F] text-white'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Formal Medical Clinic Report Sheet (also captured by Save PNG Card) */}
                   <div
                     ref={visitCardRef}
-                    className="rounded-3xl border-2 border-[#CBD5E1] bg-white p-4 text-slate-900 shadow-sm sm:p-5"
+                    className="rounded-xl border border-slate-300 bg-white p-5 text-slate-900 shadow-sm sm:p-6"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-                      <div>
-                        <h2 className="text-base font-extrabold text-slate-900">
-                          My Vitals — 7-Day Visit Chart
+                    {/* Clinic Letterhead (eKonsulta SVG + Formal Classification) */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#1E3A5F] pb-3">
+                      <div className="shrink-0">
+                        <EkonsultaLogoSvg className="h-9 w-auto sm:h-10" />
+                      </div>
+                      <div className="text-left sm:text-right">
+                        <h2 className="text-[11px] font-extrabold tracking-[0.14em] text-[#1E3A5F] uppercase">
+                          Outpatient Health Monitoring Report
                         </h2>
-                        <p className="text-[11px] font-semibold text-slate-500">
-                          {profile.name || 'Patient'} · {report.periodStartKey}{' '}
-                          to {report.periodEndKey} · {metricMeta.refLabel}
+                        <p className="mt-0.5 text-[10.5px] font-semibold text-slate-600">
+                          7-Day Person-Generated Health Data (PGD)
+                        </p>
+                        <p className="mt-0.5 text-[10px] font-medium text-slate-500 tabular-nums">
+                          Report Date: {todayKey} · Ref: EK-
+                          {todayKey.replace(/-/g, '')}
                         </p>
                       </div>
+                    </div>
+                    <div className="mt-[2px] border-t border-slate-300" />
 
-                      {/* Metric Switcher */}
-                      <div
-                        className="inline-flex rounded-full border border-slate-300 bg-slate-100 p-0.5"
-                        role="group"
-                        aria-label="Vital metric"
-                      >
-                        {(
-                          [
-                            ['bp', 'Blood Pressure'],
-                            ['glucose', 'Glucose'],
-                            ['weight', 'Weight'],
-                          ] as const
-                        ).map(([id, label]) => (
-                          <button
-                            key={id}
-                            type="button"
-                            onClick={() => {
-                              playTapSound(soundEnabled);
-                              setMetric(id);
-                            }}
-                            className={`cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition-colors ${
-                              metric === id
-                                ? 'bg-slate-900 text-white'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            {label}
-                          </button>
-                        ))}
+                    {/* Structured Patient & Reporting Period Metadata Grid */}
+                    <div className="mt-3 grid grid-cols-2 border border-slate-300 bg-slate-50/70 sm:grid-cols-4">
+                      <div className="border-r border-b border-slate-300 px-3 py-2 sm:border-b-0">
+                        <div className="text-[9px] font-bold tracking-wider text-slate-500 uppercase">
+                          Patient Name
+                        </div>
+                        <div className="mt-0.5 truncate text-xs font-bold text-slate-900">
+                          {profile.name || 'Patient'}
+                        </div>
+                      </div>
+                      <div className="border-b border-slate-300 px-3 py-2 sm:border-r sm:border-b-0">
+                        <div className="text-[9px] font-bold tracking-wider text-slate-500 uppercase">
+                          Reporting Period
+                        </div>
+                        <div className="mt-0.5 text-xs font-bold text-slate-900 tabular-nums">
+                          {report.periodStartKey} – {report.periodEndKey}
+                        </div>
+                      </div>
+                      <div className="border-r border-slate-300 px-3 py-2">
+                        <div className="text-[9px] font-bold tracking-wider text-slate-500 uppercase">
+                          Measurements Logged
+                        </div>
+                        <div className="mt-0.5 text-xs font-bold text-slate-900 tabular-nums">
+                          {report.totalVitalsCount} vitals ·{' '}
+                          {report.sleepDaysLogged} sleep nights
+                        </div>
+                      </div>
+                      <div className="px-3 py-2">
+                        <div className="text-[9px] font-bold tracking-wider text-slate-500 uppercase">
+                          Reference Standard
+                        </div>
+                        <div className="mt-0.5 truncate text-[11px] font-semibold text-slate-800">
+                          {metricMeta.refLabel}
+                        </div>
                       </div>
                     </div>
 
-                    {/* 1 Clean 7-Day Recharts Graph */}
-                    <div className="mt-3 h-52 w-full sm:h-60">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart
-                          key={metric}
-                          data={chartData}
-                          margin={{ top: 10, right: 16, left: -12, bottom: 0 }}
-                        >
-                          <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                          <XAxis
-                            dataKey="day"
-                            tick={{ fill: '#475569', fontSize: 11, fontWeight: 600 }}
-                          />
-                          <YAxis
-                            domain={
-                              metric === 'weight'
-                                ? ['dataMin - 3', 'dataMax + 3']
-                                : metricMeta.yDomain
-                            }
-                            tick={{ fill: '#475569', fontSize: 11, fontWeight: 600 }}
-                          />
-                          {metric !== 'weight' && (
-                            <ReferenceArea
-                              y1={metricMeta.refMin}
-                              y2={metricMeta.refMax}
-                              fill="#DCFCE7"
-                              fillOpacity={0.65}
+                    {/* Section 1: Clinical Summary Table */}
+                    <div className="mt-4">
+                      <div className="mb-1.5 flex items-center justify-between border-b border-slate-200 pb-1">
+                        <h3 className="text-[10px] font-extrabold tracking-[0.1em] text-[#1E3A5F] uppercase">
+                          Section 1 — Clinical Summary (7-Day Averages)
+                        </h3>
+                        <span className="text-[9.5px] font-medium text-slate-500">
+                          AHA/ACC &amp; ADA Guidance
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 border border-slate-300 sm:grid-cols-4">
+                        <div className="border-r border-b border-slate-200 p-2.5 sm:border-b-0">
+                          <div className="text-[9.5px] font-bold tracking-wide text-slate-500 uppercase">
+                            Blood Pressure (Mean)
+                          </div>
+                          <div className="mt-1 text-sm font-extrabold text-slate-900 tabular-nums">
+                            {report.bpOverallMean
+                              ? `${report.bpOverallMean.systolic}/${report.bpOverallMean.diastolic} mm Hg`
+                              : '—'}
+                          </div>
+                          <div className="mt-0.5 text-[10px] font-medium text-slate-600 tabular-nums">
+                            AM:{' '}
+                            {report.bpAmMean
+                              ? `${report.bpAmMean.systolic}/${report.bpAmMean.diastolic}`
+                              : '—'}{' '}
+                            · PM:{' '}
+                            {report.bpPmMean
+                              ? `${report.bpPmMean.systolic}/${report.bpPmMean.diastolic}`
+                              : '—'}
+                          </div>
+                          <div className="mt-0.5 text-[9.5px] font-semibold text-slate-500 tabular-nums">
+                            &lt;130/80 control:{' '}
+                            {report.bpControlPercent !== null
+                              ? `${report.bpControlPercent}%`
+                              : '—'}
+                          </div>
+                        </div>
+
+                        <div className="border-b border-slate-200 p-2.5 sm:border-r sm:border-b-0">
+                          <div className="text-[9.5px] font-bold tracking-wide text-slate-500 uppercase">
+                            Glucose &amp; Body Metrics
+                          </div>
+                          <div className="mt-1 text-sm font-extrabold text-slate-900 tabular-nums">
+                            {report.glucoseFastingMean
+                              ? `${report.glucoseFastingMean.meanMgDl} mg/dL`
+                              : report.glucoseRandomMean
+                                ? `${report.glucoseRandomMean.meanMgDl} mg/dL`
+                                : '—'}
+                          </div>
+                          <div className="mt-0.5 text-[10px] font-medium text-slate-600 tabular-nums">
+                            {report.glucoseFastingMean
+                              ? `Fasting avg (n=${report.glucoseFastingMean.count})`
+                              : report.glucoseRandomMean
+                                ? `Random avg (n=${report.glucoseRandomMean.count})`
+                                : 'No glucose logs'}
+                          </div>
+                          <div className="mt-0.5 text-[9.5px] font-semibold text-slate-500 tabular-nums">
+                            Weight: {report.latestWeightKg ?? '—'} kg · BMI:{' '}
+                            {report.bmi ?? '—'}
+                          </div>
+                        </div>
+
+                        <div className="border-r border-slate-200 p-2.5">
+                          <div className="text-[9.5px] font-bold tracking-wide text-slate-500 uppercase">
+                            Medication Adherence
+                          </div>
+                          <div className="mt-1 text-sm font-extrabold text-slate-900 tabular-nums">
+                            {report.medAdherencePercent !== null
+                              ? `${report.medAdherencePercent}%`
+                              : '—'}
+                          </div>
+                          <div className="mt-0.5 text-[10px] font-medium text-slate-600 tabular-nums">
+                            {report.medsTakenCount}/{report.medsScheduledCount}{' '}
+                            scheduled doses taken
+                          </div>
+                          <div className="mt-0.5 text-[9.5px] font-semibold text-slate-500">
+                            7-day self-reported log
+                          </div>
+                        </div>
+
+                        <div className="p-2.5">
+                          <div className="text-[9.5px] font-bold tracking-wide text-slate-500 uppercase">
+                            Activity &amp; Sleep
+                          </div>
+                          <div className="mt-1 text-sm font-extrabold text-slate-900 tabular-nums">
+                            {wearableSummary.avgSteps7d.toLocaleString()} steps
+                          </div>
+                          <div className="mt-0.5 text-[10px] font-medium text-slate-600 tabular-nums">
+                            Sleep avg: {wearableSummary.avgSleepHours7d} h/night
+                          </div>
+                          <div className="mt-0.5 text-[9.5px] font-semibold text-slate-500">
+                            {wearableSummary.provider} (simulated)
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Section 2: 7-Day Longitudinal Vital Trend Chart */}
+                    <div className="mt-4 rounded-md border border-slate-300 bg-white p-3">
+                      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-[10px] font-extrabold tracking-[0.1em] text-[#1E3A5F] uppercase">
+                          Section 2 — 7-Day Longitudinal Trend ({metricMeta.label})
+                        </h3>
+                        <span className="text-[9.5px] font-semibold text-slate-500">
+                          Shaded band: {metricMeta.refLabel}
+                        </span>
+                      </div>
+
+                      <div className="mt-2 h-52 w-full sm:h-56">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart
+                            key={metric}
+                            data={chartData}
+                            margin={{ top: 8, right: 16, left: -12, bottom: 0 }}
+                          >
+                            <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                            <XAxis
+                              dataKey="day"
+                              tick={{ fill: '#334155', fontSize: 10.5, fontWeight: 600 }}
                             />
-                          )}
-                          <Tooltip
-                            contentStyle={{
-                              backgroundColor: '#FFFFFF',
-                              border: '1px solid #CBD5E1',
-                              borderRadius: 10,
-                              fontSize: 12,
-                              fontWeight: 600,
-                            }}
-                          />
-                          {metric === 'bp' && (
-                            <>
+                            <YAxis
+                              domain={
+                                metric === 'weight'
+                                  ? ['dataMin - 3', 'dataMax + 3']
+                                  : metricMeta.yDomain
+                              }
+                              tick={{ fill: '#334155', fontSize: 10.5, fontWeight: 600 }}
+                            />
+                            {metric !== 'weight' && (
+                              <ReferenceArea
+                                y1={metricMeta.refMin}
+                                y2={metricMeta.refMax}
+                                fill="#DCFCE7"
+                                fillOpacity={0.6}
+                              />
+                            )}
+                            <Tooltip
+                              contentStyle={{
+                                backgroundColor: '#FFFFFF',
+                                border: '1px solid #CBD5E1',
+                                borderRadius: 6,
+                                fontSize: 11.5,
+                                fontWeight: 600,
+                              }}
+                            />
+                            {metric === 'bp' && (
                               <Line
                                 type="monotone"
                                 dataKey="systolic"
                                 name="Systolic (mm Hg)"
-                                stroke="#DC2626"
-                                strokeWidth={2.5}
-                                dot={{ r: 4, fill: '#DC2626' }}
+                                stroke="#B91C1C"
+                                strokeWidth={2.2}
+                                dot={{ r: 3.5, fill: '#B91C1C' }}
                                 isAnimationActive={false}
                                 connectNulls
                               />
+                            )}
+                            {metric === 'bp' && (
                               <Line
                                 type="monotone"
                                 dataKey="diastolic"
                                 name="Diastolic (mm Hg)"
-                                stroke="#2563EB"
-                                strokeWidth={2.5}
-                                dot={{ r: 4, fill: '#2563EB' }}
+                                stroke="#1D4ED8"
+                                strokeWidth={2.2}
+                                dot={{ r: 3.5, fill: '#1D4ED8' }}
                                 isAnimationActive={false}
                                 connectNulls
                               />
-                            </>
-                          )}
-                          {metric === 'glucose' && (
-                            <Line
-                              type="monotone"
-                              dataKey="glucose"
-                              name="Glucose (mg/dL)"
-                              stroke="#0F766E"
-                              strokeWidth={2.5}
-                              dot={{ r: 4, fill: '#0F766E' }}
-                              isAnimationActive={false}
-                              connectNulls
-                            />
-                          )}
-                          {metric === 'weight' && (
-                            <Line
-                              type="monotone"
-                              dataKey="weight"
-                              name="Weight (kg)"
-                              stroke="#4F46E5"
-                              strokeWidth={2.5}
-                              dot={{ r: 4, fill: '#4F46E5' }}
-                              isAnimationActive={false}
-                              connectNulls
-                            />
-                          )}
-                        </LineChart>
-                      </ResponsiveContainer>
-                    </div>
-
-                    {/* Unified Next Visit Summary Strip */}
-                    <div className="mt-3 grid gap-2 border-t border-slate-200 pt-3 sm:grid-cols-4">
-                      <div className="rounded-xl bg-slate-50 p-2.5">
-                        <div className="text-[10px] font-bold text-slate-500 uppercase">
-                          7d BP Avg
-                        </div>
-                        <div className="mt-0.5 text-sm font-extrabold text-slate-900 tabular-nums">
-                          {report.bpOverallMean
-                            ? `${report.bpOverallMean.systolic}/${report.bpOverallMean.diastolic}`
-                            : '—'}
-                        </div>
-                      </div>
-                      <div className="rounded-xl bg-slate-50 p-2.5">
-                        <div className="text-[10px] font-bold text-slate-500 uppercase">
-                          Steps &amp; Sleep (7d)
-                        </div>
-                        <div className="mt-0.5 text-sm font-extrabold text-slate-900 tabular-nums">
-                          {wearableSummary.avgSteps7d.toLocaleString()} ·{' '}
-                          {wearableSummary.avgSleepHours7d}h
-                        </div>
-                      </div>
-                      <div className="rounded-xl bg-slate-50 p-2.5">
-                        <div className="text-[10px] font-bold text-slate-500 uppercase">
-                          Meds Taken
-                        </div>
-                        <div className="mt-0.5 text-sm font-extrabold text-slate-900 tabular-nums">
-                          {report.medAdherencePercent !== null
-                            ? `${report.medAdherencePercent}% (${report.medsTakenCount}/${report.medsScheduledCount})`
-                            : '—'}
-                        </div>
-                      </div>
-                      <div className="rounded-xl bg-slate-50 p-2.5">
-                        <div className="text-[10px] font-bold text-slate-500 uppercase">
-                          Recovery Note
-                        </div>
-                        <div className="mt-0.5 truncate text-xs font-bold text-slate-800">
-                          {latestDifficultyNotes[0]?.difficultyNote ||
-                            'No difficulties noted'}
-                        </div>
+                            )}
+                            {metric === 'glucose' && (
+                              <Line
+                                type="monotone"
+                                dataKey="glucose"
+                                name="Glucose (mg/dL)"
+                                stroke="#0F766E"
+                                strokeWidth={2.2}
+                                dot={{ r: 3.5, fill: '#0F766E' }}
+                                isAnimationActive={false}
+                                connectNulls
+                              />
+                            )}
+                            {metric === 'weight' && (
+                              <Line
+                                type="monotone"
+                                dataKey="weight"
+                                name="Weight (kg)"
+                                stroke="#1E3A5F"
+                                strokeWidth={2.2}
+                                dot={{ r: 3.5, fill: '#1E3A5F' }}
+                                isAnimationActive={false}
+                                connectNulls
+                              />
+                            )}
+                          </LineChart>
+                        </ResponsiveContainer>
                       </div>
                     </div>
 
-                    <p className="mt-2.5 text-[9.5px] font-medium text-slate-400">
+                    {/* Section 3: Clinical Attention Flags & Home Recovery Notes */}
+                    <div className="mt-4">
+                      <h3 className="mb-1.5 border-b border-slate-200 pb-1 text-[10px] font-extrabold tracking-[0.1em] text-[#1E3A5F] uppercase">
+                        Section 3 — Clinical Attention Flags &amp; Patient Notes
+                      </h3>
+                      <div className="space-y-1.5">
+                        {report.flags.slice(0, 4).map((flag) => {
+                          const style =
+                            flag.severity === 'urgent'
+                              ? 'border-l-4 border-l-red-700 border-red-200 bg-red-50/70 text-red-950'
+                              : flag.severity === 'attention'
+                                ? 'border-l-4 border-l-amber-600 border-amber-200 bg-amber-50/70 text-amber-950'
+                                : 'border-l-4 border-l-slate-400 border-slate-200 bg-slate-50 text-slate-800';
+                          const badge =
+                            flag.severity === 'urgent'
+                              ? 'URGENT'
+                              : flag.severity === 'attention'
+                                ? 'DISCUSS AT VISIT'
+                                : 'NOTE';
+                          return (
+                            <div
+                              key={flag.id}
+                              className={`flex flex-wrap items-start justify-between gap-2 rounded-r border px-3 py-1.5 text-[11px] ${style}`}
+                            >
+                              <div className="min-w-0 flex-1">
+                                <span className="font-bold">{flag.title}</span>
+                                <span className="text-slate-700">
+                                  {' '}
+                                  — {flag.detail}
+                                </span>
+                              </div>
+                              <span className="shrink-0 rounded border border-current/25 bg-white/80 px-1.5 py-0.5 text-[8.5px] font-extrabold tracking-wider uppercase">
+                                {badge}
+                              </span>
+                            </div>
+                          );
+                        })}
+
+                        <div className="flex flex-wrap items-start justify-between gap-2 rounded border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-[11px] text-slate-700">
+                          <span className="font-bold text-slate-900">
+                            Home Recovery Note:
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            {latestDifficultyNotes[0]?.difficultyNote ||
+                              'No difficulties reported in the current 7-day window.'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Formal Non-Diagnostic Notice & Footer */}
+                    <div className="mt-4 rounded border border-amber-300 bg-amber-50/70 px-3 py-2 text-[9.5px] leading-snug text-amber-950">
+                      <span className="font-extrabold tracking-wide uppercase">
+                        Clinical Reference Notice:{' '}
+                      </span>
                       {CLINICAL_DISCLAIMER.en}
-                    </p>
+                    </div>
+
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 text-[9px] font-medium text-slate-500">
+                      <span>
+                        Prepared for Clinician Review — eKonsulta Medical Clinic
+                        PGD Summary
+                      </span>
+                      <span className="tabular-nums">
+                        Ref: EK-{todayKey.replace(/-/g, '')} · Page 1 of 1
+                      </span>
+                    </div>
                   </div>
 
                   {/* Minimal Inline + Log Bar (active metric only) */}

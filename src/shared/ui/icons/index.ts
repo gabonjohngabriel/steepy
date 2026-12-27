@@ -13,3 +13,9 @@ export {
 export { GuestPortraitSvg, type GuestPortraitSvgProps } from './GuestPortraits';
 export { DrinkCupSvg, type DrinkCupSvgProps } from './DrinkCupSvg';
 export { AppTileIcon, type AppTileIconProps } from './AppTileIcon';
+export {
+  SteepyLogoSvg,
+  EkonsultaLogoSvg,
+  type SteepyLogoSvgProps,
+  type EkonsultaLogoSvgProps,
+} from './BrandLogos';
