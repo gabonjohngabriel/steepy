@@ -12,7 +12,7 @@ import {
   getHotelRoomMeta,
 } from './lib/hotelEngine';
 import { DEFAULT_RECOVERY_MILESTONE_LABELS } from './lib/clinicalEngine';
-import { sampleDayNightLighting } from './lib/dayNightCycle';
+import { sampleDayNightLighting } from '@/shared/utils/dayNightCycle';
 import { evaluateDueReminders } from './lib/notificationEngine';
 import type { AppNotificationItem } from './types/clinical';
 import { pickRandomQuizQuestion } from './lib/noteQuizEngine';
@@ -33,7 +33,7 @@ import {
   playRoomBell,
   playTapSound,
   setAmbienceMode,
-} from './lib/sound';
+} from '@/shared/utils/sound';
 import type { BuildableHotelRoomType } from './types/hotel';
 import type { StationId } from './lib/world25d';
 import type { NoteQuizQuestion } from './types/quiz';
@@ -45,7 +45,7 @@ import type {
   DrinkModifierId,
   VisitorId,
 } from './types/wellness';
-import type { OwlAppId } from './components/game/CafeIcons';
+import type { OwlAppId } from '@/shared/ui/icons';
 import { Steep3DWorld } from './components/game/Steep3DWorld';
 import { TitleScreenOverlay } from './components/game/TitleScreenOverlay';
 import { MorningRitualModal } from './components/game/MorningRitualModal';
@@ -100,12 +100,7 @@ const OWL_COZY_TIPS: readonly string[] = [
   'Zero penalties here: polite walk-outs and peeking at notes never deduct your Beans or stars.',
 ];
 
-function isTypingElement(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  return target.isContentEditable;
-}
+import { isTypingElement } from '@/shared/utils';
 
 interface ActiveQuizState {
   mode: 'cafe_order' | 'hotel_bell' | 'hotel_fluff' | 'scholar_vip';

@@ -11,10 +11,10 @@ import {
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
-import { playTapSound } from '../../lib/sound';
-import { FIGMA_ASSETS, FIGMA_COLORS, FIGMA_SHADOWS } from './figmaTokens';
-import { KeybindPill } from './KeybindPill';
-import { UiAssetImg } from './UiAssetImg';
+import { playTapSound } from '@/shared/utils/sound';
+import { FIGMA_ASSETS, FIGMA_COLORS, FIGMA_SHADOWS } from '@/shared/ui/figmaTokens';
+import { KeybindPill } from '@/shared/ui/KeybindPill';
+import { UiAssetImg } from '@/shared/ui/UiAssetImg';
 
 export type RadialActionId =
   | 'health'

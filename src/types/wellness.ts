@@ -1,4 +1,23 @@
 import type { DailySleepHoursBucket, StudyQaCard } from './quiz';
+import type {
+  CameraFocusMode,
+  DayCycleMode,
+  DayCyclePhase,
+  DrinkBaseId,
+  LightingMode,
+  PlayerProfile,
+  VisitorId,
+} from '@/shared/types';
+
+export type {
+  CameraFocusMode,
+  DayCycleMode,
+  DayCyclePhase,
+  DrinkBaseId,
+  LightingMode,
+  PlayerProfile,
+  VisitorId,
+};
 
 export type MoodWeather = 'sunny' | 'breezy' | 'cloudy' | 'rainy' | 'stormy';
 
@@ -41,18 +60,6 @@ export interface BreathingSession {
   durationSec: number;
 }
 
-export type DrinkBaseId =
-  | 'chamomile'
-  | 'matcha'
-  | 'hibiscus'
-  | 'ginger'
-  | 'lavender'
-  | 'espresso'
-  | 'hojicha'
-  | 'cocoa'
-  | 'peppermint'
-  | 'turmeric';
-
 export type DrinkModifierId =
   | 'oat_milk'
   | 'honey'
@@ -76,16 +83,6 @@ export interface DrinkRecipe {
   unlockLevel: 1 | 2 | 3 | 4 | 5;
   emoji: string;
 }
-
-export type VisitorId =
-  | 'hedgehog'
-  | 'fox'
-  | 'rabbit'
-  | 'bear'
-  | 'capybara'
-  | 'calico_cat'
-  | 'shiba'
-  | 'tarsier';
 
 export type ShiftMode = 'idle' | 'review' | 'relax';
 
@@ -326,21 +323,6 @@ export interface DecorItem {
   seasonal?: 'night';
   emoji: string;
 }
-
-export interface PlayerProfile {
-  name: string;
-}
-
-export type LightingMode = 'daylight' | 'night';
-export type DayCycleMode = 'auto' | 'realtime';
-export type DayCyclePhase =
-  | 'dawn'
-  | 'morning'
-  | 'afternoon'
-  | 'sunset'
-  | 'twilight'
-  | 'night';
-export type CameraFocusMode = 'roam' | 'brew' | 'build' | 'breathe' | 'tower';
 
 export const MOOD_WEATHER_META: Record<
   MoodWeather,

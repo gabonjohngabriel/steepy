@@ -8,7 +8,7 @@ import {
   normalizeCycleHour,
   sampleDayNightLighting,
   type DayCyclePhase,
-} from '../dayNightCycle';
+} from '../utils/dayNightCycle';
 
 function isValidHexColor(hex: number): boolean {
   return Number.isInteger(hex) && hex >= 0x000000 && hex <= 0xffffff;

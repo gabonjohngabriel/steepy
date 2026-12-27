@@ -15,11 +15,11 @@ import {
   getBrowserNotificationPermission,
   requestBrowserNotificationPermission,
 } from '../../lib/notificationEngine';
-import { playTapSound } from '../../lib/sound';
+import { playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '../../store/useSteepStore';
 import type { AppNotificationItem } from '../../types/clinical';
-import { FIGMA_COLORS } from './figmaTokens';
-import { KeybindPill } from './KeybindPill';
+import { FIGMA_COLORS } from '@/shared/ui/figmaTokens';
+import { KeybindPill } from '@/shared/ui/KeybindPill';
 
 export interface NotificationCenterProps {
   open: boolean;

@@ -16,10 +16,10 @@ import {
   User,
   Volume2,
 } from 'lucide-react';
-import { playTapSound, type AmbienceMode } from '../../lib/sound';
+import { playTapSound, type AmbienceMode } from '@/shared/utils/sound';
 import { useSteepStore } from '../../store/useSteepStore';
-import { BeanIcon } from './CafeIcons';
-import { AcModalShell, CrCurrencyPill } from './UiPrimitives';
+import { BeanIcon } from '@/shared/ui/icons';
+import { AcModalShell, CrCurrencyPill } from '@/shared/ui/primitives';
 
 const AMBIENCE_OPTIONS: readonly {
   id: AmbienceMode;

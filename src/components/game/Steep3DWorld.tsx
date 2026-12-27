@@ -233,12 +233,7 @@ function getStationDisplayLabel(station: CourtyardStation | null): string {
   return STATION_DISPLAY_LABELS[station.id] ?? station.label;
 }
 
-function isTypingElement(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  return target.isContentEditable;
-}
+import { isTypingElement } from '@/shared/utils';
 
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));

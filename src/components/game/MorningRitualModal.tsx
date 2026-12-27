@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronDown, ChevronUp, HeartPulse, Sparkles } from 'lucide-react';
 import { DEFAULT_RECOVERY_MILESTONE_LABELS } from '../../lib/clinicalEngine';
-import { playTapSound } from '../../lib/sound';
+import { playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '../../store/useSteepStore';
 import type { TaskOrder } from '../../types/brew';
 import type {
@@ -12,8 +12,8 @@ import type {
 } from '../../types/clinical';
 import type { DailySleepHoursBucket } from '../../types/quiz';
 import type { SleepQuality, StudyNote } from '../../types/wellness';
-import { BeanIcon, SleepMoonIcon } from './CafeIcons';
-import { AcDialogueBox } from './UiPrimitives';
+import { BeanIcon, SleepMoonIcon } from '@/shared/ui/icons';
+import { AcDialogueBox } from '@/shared/ui/primitives';
 
 export interface MorningRitualPayload {
   sleepHoursBucket: DailySleepHoursBucket;

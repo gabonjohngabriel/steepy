@@ -6,9 +6,9 @@ import {
   DRINK_MODIFIERS,
   getRecipeById,
 } from '../../lib/recipes';
-import { playTapSound } from '../../lib/sound';
+import { playTapSound } from '@/shared/utils/sound';
 import type { ShiftMode } from '../../types/wellness';
-import { DrinkCupSvg, GuestPortraitSvg } from './CafeIcons';
+import { DrinkCupSvg, GuestPortraitSvg } from '@/shared/ui/icons';
 
 export interface OrderStackProps {
   guests: readonly CafeFlowGuest[];

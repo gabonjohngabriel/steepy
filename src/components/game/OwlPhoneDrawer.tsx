@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Sparkles } from 'lucide-react';
 import { computeHotelBuffs } from '../../lib/hotelEngine';
 import { evaluateMilestones } from '../../lib/sleepEngine';
-import { playOrderDelight, playTapSound } from '../../lib/sound';
+import { playOrderDelight, playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '../../store/useSteepStore';
 import type { TaskOrder } from '../../types/brew';
 import type { DailyPlanState } from '../../types/quiz';
@@ -12,14 +12,14 @@ import {
   CalmLeafIcon,
   SleepMoonIcon,
   type OwlAppId,
-} from './CafeIcons';
+} from '@/shared/ui/icons';
 import {
   FIGMA_ASSETS,
   FIGMA_COLORS,
   FIGMA_RADII,
   FIGMA_SHADOWS,
-} from './figmaTokens';
-import { PawCursor, UI_ASSETS, UiAssetImg } from './UiAssetImg';
+} from '@/shared/ui/figmaTokens';
+import { PawCursor, UI_ASSETS, UiAssetImg } from '@/shared/ui/UiAssetImg';
 
 export interface OwlPhoneDrawerProps {
   open: boolean;

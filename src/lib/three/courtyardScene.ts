@@ -25,7 +25,7 @@ import {
   normalizeCycleHour,
   sampleDayNightLighting,
   type DayCycleMode,
-} from '../dayNightCycle';
+} from '@/shared/utils/dayNightCycle';
 import { getVisitorInfo } from '../cafeEngine';
 import {
   CAFE_TABLE_POSITIONS,

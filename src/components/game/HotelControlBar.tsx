@@ -34,7 +34,7 @@ import {
   getRoomLevelMultiplier,
   getWingExpansionCost,
 } from '../../lib/hotelEngine';
-import { playOrderDelight, playTapSound } from '../../lib/sound';
+import { playOrderDelight, playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '../../store/useSteepStore';
 import type {
   BuildableHotelRoomType,
@@ -43,7 +43,7 @@ import type {
   HotelRoomStatusLight,
   HotelStaffRole,
 } from '../../types/hotel';
-import { BeanIcon } from './CafeIcons';
+import { BeanIcon } from '@/shared/ui/icons';
 
 export type HotelToolMode = 'select' | 'build' | 'demolish';
 

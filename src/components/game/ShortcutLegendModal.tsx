@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Keyboard, X } from 'lucide-react';
-import { KeybindPill } from './KeybindPill';
+import { KeybindPill } from '@/shared/ui/KeybindPill';
 
 export interface ShortcutLegendModalProps {
   open: boolean;

@@ -25,7 +25,7 @@ import {
   isWithinBedtime,
   minutesUntilWake,
 } from '../../lib/sleepEngine';
-import { playCareChime, playOrderDelight, playTapSound } from '../../lib/sound';
+import { playCareChime, playOrderDelight, playTapSound } from '@/shared/utils/sound';
 import { getLocalDateKey, useSteepStore } from '../../store/useSteepStore';
 import {
   BeanIcon,
@@ -36,9 +36,9 @@ import {
   SleepMoonIcon,
   StarBadgeIcon,
   StopwatchIcon,
-} from './CafeIcons';
-import { UI_ASSETS } from './UiAssetImg';
-import { AcModalShell, MilestoneBadgeCard } from './UiPrimitives';
+} from '@/shared/ui/icons';
+import { UI_ASSETS } from '@/shared/ui/UiAssetImg';
+import { AcModalShell, MilestoneBadgeCard } from '@/shared/ui/primitives';
 
 export interface SleepWellnessModalProps {
   open: boolean;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Coffee, Droplets, RotateCcw, Sparkles, X } from 'lucide-react';
-import { calmBand } from '../../lib/calm';
+import { calmBand } from '@/shared/utils/calm';
 import { getVisitorInfo } from '../../lib/cafeEngine';
 import {
   DRINK_BASES,
@@ -16,21 +16,21 @@ import {
   playPourSound,
   playSteepShimmer,
   playTapSound,
-} from '../../lib/sound';
+} from '@/shared/utils/sound';
 import { useSteepStore } from '../../store/useSteepStore';
 import type { DrinkBaseId, DrinkModifierId } from '../../types/wellness';
-import { GuestPortraitSvg } from './CafeIcons';
+import { GuestPortraitSvg } from '@/shared/ui/icons';
 import { LiveCupPreview } from './LiveCupPreview';
-import { KeybindPill } from './KeybindPill';
-import { FIGMA_SPRING } from './MotionPrimitives';
+import { KeybindPill } from '@/shared/ui/KeybindPill';
+import { FIGMA_SPRING } from '@/shared/ui/MotionPrimitives';
 import {
   FIGMA_ASSETS,
   FIGMA_COLORS,
   FIGMA_PATTERNS,
   FIGMA_RADII,
   FIGMA_SHADOWS,
-} from './figmaTokens';
-import { UiAssetImg } from './UiAssetImg';
+} from '@/shared/ui/figmaTokens';
+import { UiAssetImg } from '@/shared/ui/UiAssetImg';
 
 export interface TactileBrewModalProps {
   open: boolean;

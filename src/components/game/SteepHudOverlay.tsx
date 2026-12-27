@@ -17,20 +17,20 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { calmBand } from '../../lib/calm';
+import { calmBand } from '@/shared/utils/calm';
 import { computeDailyHealthPulse } from '../../lib/clinicalEngine';
 import {
   DEFAULT_DAY_CYCLE_DURATION_SEC,
   type DayCyclePhase,
   formatCycleClock,
   sampleDayNightLighting,
-} from '../../lib/dayNightCycle';
+} from '@/shared/utils/dayNightCycle';
 import {
   computeHotelOccupancy,
   getNextCertificationStatus,
 } from '../../lib/hotelEngine';
 import { evaluateMilestones } from '../../lib/sleepEngine';
-import { type AmbienceMode, playTapSound } from '../../lib/sound';
+import { type AmbienceMode, playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '../../store/useSteepStore';
 import {
   BeanIcon,
@@ -39,15 +39,15 @@ import {
   NotesBookIcon,
   OwlPhoneIcon,
   StarBadgeIcon,
-} from './CafeIcons';
+} from '@/shared/ui/icons';
 import {
   FIGMA_ASSETS,
   FIGMA_COLORS,
   FIGMA_SHADOWS,
-} from './figmaTokens';
-import { HintPill } from './HintPill';
+} from '@/shared/ui/figmaTokens';
+import { HintPill } from '@/shared/ui/HintPill';
 import { OrderStack } from './OrderStack';
-import { UiAssetImg } from './UiAssetImg';
+import { UiAssetImg } from '@/shared/ui/UiAssetImg';
 
 const CALM_STYLE = {
   bright: { bar: 'bg-[#6FB07B]', label: 'Calm' },

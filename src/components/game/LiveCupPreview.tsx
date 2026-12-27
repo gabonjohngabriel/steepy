@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { DrinkModifierId } from '../../types/wellness';
-import { FIGMA_FAST_SPRING } from './MotionPrimitives';
+import { FIGMA_FAST_SPRING } from '@/shared/ui/MotionPrimitives';
 
 export interface LiveCupPreviewProps {
   fill01: number;

@@ -7,7 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { BuildModeBar, DecorShopModal } from '../DecorShopBuildBar';
-import { AcDialogueBox } from '../UiPrimitives';
+import { AcDialogueBox } from '@/shared/ui/primitives';
 import { DECOR_CATALOG } from '../../../lib/decorCatalog';
 import { useSteepStore } from '../../../store/useSteepStore';
 

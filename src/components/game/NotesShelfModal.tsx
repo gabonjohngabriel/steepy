@@ -15,11 +15,11 @@ import {
 } from 'lucide-react';
 import type { QuizFormat } from '../../types/quiz';
 import type { StudyNote, StudyNoteCategory } from '../../types/wellness';
-import { deleteModuleBlob, saveModuleBlob } from '../../lib/moduleStorage';
+import { deleteModuleBlob, saveModuleBlob } from '@/shared/utils/moduleStorage';
 import { extractAllQuizQuestions } from '../../lib/noteQuizEngine';
 import { CURATED_CALM_NOTES } from '../../lib/notesData';
 import { SAMPLE_PDF_NAME, makeSampleStatisticsPdf } from '../../lib/samplePdf';
-import { playCareChime, playTapSound } from '../../lib/sound';
+import { playCareChime, playTapSound } from '@/shared/utils/sound';
 import { suggestModuleId } from '../../lib/taskOrders';
 import {
   GRATITUDE_REWARD_BEANS,
@@ -36,8 +36,8 @@ import {
   NotesBookIcon,
   SleepMoonIcon,
   StudiesIcon,
-} from './CafeIcons';
-import { AcModalShell } from './UiPrimitives';
+} from '@/shared/ui/icons';
+import { AcModalShell } from '@/shared/ui/primitives';
 import { PracticePanel } from './PracticePanel';
 
 export type NotesShelfTab = 'study' | 'pdfs' | 'practice' | 'calm';

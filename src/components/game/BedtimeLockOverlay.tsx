@@ -1,8 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { formatMinutesToHoursMins } from '../../lib/sleepEngine';
 import type { SleepSettings } from '../../types/wellness';
-import { BreatheWindIcon, SleepMoonIcon } from './CafeIcons';
-import { UI_ASSETS, UiAssetImg } from './UiAssetImg';
+import { BreatheWindIcon, SleepMoonIcon } from '@/shared/ui/icons';
+import { UI_ASSETS, UiAssetImg } from '@/shared/ui/UiAssetImg';
 
 export interface BedtimeLockOverlayProps {
   open: boolean;

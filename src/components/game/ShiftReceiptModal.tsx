@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { ShiftSummary } from '../../types/wellness';
-import { BeanIcon, BreatheWindIcon, StarBadgeIcon } from './CafeIcons';
-import { UI_ASSETS, UiAssetImg } from './UiAssetImg';
+import { BeanIcon, BreatheWindIcon, StarBadgeIcon } from '@/shared/ui/icons';
+import { UI_ASSETS, UiAssetImg } from '@/shared/ui/UiAssetImg';
 
 export interface ShiftReceiptModalProps {
   summary: ShiftSummary | null;

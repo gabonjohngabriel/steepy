@@ -6,7 +6,7 @@ import {
   computeReward,
   driftCalm,
   rewardMultiplier,
-} from '../calm';
+} from '../utils/calm';
 
 describe('computeCalmTarget', () => {
   it('is high with low burnout and no deadlines', () => {

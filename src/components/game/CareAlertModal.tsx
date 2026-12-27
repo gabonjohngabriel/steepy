@@ -8,7 +8,7 @@ import {
   Wind,
   X,
 } from 'lucide-react';
-import { playTapSound } from '../../lib/sound';
+import { playTapSound } from '@/shared/utils/sound';
 import type { CareAlertState } from '../../types/clinical';
 
 export interface CareAlertModalProps {

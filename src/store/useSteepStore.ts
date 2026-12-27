@@ -62,7 +62,7 @@ import type {
   WearableProviderId,
 } from '../types/clinical';
 import { computeCafeLevel, evaluateBrewCraft } from '../lib/cafeEngine';
-import { getInitialCycleHour } from '../lib/dayNightCycle';
+import { getInitialCycleHour } from '@/shared/utils/dayNightCycle';
 import {
   type CafeFlowState,
   type GuestRewardTier,
@@ -127,7 +127,7 @@ import {
   getCafePlotExpansionCost,
   getCafePlotSpec,
 } from '../lib/world25d';
-import { loadModuleBlob } from '../lib/moduleStorage';
+import { loadModuleBlob } from '@/shared/utils/moduleStorage';
 import { extractAllQuizQuestions } from '../lib/noteQuizEngine';
 import { extractPdfText } from '../lib/pdfText';
 import { buildModuleQuestions } from '../lib/quizClient';
@@ -142,7 +142,7 @@ import { SAMPLE_SLEEP_HISTORY, SAMPLE_STUDY_NOTES } from '../lib/notesData';
 import {
   type AmbienceMode,
   setAmbienceMode as applyAmbienceAudio,
-} from '../lib/sound';
+} from '@/shared/utils/sound';
 import {
   CHECKIN_REWARD_BEANS,
   DEFAULT_ENABLED_HEALTH_TRACKERS,
@@ -190,7 +190,7 @@ import {
   computeReward,
   driftCalm,
   type RewardKind,
-} from '../lib/calm';
+} from '@/shared/utils/calm';
 
 export const STEEP_STORAGE_KEY = 'steep_and_pause_v6';
 export const LEGACY_V5_STORAGE_KEY = 'steep_and_pause_v5';

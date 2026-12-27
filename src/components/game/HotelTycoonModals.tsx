@@ -38,7 +38,7 @@ import type {
   HotelRoomStatusLight,
   HotelState,
 } from '../../types/hotel';
-import { BeanIcon, GuestPortraitSvg } from './CafeIcons';
+import { BeanIcon, GuestPortraitSvg } from '@/shared/ui/icons';
 
 const AC_SPRING = {
   type: 'spring',

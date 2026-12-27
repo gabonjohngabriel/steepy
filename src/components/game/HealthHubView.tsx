@@ -52,15 +52,15 @@ import {
   computeWearableSummary,
   getWearableProviderMeta,
 } from '../../lib/wearableSim';
-import { playCareChime, playTapSound } from '../../lib/sound';
+import { playCareChime, playTapSound } from '@/shared/utils/sound';
 import { getLocalDateKey, useSteepStore } from '../../store/useSteepStore';
 import type {
   RecoveryComfortLevel,
   RecoveryDifficultyTag,
   WearableProviderId,
 } from '../../types/clinical';
-import { FIGMA_COLORS } from './figmaTokens';
-import { KeybindPill } from './KeybindPill';
+import { FIGMA_COLORS } from '@/shared/ui/figmaTokens';
+import { KeybindPill } from '@/shared/ui/KeybindPill';
 
 export type HealthHubTab = 'today' | 'visit';
 type VitalMetricId = 'bp' | 'glucose' | 'weight';

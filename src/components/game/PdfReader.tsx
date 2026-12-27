@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { loadModuleBlob } from '../../lib/moduleStorage';
+import { loadModuleBlob } from '@/shared/utils/moduleStorage';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 

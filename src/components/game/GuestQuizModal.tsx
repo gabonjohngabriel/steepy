@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { BookOpen, RotateCcw, Sparkles } from 'lucide-react';
 import { checkQuizAnswer } from '../../lib/noteQuizEngine';
-import { playQuizSuccess, playTapSound } from '../../lib/sound';
+import { playQuizSuccess, playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '../../store/useSteepStore';
 import type { NoteQuizQuestion, QuizFormat } from '../../types/quiz';
 import type { DrinkBaseId, VisitorId } from '../../types/wellness';
-import { AcDialogBox } from './AcDialogBox';
-import { BeanIcon, CalmLeafIcon, DrinkCupSvg } from './CafeIcons';
-import { FIGMA_ASSETS } from './figmaTokens';
-import { UiAssetImg } from './UiAssetImg';
+import { AcDialogBox } from '@/shared/ui/AcDialogBox';
+import { BeanIcon, CalmLeafIcon, DrinkCupSvg } from '@/shared/ui/icons';
+import { FIGMA_ASSETS } from '@/shared/ui/figmaTokens';
+import { UiAssetImg } from '@/shared/ui/UiAssetImg';
 
 export interface GuestQuizModalProps {
   open: boolean;

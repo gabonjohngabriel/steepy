@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { computeHotelBuffs } from '../../lib/hotelEngine';
-import { playBreathCue, playCareChime, playTapSound } from '../../lib/sound';
+import { playBreathCue, playCareChime, playTapSound } from '@/shared/utils/sound';
 import {
   BREATHING_REWARD_BEANS,
   GRATITUDE_REWARD_BEANS,
@@ -20,8 +20,8 @@ import {
   BreatheWindIcon,
   CalmLeafIcon,
   SleepMoonIcon,
-} from './CafeIcons';
-import { FIGMA_SPRING } from './MotionPrimitives';
+} from '@/shared/ui/icons';
+import { FIGMA_SPRING } from '@/shared/ui/MotionPrimitives';
 
 export type RecoveryTab = 'breathe' | 'sleep_breathe' | 'jar';
 

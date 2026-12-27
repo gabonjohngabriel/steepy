@@ -1,6 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { playTapSound } from '../../lib/sound';
-import { useSteepStore } from '../../store/useSteepStore';
+import { playTapSound } from '../utils/sound';
 
 export interface ModalFrameProps {
   open: boolean;
@@ -8,6 +7,7 @@ export interface ModalFrameProps {
   title: string;
   icon?: ReactNode;
   maxWidthClass?: string;
+  soundEnabled?: boolean;
   children: ReactNode;
 }
 
@@ -18,9 +18,9 @@ export function ModalFrame({
   title,
   icon,
   maxWidthClass = 'max-w-lg',
+  soundEnabled = true,
   children,
 }: ModalFrameProps) {
-  const soundEnabled = useSteepStore((s) => s.soundEnabled);
 
   useEffect(() => {
     if (!open) return;

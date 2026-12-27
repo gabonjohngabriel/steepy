@@ -15,13 +15,13 @@ import {
   getDrinkModifierMeta,
 } from '../../lib/recipes';
 import { WOODLAND_VISITORS } from '../../lib/cafeEngine';
-import { playTapSound } from '../../lib/sound';
+import { playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '../../store/useSteepStore';
 import type { DrinkRecipe } from '../../types/wellness';
-import { DrinkCupSvg, GuestPortraitSvg } from './CafeIcons';
-import { FIGMA_COLORS, FIGMA_PATTERNS, FIGMA_RADII } from './figmaTokens';
-import { UI_ASSETS, UiAssetImg } from './UiAssetImg';
-import { AcModalShell } from './UiPrimitives';
+import { DrinkCupSvg, GuestPortraitSvg } from '@/shared/ui/icons';
+import { FIGMA_COLORS, FIGMA_PATTERNS, FIGMA_RADII } from '@/shared/ui/figmaTokens';
+import { UI_ASSETS, UiAssetImg } from '@/shared/ui/UiAssetImg';
+import { AcModalShell } from '@/shared/ui/primitives';
 
 export interface RecipeBookModalProps {
   open: boolean;

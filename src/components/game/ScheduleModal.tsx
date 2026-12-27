@@ -17,12 +17,12 @@ import {
   stopGoogleLive,
   useLiveSyncStatus,
 } from '../../lib/liveSyncController';
-import { saveModuleBlob } from '../../lib/moduleStorage';
+import { saveModuleBlob } from '@/shared/utils/moduleStorage';
 import { TASK_TYPE_LABEL, friendlyDue } from '../../lib/taskOrders';
-import { playTapSound } from '../../lib/sound';
+import { playTapSound } from '@/shared/utils/sound';
 import type { TaskType } from '../../types/brew';
 import { useSteepStore } from '../../store/useSteepStore';
-import { AcModalShell } from './UiPrimitives';
+import { AcModalShell } from '@/shared/ui/primitives';
 
 export interface ScheduleModalProps {
   open: boolean;

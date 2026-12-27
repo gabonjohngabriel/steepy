@@ -1,13 +1,13 @@
 import { motion } from 'framer-motion';
-import { playTapSound } from '../../lib/sound';
+import { playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '../../store/useSteepStore';
 import {
   BeanIcon,
   CalmLeafIcon,
   DrinkCupSvg,
   SleepMoonIcon,
-} from './CafeIcons';
-import { UI_ASSETS, UiAssetImg } from './UiAssetImg';
+} from '@/shared/ui/icons';
+import { UI_ASSETS, UiAssetImg } from '@/shared/ui/UiAssetImg';
 
 export interface TitleScreenOverlayProps {
   onPlay: () => void;

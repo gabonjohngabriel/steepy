@@ -3,8 +3,8 @@ import {
   RESEARCH_STUDIES,
   type ResearchTag,
 } from '../../lib/notesData';
-import { StudiesIcon } from './CafeIcons';
-import { AcModalShell } from './UiPrimitives';
+import { StudiesIcon } from '@/shared/ui/icons';
+import { AcModalShell } from '@/shared/ui/primitives';
 
 export interface StudiesModalProps {
   open: boolean;

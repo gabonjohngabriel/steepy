@@ -4,9 +4,9 @@ import {
   NotesBookIcon,
   SleepMoonIcon,
   StopwatchIcon,
-} from './CafeIcons';
-import { UI_ASSETS, UiAssetImg } from './UiAssetImg';
-import { AcDialogueBox, type AcDialogueChoice } from './UiPrimitives';
+} from '@/shared/ui/icons';
+import { UI_ASSETS, UiAssetImg } from '@/shared/ui/UiAssetImg';
+import { AcDialogueBox, type AcDialogueChoice } from '@/shared/ui/primitives';
 
 export interface BrewStationStartModalProps {
   open: boolean;

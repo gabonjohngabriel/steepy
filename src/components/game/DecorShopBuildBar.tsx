@@ -9,7 +9,7 @@ import {
   getCafePlotExpansionCost,
   getCafePlotSpec,
 } from '../../lib/world25d';
-import { playDecorPlace, playOrderDelight, playTapSound } from '../../lib/sound';
+import { playDecorPlace, playOrderDelight, playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '../../store/useSteepStore';
 import type {
   BuildRotationMode,
@@ -17,19 +17,19 @@ import type {
   DecorItem,
   DecorItemId,
 } from '../../types/wellness';
-import { BeanIcon } from './CafeIcons';
+import { BeanIcon } from '@/shared/ui/icons';
 import {
   FIGMA_ASSETS,
   FIGMA_COLORS,
   FIGMA_PATTERNS,
   FIGMA_RADII,
   FIGMA_SHADOWS,
-} from './figmaTokens';
-import { UI_ASSETS, UiAssetImg } from './UiAssetImg';
+} from '@/shared/ui/figmaTokens';
+import { UI_ASSETS, UiAssetImg } from '@/shared/ui/UiAssetImg';
 import {
   AcDialogueBox,
   type AcDialogueChoice,
-} from './UiPrimitives';
+} from '@/shared/ui/primitives';
 
 const CATEGORY_LABEL: Record<DecorCategory, string> = {
   hanging: 'Hanging',

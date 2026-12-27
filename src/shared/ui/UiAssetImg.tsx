@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import type { VisitorId } from '../../types/wellness';
-import type { OwlAppId } from './CafeIcons';
+import type { VisitorId } from '@/shared/types';
+import type { OwlAppId } from './icons/iconConstants';
 import { FIGMA_ASSETS } from './figmaTokens';
 
 export { FIGMA_ASSETS };

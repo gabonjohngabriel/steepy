@@ -1,8 +1,8 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { LogOut, Pause, Play, Star, Trash2 } from 'lucide-react';
-import { playCareChime, playTapSound } from '../../lib/sound';
+import { playCareChime, playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '../../store/useSteepStore';
-import { BeanIcon, CalmLeafIcon, DrinkCupSvg, StopwatchIcon } from './CafeIcons';
+import { BeanIcon, CalmLeafIcon, DrinkCupSvg, StopwatchIcon } from '@/shared/ui/icons';
 
 const PdfReader = lazy(() => import('./PdfReader'));
 

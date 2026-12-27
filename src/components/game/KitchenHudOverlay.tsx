@@ -11,11 +11,11 @@ import {
   getDrinkModifierMeta,
   getRecipeById,
 } from '../../lib/recipes';
-import { playTapSound } from '../../lib/sound';
+import { playTapSound } from '@/shared/utils/sound';
 import type { KitchenState } from '../../types/kitchen';
 import type { CarryingCupState } from '../../types/quiz';
 import type { DrinkBaseId, DrinkModifierId } from '../../types/wellness';
-import { DrinkCupSvg } from './CafeIcons';
+import { DrinkCupSvg } from '@/shared/ui/icons';
 
 export interface KitchenHudOverlayProps {
   kitchen: KitchenState;

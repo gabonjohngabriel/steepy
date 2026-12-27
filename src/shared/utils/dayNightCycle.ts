@@ -1,12 +1,6 @@
-export type DayCycleMode = 'auto' | 'realtime';
+import type { DayCycleMode, DayCyclePhase } from '@/shared/types';
 
-export type DayCyclePhase =
-  | 'dawn'
-  | 'morning'
-  | 'afternoon'
-  | 'sunset'
-  | 'twilight'
-  | 'night';
+export type { DayCycleMode, DayCyclePhase };
 
 export const DEFAULT_DAY_CYCLE_DURATION_SEC = 360;
 

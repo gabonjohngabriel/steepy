@@ -1,6 +1,6 @@
 import type { TaskOrder } from '../types/brew';
 import { TASK_TYPE_LABEL, friendlyDue } from './taskOrders';
-import { calmBand } from './calm';
+import { calmBand } from '@/shared/utils/calm';
 
 export interface CustomerLine {
   text: string;

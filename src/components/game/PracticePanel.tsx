@@ -5,7 +5,7 @@ import {
   extractAllQuizQuestions,
 } from '../../lib/noteQuizEngine';
 import { questionWeight, type QuizStat } from '../../lib/reviewScheduler';
-import { playQuizSuccess, playTapSound } from '../../lib/sound';
+import { playQuizSuccess, playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '../../store/useSteepStore';
 import type { NoteQuizQuestion } from '../../types/quiz';
 
