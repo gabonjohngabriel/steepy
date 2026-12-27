@@ -344,12 +344,6 @@ export function OwlPhoneDrawer({
                                         <h2 className="font-display min-h-[24px] text-base font-bold text-[#4A3525]">
                                             {activeTitle}
                                         </h2>
-                                        {isEveningWindDown && page === 0 && (
-                                            <p className="text-[11px] font-bold text-[#5B6FA8]">
-                                                Evening wind-down — herbal tea
-                                                &amp; rest time
-                                            </p>
-                                        )}
                                     </div>
 
                                     {/* Page 1: 3x3 Pastel App Grid | Page 2: Today's Focus & Hotel Buffs */}
