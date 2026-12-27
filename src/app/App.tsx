@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getLocalDateKey, useSteepStore } from './store/useSteepStore';
+import { getLocalDateKey, useSteepStore } from '@/store/useSteepStore';
+import { isTypingElement } from '@/shared/utils';
+import { useAppTimers } from './hooks/useAppTimers';
+import { HudLayer } from './components/HudLayer';
+import { OWL_COZY_TIPS, type ActiveQuizState } from './types';
 import {
   getDecorById,
   getDecorRotationDeg,
@@ -13,7 +17,6 @@ import {
 } from '@/features/hotel/engine';
 import { DEFAULT_RECOVERY_MILESTONE_LABELS } from '@/features/clinical/engine';
 import { sampleDayNightLighting } from '@/shared/utils/dayNightCycle';
-import { evaluateDueReminders } from '@/features/hud';
 import type  { AppNotificationItem } from '@/features/hud/types';
 import { pickRandomQuizQuestion } from '@/features/study';
 import {
@@ -36,24 +39,17 @@ import {
 } from '@/shared/utils/sound';
 import type { BuildableHotelRoomType } from '@/features/hotel/types';
 import type { StationId } from '@/features/world3d/engine';
-import type  { NoteQuizQuestion } from '@/features/study';
 import type  { BuildRotationMode, DecorItemId } from '@/features/decor';
-import type  { CameraFocusMode, DrinkBaseId, VisitorId } from '@/shared/types';
+import type { CameraFocusMode, DrinkBaseId } from '@/shared/types';
 import type  { DrinkModifierId } from '@/features/cafe';
 import type { OwlAppId } from '@/shared/ui/icons';
 import { Steep3DWorld } from '@/features/world3d';
-import { TitleScreenOverlay } from '@/features/hud';
 import { MorningRitualModal } from '@/features/wellness';
-import { SteepHudOverlay } from '@/features/hud';
-import {
-  HotelControlBar,
-  type HotelToolMode,
-} from '@/features/hotel';
+import type { HotelToolMode } from '@/features/hotel';
 import {
   GuestReviewsModal,
   HotelCertificationModal,
 } from '@/features/hotel';
-import { KitchenHudOverlay } from '@/features/kitchen';
 import { GuestQuizModal } from '@/features/study';
 import { OwlPhoneDrawer } from '@/features/hud';
 import {
@@ -65,10 +61,7 @@ import { TactileBrewModal } from '@/features/cafe';
 import { NotesShelfModal } from '@/features/study';
 import { FocusSipPanel } from '@/features/cafe';
 import { CareAlertModal } from '@/features/clinical';
-import {
-  HealthHubView,
-  type HealthHubTab,
-} from '@/features/clinical';
+import type { HealthHubTab } from '@/features/clinical';
 import {
   NotificationCenter,
   NotificationToastBanner,
@@ -80,33 +73,10 @@ import {
 } from '@/features/hud';
 import { RecoveryStationsModal } from '@/features/wellness';
 import { ScheduleModal } from '@/features/wellness';
-import {
-  BuildModeBar,
-  DecorShopModal,
-} from '@/features/decor';
+import { DecorShopModal } from '@/features/decor';
 import { RecipeBookModal } from '@/features/cafe';
 import { DemoModal, OptionsModal } from '@/features/hud';
 
-const OWL_COZY_TIPS: readonly string[] = [
-  'Hoo-hoo! Tap a seated guest with "?" to take their order, brew at the counter, then walk their cup over!',
-  'Press H anytime to admire your 3D Cutaway Steepy Hotel Tower upstairs and build cozy rooms.',
-  'Press Tab for your OwlPhone, N for Study Notes, and B for a centered 60s Breathing break.',
-  'Opening Study Notes, taking a breath, or visiting the Hotel Tower pauses all café shift timers automatically.',
-  'Zero penalties here: polite walk-outs and peeking at notes never deduct your Beans or stars.',
-];
-
-import { isTypingElement } from '@/shared/utils';
-
-interface ActiveQuizState {
-  mode: 'cafe_order' | 'hotel_bell' | 'hotel_fluff' | 'scholar_vip';
-  guestId?: string;
-  roomId?: string;
-  visitorId: VisitorId;
-  guestName: string;
-  drinkRecipeName?: string;
-  drinkBase?: DrinkBaseId;
-  question: NoteQuizQuestion | null;
-}
 
 export function App() {
   const profile = useSteepStore((s) => s.profile);
@@ -385,18 +355,6 @@ export function App() {
   const [owlTipIdx, setOwlTipIdx] = useState(0);
   const [owlToast, setOwlToast] = useState<string | null>(null);
 
-  // Calm eases toward its load-based target; refresh once now and every minute.
-  useEffect(() => {
-    refreshCalm();
-    const id = window.setInterval(() => refreshCalm(), 60_000);
-    return () => window.clearInterval(id);
-  }, [refreshCalm]);
-
-  useEffect(() => {
-    if (!owlToast) return;
-    const id = window.setTimeout(() => setOwlToast(null), 5500);
-    return () => window.clearTimeout(id);
-  }, [owlToast]);
 
   // Keyboard shortcuts: Tab (OwlPhone), Q (Radial Wheel), N (Notes), R (Build Rotate), B (Breathe / Close Top Modal), H (Café ⇄ Hotel Tower)
   useEffect(() => {
@@ -1258,29 +1216,16 @@ export function App() {
     playFluffChime(soundEnabled);
   }, [pushNotification, soundEnabled]);
 
-  // Background Reminder & Upcoming-Exam Auto-Quiz Evaluator
-  useEffect(() => {
-    if (showTitleScreen || morningRitualOpen) return;
-    const due = evaluateDueReminders({
-      now,
-      todayKey,
-      medicationLogs,
-      taskOrders,
-      burnoutScore: 40,
-      calm,
-      morningCheckInDone: recoveryCheckIns.some((r) => r.dateKey === todayKey),
-      existingNotifications: notifications,
-      prefs: notificationPrefs,
-    });
-    if (due.length > 0) {
-      const first = due[0];
-      const added = pushNotification(first);
-      if (added) setToastNotifId(first.id);
-    }
-  }, [
-    now,
+  useAppTimers({
+    setNow,
+    refreshCalm,
+    owlToast,
+    clearOwlToast: useCallback(() => setOwlToast(null), []),
+    ambienceMode,
+    soundEnabled,
     showTitleScreen,
     morningRitualOpen,
+    now,
     todayKey,
     medicationLogs,
     taskOrders,
@@ -1289,7 +1234,8 @@ export function App() {
     notifications,
     notificationPrefs,
     pushNotification,
-  ]);
+    onNewToastNotification: setToastNotifId,
+  });
 
   // Timers pause during Morning Ritual, Quiz, Hotel Tower, Notes, Breathing, OwlPhone, and menus — NOT during active brewing!
   const isShiftTimerPaused =
@@ -1611,139 +1557,106 @@ export function App() {
         tick={shiftOpenSplashTick}
       />
 
-      {/* Title Screen vs Bedtime Curfew vs Build Bar vs Main Café HUD */}
-      {showTitleScreen ? (
-        <TitleScreenOverlay
-          playerName={profile.name}
-          onChangePlayerName={setPlayerName}
-          onPlay={() => {
-            setHasStarted(true);
-            setShowTitleScreen(false);
-          }}
-          onLoadDemo={() => {
-            loadFinalsWeekDemo();
-            setHasStarted(true);
-            setShowTitleScreen(false);
-          }}
-          onOpenOptions={() => setOptionsOpen(true)}
-        />
-      ) : buildMode ? (
-        <BuildModeBar
-          selectedDecorId={selectedBuildDecorId}
-          buildRotationDeg={buildRotationDeg}
-          buildRotationMode={buildRotationMode}
-          onToggleRotationMode={handleToggleBuildRotationMode}
-          onChangeRotationDeg={setBuildRotationDeg}
-          onRotate={handleRotateBuild}
-          onSelectDecor={setSelectedBuildDecorId}
-          onExitBuildMode={() => setBuildMode(false)}
-          onOpenShop={() => setShopOpen(true)}
-        />
-      ) : (
-        <SteepHudOverlay
-          owlToast={owlToast}
-          onDismissOwlToast={() => setOwlToast(null)}
-          onOpenPhone={() => setPhoneOpen(true)}
-          onOpenRadialWheel={() => setRadialWheelOpen(true)}
-          onOpenBrewStation={openBrewStation}
-          onOpenBrewGuest={(guestId) => openBrewForGuest(guestId)}
-          onClickSeatedGuest={handleClickSeatedGuest}
-          onOpenNotes={() => {
-            setNotesPickEventId(null);
-            setNotesInitialTab('study');
-            setNotesOpen(true);
-          }}
-          onOpenBreathe={() => {
-            setRecoveryInitialTab(eveningWindDown ? 'sleep_breathe' : 'breathe');
-            setRecoveryOpen(true);
-          }}
-          onOpenSleep={() => {
-            setHealthHubTab('today');
-            setActiveView('health');
-          }}
-          onOpenDemo={() => setDemoOpen(true)}
-          onResumeStudy={() => setSipPanelOpen(true)}
-          activeView={activeView}
-          cameraViewMode={cameraViewMode}
-          onChangeView={(view) => {
-            setBuildMode(false);
-            setActiveView(view);
-            if (view === 'cafe' || view === 'tower') {
-              setCameraViewMode(view);
-            }
-          }}
-          onToggleCameraView={(mode) => {
-            setBuildMode(false);
-            setActiveView(mode);
-            setCameraViewMode(mode);
-          }}
-          onOpenNotifications={() => setNotificationsOpen(true)}
-          onOpenShortcuts={() => setShortcutsOpen(true)}
-          onOpenGarnishModal={() => {
-            openGarnishIfSteeped();
-          }}
-          unreadNotificationsCount={notifications.filter((n) => !n.read).length}
-          onOpenCertification={() => setCertOpen(true)}
-          onTriggerScholarQuiz={handleTriggerScholarQuiz}
-          onOpenClinical={(tab) => {
-            setHealthHubTab(tab === 'vitals' ? 'visit' : 'today');
-            setActiveView('health');
-          }}
-          comboStreak={kitchen.comboStreak}
-        />
-      )}
-
-      {/* Primary Health Hub [1]: Today's Check-In & Share for Visit */}
-      <HealthHubView
-        open={
-          activeView === 'health' &&
-          !showTitleScreen &&
-          !morningRitualOpen &&
-          !buildMode &&
-          !anyModalOpen &&
-          !notificationsOpen &&
-          !shortcutsOpen
-        }
-        activeTab={healthHubTab}
-        onChangeTab={setHealthHubTab}
-        onOpenSchedule={() => setScheduleOpen(true)}
+      <HudLayer
+        showTitleScreen={showTitleScreen}
+        playerName={profile.name}
+        onChangePlayerName={setPlayerName}
+        onPlay={() => {
+          setHasStarted(true);
+          setShowTitleScreen(false);
+        }}
+        onLoadDemo={() => {
+          loadFinalsWeekDemo();
+          setHasStarted(true);
+          setShowTitleScreen(false);
+        }}
+        onOpenOptions={() => setOptionsOpen(true)}
+        buildMode={buildMode}
+        selectedBuildDecorId={selectedBuildDecorId}
+        buildRotationDeg={buildRotationDeg}
+        buildRotationMode={buildRotationMode}
+        onToggleRotationMode={handleToggleBuildRotationMode}
+        onChangeRotationDeg={setBuildRotationDeg}
+        onRotateBuild={handleRotateBuild}
+        onSelectDecor={setSelectedBuildDecorId}
+        onExitBuildMode={() => setBuildMode(false)}
+        onOpenShop={() => setShopOpen(true)}
+        owlToast={owlToast}
+        onDismissOwlToast={() => setOwlToast(null)}
+        onOpenPhone={() => setPhoneOpen(true)}
+        onOpenRadialWheel={() => setRadialWheelOpen(true)}
+        onOpenBrewStation={openBrewStation}
+        onOpenBrewGuest={(guestId) => openBrewForGuest(guestId)}
+        onClickSeatedGuest={handleClickSeatedGuest}
+        onOpenNotes={() => {
+          setNotesPickEventId(null);
+          setNotesInitialTab('study');
+          setNotesOpen(true);
+        }}
         onOpenBreathe={() => {
+          setRecoveryInitialTab(eveningWindDown ? 'sleep_breathe' : 'breathe');
+          setRecoveryOpen(true);
+        }}
+        onOpenSleep={() => {
+          setHealthHubTab('today');
+          setActiveView('health');
+        }}
+        onOpenDemo={() => setDemoOpen(true)}
+        onResumeStudy={() => setSipPanelOpen(true)}
+        activeView={activeView}
+        cameraViewMode={cameraViewMode}
+        onChangeView={(view) => {
+          setBuildMode(false);
+          setActiveView(view);
+          if (view === 'cafe' || view === 'tower') {
+            setCameraViewMode(view);
+          }
+        }}
+        onToggleCameraView={(mode) => {
+          setBuildMode(false);
+          setActiveView(mode);
+          setCameraViewMode(mode);
+        }}
+        onOpenNotifications={() => setNotificationsOpen(true)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        onOpenGarnishModal={() => {
+          openGarnishIfSteeped();
+        }}
+        unreadNotificationsCount={notifications.filter((n) => !n.read).length}
+        onOpenCertification={() => setCertOpen(true)}
+        onTriggerScholarQuiz={handleTriggerScholarQuiz}
+        onOpenClinical={(tab) => {
+          setHealthHubTab(tab === 'vitals' ? 'visit' : 'today');
+          setActiveView('health');
+        }}
+        kitchen={kitchen}
+        cafeMode={cafeFlow.mode}
+        cafeGuests={cafeFlow.guests}
+        nearestKitchenStation={nearestKitchenStation}
+        soundEnabled={soundEnabled}
+        hotel={hotel}
+        pantryPickerPinned={pantryPickerPinned}
+        carryingCup={carryingCup}
+        showBedtimeOverlay={showBedtimeOverlay}
+        anyModalOpen={anyModalOpen}
+        morningRitualOpen={morningRitualOpen}
+        notificationsOpen={notificationsOpen}
+        shortcutsOpen={shortcutsOpen}
+        healthHubTab={healthHubTab}
+        onChangeHealthHubTab={setHealthHubTab}
+        onOpenSchedule={() => setScheduleOpen(true)}
+        onOpenHealthBreathe={() => {
           setRecoveryInitialTab('breathe');
           setRecoveryOpen(true);
         }}
-        onOpenCafe={() => {
+        onGoToCafe={() => {
           setActiveView('cafe');
           setCameraViewMode('cafe');
         }}
-        onTakeQuickQuiz={handleTakeQuickQuizForEvent}
-      />
-
-      {/* Overcooked! Live Kitchen HUD Overlay (visible during active Café shifts) */}
-      <KitchenHudOverlay
-        kitchen={kitchen}
-        activeGuests={cafeFlow.guests}
-        nearestStation={nearestKitchenStation}
-        soundEnabled={soundEnabled}
-        slotsPerFloor={hotel.slotsPerFloor}
-        forceShowPantry={pantryPickerPinned}
-        carryingCup={carryingCup}
-        onDeliverCarrying={(guestId) => handleClickSeatedGuest(guestId)}
-        visible={
-          activeView === 'cafe' &&
-          cameraViewMode === 'cafe' &&
-          cafeFlow.mode !== 'idle' &&
-          !showTitleScreen &&
-          !showBedtimeOverlay &&
-          !anyModalOpen &&
-          !buildMode
-        }
+        onTakeQuickQuizForEvent={handleTakeQuickQuizForEvent}
         onPickBase={(base: DrinkBaseId) => {
           pickPantryBase(base);
           setPantryPickerPinned(false);
-          const baseLabel = getDrinkBaseMeta(base).label;
-          setOwlToast(
-            `Grabbed ${baseLabel} leaves — walk to an empty kettle!`
-          );
         }}
         onToggleGarnish={(modifier: DrinkModifierId) => {
           interactGarnish(modifier);
@@ -1760,28 +1673,20 @@ export function App() {
         onWalkToStation={(stationId) => {
           guideToStation(stationId);
         }}
+        onSetOwlToast={setOwlToast}
+        showHotelControlBar={showHotelControlBar}
+        selectedHotelRoomId={selectedHotelRoomId}
+        onSelectHotelRoom={setSelectedHotelRoomId}
+        towerZoomPreset={towerZoomPreset}
+        onChangeZoomPreset={setTowerZoomPreset}
+        hotelToolMode={hotelToolMode}
+        onChangeHotelToolMode={setHotelToolMode}
+        selectedBuildRoomType={selectedBuildRoomType}
+        onSelectBuildRoomType={setSelectedBuildRoomType}
+        onOpenLoanModal={() => setLoanOpen(true)}
+        onOpenReviewsModal={() => setReviewsOpen(true)}
+        onOpenStatsModal={() => setStatsOpen(true)}
       />
-
-      {/* 3D Theme Hotel Tower Control Bar */}
-      {showHotelControlBar && (
-        <HotelControlBar
-          selectedRoomId={selectedHotelRoomId}
-          onSelectRoom={setSelectedHotelRoomId}
-          onBackToCafe={() => {
-            setActiveView('cafe');
-            setCameraViewMode('cafe');
-          }}
-          towerZoomPreset={towerZoomPreset}
-          onChangeZoomPreset={setTowerZoomPreset}
-          hotelToolMode={hotelToolMode}
-          onChangeToolMode={setHotelToolMode}
-          selectedBuildRoomType={selectedBuildRoomType}
-          onSelectBuildRoomType={setSelectedBuildRoomType}
-          onOpenLoanModal={() => setLoanOpen(true)}
-          onOpenReviewsModal={() => setReviewsOpen(true)}
-          onOpenStatsModal={() => setStatsOpen(true)}
-        />
-      )}
 
       {/* 2-Step Daily Good Morning Sleep Check & Today's Plan Ritual */}
       <MorningRitualModal
