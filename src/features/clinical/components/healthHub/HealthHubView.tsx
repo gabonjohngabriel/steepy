@@ -102,6 +102,7 @@ export function HealthHubView({
   const quizStats = useSteepStore((s) => s.quizStats);
   const dailyCheckIns = useSteepStore((s) => s.checkIns);
   const moduleQuestions = useSteepStore((s) => s.moduleQuestions);
+  const moduleQuizMeta = useSteepStore((s) => s.moduleQuizMeta);
 
   const setWearableProvider = useSteepStore((s) => s.setWearableProvider);
   const syncWearableSimulated = useSteepStore((s) => s.syncWearableSimulated);
@@ -218,10 +219,16 @@ export function HealthHubView({
     );
   }, [taskOrders]);
 
-  const hasLinkedQuestionsForUpcoming = Boolean(
-    upcomingExam?.moduleId &&
-      (moduleQuestions[upcomingExam.moduleId]?.length ?? 0) > 0
-  );
+  const upcomingQuestions = upcomingExam?.moduleId
+    ? (moduleQuestions[upcomingExam.moduleId] ?? [])
+    : [];
+  const hasLinkedQuestionsForUpcoming = upcomingQuestions.length > 0;
+  const upcomingBackend = upcomingExam?.moduleId
+    ? (moduleQuizMeta?.[upcomingExam.moduleId]?.backend ??
+      (upcomingQuestions[0]?.id.startsWith('ai-') ? 'worker_gemini' : 'offline'))
+    : 'offline';
+  const hasAiQuestionsForUpcoming =
+    upcomingBackend === 'worker_gemini' || upcomingBackend === 'direct_gemini';
 
   const report = useMemo(
     () =>
@@ -611,7 +618,9 @@ export function HealthHubView({
                               Upcoming <strong>{upcomingExam.type}</strong>:{' '}
                               {upcomingExam.title}
                               {hasLinkedQuestionsForUpcoming
-                                ? ' · Gemini recall ready'
+                                ? hasAiQuestionsForUpcoming
+                                  ? ' · Gemini recall ready'
+                                  : ' · Offline recall ready'
                                 : ' · Attach module for auto-quizzes'}
                             </span>
                           </>

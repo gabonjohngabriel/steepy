@@ -50,7 +50,7 @@ export interface WorkerQuizQuestion {
     sourcePage?: number;
 }
 
-const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_MODEL = "gemini-4-hydrogen";
 const MAX_TEXT_LENGTH = 30_000;
 const MIN_COUNT = 1;
 const MAX_COUNT = 15;
@@ -92,6 +92,18 @@ function jsonResponse(
             ...corsHeaders(origin),
         },
     });
+}
+
+function sanitizeErrorText(
+    raw: string,
+    apiKey: string,
+    maxLen = 300,
+): string {
+    let cleaned = raw;
+    if (apiKey) {
+        cleaned = cleaned.split(apiKey).join("[REDACTED]");
+    }
+    return cleaned.replace(/\s+/g, " ").trim().slice(0, maxLen);
 }
 
 function slugify(value: string): string {
@@ -246,6 +258,8 @@ function mapGeminiQuestions(
 export default {
     async fetch(request: Request, env: Env): Promise<Response> {
         const url = new URL(request.url);
+        const colo =
+            (request as Request & { cf?: { colo?: string } }).cf?.colo ?? null;
         if (url.pathname !== "/api/quiz") {
             if (!url.pathname.startsWith("/api/") && env.ASSETS) {
                 return env.ASSETS.fetch(request);
@@ -309,7 +323,8 @@ export default {
             Math.min(MAX_COUNT, Math.floor(rawCount)),
         );
 
-        if (!env.GEMINI_API_KEY) {
+        const apiKey = env.GEMINI_API_KEY?.trim() ?? "";
+        if (!apiKey) {
             console.error(
                 JSON.stringify({
                     event: "quiz_service_unconfigured",
@@ -346,7 +361,7 @@ export default {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    "x-goog-api-key": env.GEMINI_API_KEY,
+                    "x-goog-api-key": apiKey,
                 },
                 body: JSON.stringify({
                     contents: [
@@ -418,12 +433,18 @@ export default {
                     },
                 }),
             });
-        } catch {
+        } catch (err) {
+            const errorMessage = sanitizeErrorText(
+                err instanceof Error ? err.message : String(err),
+                apiKey,
+            );
             console.error(
                 JSON.stringify({
                     event: "quiz_upstream_fetch_error",
                     status: 502,
                     model,
+                    colo,
+                    errorMessage,
                 }),
             );
             return jsonResponse(
@@ -434,16 +455,54 @@ export default {
         }
 
         if (!upstreamRes.ok) {
+            const rawErrorBody = await upstreamRes.text().catch(() => "");
+            let upstreamErrorStatus: string | null = null;
+            let rawErrorMessage = rawErrorBody;
+            try {
+                const parsedError = JSON.parse(rawErrorBody) as {
+                    error?: { status?: unknown; message?: unknown };
+                };
+                if (
+                    typeof parsedError?.error?.status === "string" &&
+                    parsedError.error.status.trim()
+                ) {
+                    upstreamErrorStatus = sanitizeErrorText(
+                        parsedError.error.status,
+                        apiKey,
+                        100,
+                    );
+                }
+                if (
+                    typeof parsedError?.error?.message === "string" &&
+                    parsedError.error.message.trim()
+                ) {
+                    rawErrorMessage = parsedError.error.message;
+                }
+            } catch {
+                // Non-JSON upstream error body; fall back to rawErrorBody.
+            }
+            const upstreamErrorMessage = sanitizeErrorText(
+                rawErrorMessage,
+                apiKey,
+            );
+            const code = upstreamErrorStatus ?? `HTTP_${upstreamRes.status}`;
             console.error(
                 JSON.stringify({
                     event: "quiz_upstream_http_error",
                     status: 502,
                     upstreamStatus: upstreamRes.status,
+                    upstreamErrorStatus,
+                    upstreamErrorMessage,
                     model,
+                    colo,
                 }),
             );
             return jsonResponse(
-                { error: "Upstream Gemini error" },
+                {
+                    error: "Upstream Gemini error",
+                    code,
+                    detail: upstreamErrorMessage,
+                },
                 502,
                 origin,
             );
@@ -458,10 +517,14 @@ export default {
                 }>;
             };
             const parts = payload.candidates?.[0]?.content?.parts ?? [];
-            const rawJson = parts.find(
-                (p) =>
-                    !p.thought && typeof p.text === "string" && p.text.trim(),
-            )?.text;
+            const rawJson = parts
+                .filter(
+                    (p): p is { text: string; thought?: boolean } =>
+                        !p.thought && typeof p.text === "string",
+                )
+                .map((p) => p.text)
+                .join("")
+                .trim();
             if (!rawJson) {
                 console.error(
                     JSON.stringify({
@@ -502,6 +565,9 @@ export default {
                         event: "quiz_no_valid_questions",
                         status: 502,
                         model,
+                        colo,
+                        rawCount: parsed.questions.length,
+                        dropCount: parsed.questions.length,
                     }),
                 );
                 return jsonResponse(
@@ -516,16 +582,23 @@ export default {
                     event: "quiz_generated",
                     status: 200,
                     model,
+                    colo,
                     questionCount: questions.length,
                 }),
             );
             return jsonResponse({ questions }, 200, origin);
-        } catch {
+        } catch (err) {
+            const errorMessage = sanitizeErrorText(
+                err instanceof Error ? err.message : String(err),
+                apiKey,
+            );
             console.error(
                 JSON.stringify({
                     event: "quiz_upstream_parse_error",
                     status: 502,
                     model,
+                    colo,
+                    errorMessage,
                 }),
             );
             return jsonResponse(

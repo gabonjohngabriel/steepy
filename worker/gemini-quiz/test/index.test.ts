@@ -238,4 +238,183 @@ describe('gemini-quiz worker', () => {
     const json = (await res.json()) as { questions: Array<{ answer: string }> };
     expect(json.questions[0].answer).toBe('A generic block-level container');
   });
+
+  it('trims whitespace-padded GEMINI_API_KEY and rejects whitespace-only keys', async () => {
+    const geminiPayload = {
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: JSON.stringify({
+                  questions: [
+                    {
+                      format: 'multiple_choice',
+                      prompt: 'What does a div element represent in HTML?',
+                      answer: 'A generic block-level container',
+                      choices: [
+                        'A generic block-level container',
+                        'An inline emphasis tag',
+                        'A table header cell',
+                        'A script loader',
+                      ],
+                      sourceExcerpt: 'A div is a block-level container element.',
+                    },
+                  ],
+                }),
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(geminiPayload), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await worker.fetch(
+      makeRequest({
+        moduleName: 'HTML_CSS',
+        text: 'A div is a block-level container element.',
+        count: 1,
+      }),
+      { ...BASE_ENV, GEMINI_API_KEY: '  test-secret-key \t ' }
+    );
+
+    expect(res.status).toBe(200);
+    const [, calledInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect((calledInit.headers as Record<string, string>)['x-goog-api-key']).toBe(
+      'test-secret-key'
+    );
+
+    const emptyRes = await worker.fetch(
+      makeRequest({
+        moduleName: 'HTML_CSS',
+        text: 'A div is a block-level container element.',
+        count: 1,
+      }),
+      { ...BASE_ENV, GEMINI_API_KEY: '   \t  ' }
+    );
+    expect(emptyRes.status).toBe(502);
+    await expect(emptyRes.json()).resolves.toEqual({ error: 'Quiz service not configured' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('concatenates multi-part non-thought JSON chunks before parsing', async () => {
+    const fullJson = JSON.stringify({
+      questions: [
+        {
+          format: 'multiple_choice',
+          prompt: 'What does a div element represent in HTML?',
+          answer: 'A generic block-level container',
+          choices: [
+            'A generic block-level container',
+            'An inline emphasis tag',
+            'A table header cell',
+            'A script loader',
+          ],
+          sourceExcerpt: 'A div is a block-level container element.',
+        },
+      ],
+    });
+    const midpoint = Math.floor(fullJson.length / 2);
+
+    const geminiPayload = {
+      candidates: [
+        {
+          content: {
+            parts: [
+              { thought: true, text: 'Drafting split response.' },
+              { text: fullJson.slice(0, midpoint) },
+              { thought: true, text: 'Continuing JSON.' },
+              { text: fullJson.slice(midpoint) },
+            ],
+          },
+        },
+      ],
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(geminiPayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    );
+
+    const res = await worker.fetch(
+      makeRequest({
+        moduleName: 'HTML_CSS',
+        text: 'A div is a block-level container element.',
+        count: 1,
+      }),
+      BASE_ENV
+    );
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { questions: Array<{ answer: string }> };
+    expect(json.questions).toHaveLength(1);
+    expect(json.questions[0].answer).toBe('A generic block-level container');
+  });
+
+  it('returns and logs sanitized upstream 400 error details without leaking API key', async () => {
+    const secret = 'AIzaSuperSecretKeyValue12345';
+    const upstreamBody = {
+      error: {
+        status: 'FAILED_PRECONDITION',
+        message: `User location is not supported for the API use.\nkey=${secret}`,
+      },
+    };
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(upstreamBody), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    );
+
+    const req = makeRequest({
+      moduleName: 'HTML_CSS',
+      text: 'A div is a block-level container element.',
+      count: 1,
+    });
+    Object.defineProperty(req, 'cf', { value: { colo: 'HKG' } });
+
+    const res = await worker.fetch(req, { ...BASE_ENV, GEMINI_API_KEY: secret });
+
+    expect(res.status).toBe(502);
+    const text = await res.text();
+    expect(text).not.toContain(secret);
+    const json = JSON.parse(text) as { error: string; code: string; detail: string };
+    expect(json).toEqual({
+      error: 'Upstream Gemini error',
+      code: 'FAILED_PRECONDITION',
+      detail: 'User location is not supported for the API use. key=[REDACTED]',
+    });
+
+    const logged = errorSpy.mock.calls.map((args) => args.join(' ')).join('\n');
+    expect(logged).not.toContain(secret);
+    const parsedLog = JSON.parse(String(errorSpy.mock.calls[0]?.[0])) as Record<string, unknown>;
+    expect(parsedLog).toMatchObject({
+      event: 'quiz_upstream_http_error',
+      status: 502,
+      upstreamStatus: 400,
+      upstreamErrorStatus: 'FAILED_PRECONDITION',
+      upstreamErrorMessage:
+        'User location is not supported for the API use. key=[REDACTED]',
+      model: 'gemini-4-hydrogen',
+      colo: 'HKG',
+    });
+  });
 });

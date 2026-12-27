@@ -2,9 +2,87 @@ import type { MatchingPair, NoteQuizQuestion, QuizFormat } from '../types/study.
 import { generateOfflineQuestions } from './pdfQuizOffline';
 import { extractPdfText, type PdfPageText } from './pdfText';
 
-const DEFAULT_TIMEOUT_MS = 8_000;
+const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_TEXT_CHARS = 30_000;
 const GEMINI_DIRECT_MODEL = 'gemini-4-hydrogen';
+
+export type QuizBackend = 'worker_gemini' | 'direct_gemini' | 'offline';
+
+export interface QuizGenerationResult {
+  questions: NoteQuizQuestion[];
+  backend: QuizBackend;
+  error?: string;
+}
+
+function sanitizeClientErrorText(
+  raw: string,
+  secretToRedact?: string,
+  maxLen = 200
+): string {
+  let text = raw;
+  const cleanSecret = secretToRedact?.trim();
+  if (cleanSecret) {
+    text = text.split(cleanSecret).join('[REDACTED]');
+  }
+  text = text.replace(/\s+/g, ' ').trim();
+  return text.length > maxLen ? `${text.slice(0, maxLen - 1)}…` : text;
+}
+
+function extractErrorDetail(
+  rawBody: string,
+  status: number,
+  secretToRedact?: string
+): string {
+  const trimmed = rawBody.trim();
+  if (trimmed) {
+    try {
+      const parsed = JSON.parse(trimmed) as {
+        error?: string | { status?: string; message?: string };
+        code?: string;
+        detail?: string;
+      };
+      if (parsed.error && typeof parsed.error === 'object') {
+        const code =
+          typeof parsed.error.status === 'string'
+            ? parsed.error.status.trim()
+            : '';
+        const msg =
+          typeof parsed.error.message === 'string'
+            ? parsed.error.message.trim()
+            : '';
+        const combined = code && msg ? `${code}: ${msg}` : msg || code;
+        if (combined) return sanitizeClientErrorText(combined, secretToRedact);
+      }
+      const code = typeof parsed.code === 'string' ? parsed.code.trim() : '';
+      const detail =
+        typeof parsed.detail === 'string' ? parsed.detail.trim() : '';
+      const errorStr =
+        typeof parsed.error === 'string' ? parsed.error.trim() : '';
+      const combined =
+        code && detail ? `${code}: ${detail}` : detail || code || errorStr;
+      if (combined) return sanitizeClientErrorText(combined, secretToRedact);
+    } catch {
+      return sanitizeClientErrorText(trimmed, secretToRedact);
+    }
+  }
+  return `HTTP ${status}`;
+}
+
+function formatFetchError(err: unknown, secretToRedact?: string): string {
+  if (
+    (err instanceof DOMException && err.name === 'AbortError') ||
+    (err instanceof Error && err.name === 'AbortError')
+  ) {
+    return 'Timed out';
+  }
+  if (err instanceof Error && err.message.trim()) {
+    return sanitizeClientErrorText(
+      `Network error (${err.message.trim()})`,
+      secretToRedact
+    );
+  }
+  return 'Network error';
+}
 
 const VALID_FORMATS = new Set<QuizFormat>([
   'multiple_choice',
@@ -160,8 +238,14 @@ function normalizeAiQuestion(
     };
   }
 
-  if (rawFormat === 'fill_blank' && !q.prompt.includes('_____')) {
-    return null;
+  if (rawFormat === 'fill_blank') {
+    if (!q.prompt.includes('_____')) {
+      return null;
+    }
+    const escaped = q.answer.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (escaped && new RegExp(`\\b${escaped}\\b`, 'i').test(q.prompt)) {
+      return null;
+    }
   }
 
   return {
@@ -192,9 +276,9 @@ async function fetchDirectGeminiQuestions(
   count: number,
   apiKey: string,
   timeoutMs: number
-): Promise<NoteQuizQuestion[] | null> {
+): Promise<{ questions: NoteQuizQuestion[] | null; error?: string }> {
   const cleanKey = apiKey.trim();
-  if (!cleanKey) return null;
+  if (!cleanKey) return { questions: null, error: 'Missing Gemini API key' };
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -204,6 +288,7 @@ async function fetchDirectGeminiQuestions(
     'Every question MUST be strictly based on the provided text. Ignore headers, page numbers, and raw code.',
     'Use a balanced mix of formats ("multiple_choice", "identification", "fill_blank", "matching").',
     'For "multiple_choice": provide exactly 4 distinct choices, one matching `answer` verbatim.',
+    'For "identification": use prompt "Identify the concept: <clean definition>" with `answer` set to the concise term.',
     'For "fill_blank": replace the key term with "_____" and never repeat `answer` in `prompt`.',
     'For "matching": provide exactly 3 distinct { id, term, definition } pairs.',
     'Include a short verbatim `sourceExcerpt` and optional `sourcePage` when [Page N] appears.',
@@ -276,51 +361,64 @@ async function fetchDirectGeminiQuestions(
       signal: controller.signal,
     });
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const bodyText = await res.text().catch(() => '');
+      return {
+        questions: null,
+        error: extractErrorDetail(bodyText, res.status, cleanKey),
+      };
+    }
     const payload = (await res.json()) as {
       candidates?: Array<{
         content?: { parts?: Array<{ text?: string; thought?: boolean }> };
       }>;
     };
     const parts = payload.candidates?.[0]?.content?.parts ?? [];
-    const rawJson = parts.find(
-      (p) => !p.thought && typeof p.text === 'string' && p.text.trim()
-    )?.text;
-    if (!rawJson) return null;
+    const rawJson = parts
+      .filter((p) => !p.thought && typeof p.text === 'string')
+      .map((p) => p.text as string)
+      .join('')
+      .trim();
+    if (!rawJson) {
+      return { questions: null, error: 'Empty Gemini response' };
+    }
     const parsed = JSON.parse(rawJson) as { questions?: unknown };
-    if (!Array.isArray(parsed.questions)) return null;
+    if (!Array.isArray(parsed.questions)) {
+      return { questions: null, error: 'Malformed Gemini JSON' };
+    }
 
     const valid = parsed.questions
       .map((item, idx) => normalizeAiQuestion(item, moduleName, idx))
       .filter((q): q is NoteQuizQuestion => q !== null)
       .slice(0, count);
 
-    return valid.length > 0 ? valid : null;
-  } catch {
-    return null;
+    return valid.length > 0
+      ? { questions: valid }
+      : { questions: null, error: 'No valid Gemini questions returned' };
+  } catch (err) {
+    return { questions: null, error: formatFetchError(err, cleanKey) };
   } finally {
     clearTimeout(timer);
   }
 }
 
-/**
- * Dual Gemini API backend:
- * 1) Same-origin `/api/quiz` Cloudflare Worker (preferred in production)
- * 2) Optional direct Gemini API key (Settings input or `VITE_GEMINI_API_KEY`)
- * Returns `null` if neither succeeds.
- */
-export async function fetchAiQuestions(
+async function fetchAiQuestionsDetailed(
   moduleName: string,
   pages: readonly PdfPageText[],
   count = 10,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   directApiKey?: string
-): Promise<NoteQuizQuestion[] | null> {
+): Promise<{
+  questions: NoteQuizQuestion[] | null;
+  backend?: Exclude<QuizBackend, 'offline'>;
+  error?: string;
+}> {
   const text = joinPagesForPrompt(pages);
-  if (!text) return null;
+  if (!text) return { questions: null, error: 'No readable text' };
   const clampedCount = Math.max(1, Math.min(15, Math.floor(count)));
 
   // 1. Try Cloudflare Worker `/api/quiz`
+  let workerError: string | undefined;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -342,11 +440,19 @@ export async function fetchAiQuestions(
         const valid = data.questions
           .map((item, idx) => normalizeAiQuestion(item, moduleName, idx))
           .filter((q): q is NoteQuizQuestion => q !== null);
-        if (valid.length > 0) return valid;
+        if (valid.length > 0) {
+          return { questions: valid, backend: 'worker_gemini' };
+        }
+        workerError = 'No valid questions returned by /api/quiz';
+      } else {
+        workerError = 'Malformed /api/quiz response';
       }
+    } else {
+      const bodyText = await res.text().catch(() => '');
+      workerError = extractErrorDetail(bodyText, res.status);
     }
-  } catch {
-    // Fall through to direct Gemini key or offline generator
+  } catch (err) {
+    workerError = formatFetchError(err);
   } finally {
     clearTimeout(timer);
   }
@@ -354,16 +460,71 @@ export async function fetchAiQuestions(
   // 2. Try optional direct Gemini API key (Settings or VITE_GEMINI_API_KEY)
   const effectiveKey = (directApiKey ?? '').trim() || resolveEnvGeminiKey();
   if (effectiveKey) {
-    return fetchDirectGeminiQuestions(
+    const directRes = await fetchDirectGeminiQuestions(
       moduleName,
       text,
       clampedCount,
       effectiveKey,
       timeoutMs
     );
+    if (directRes.questions && directRes.questions.length > 0) {
+      return { questions: directRes.questions, backend: 'direct_gemini' };
+    }
+    return { questions: null, error: directRes.error ?? workerError };
   }
 
-  return null;
+  return { questions: null, error: workerError };
+}
+
+/**
+ * Dual Gemini API backend:
+ * 1) Same-origin `/api/quiz` Cloudflare Worker (preferred in production)
+ * 2) Optional direct Gemini API key (Settings input or `VITE_GEMINI_API_KEY`)
+ * Returns `null` if neither succeeds.
+ */
+export async function fetchAiQuestions(
+  moduleName: string,
+  pages: readonly PdfPageText[],
+  count = 10,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  directApiKey?: string
+): Promise<NoteQuizQuestion[] | null> {
+  const res = await fetchAiQuestionsDetailed(
+    moduleName,
+    pages,
+    count,
+    timeoutMs,
+    directApiKey
+  );
+  return res.questions;
+}
+
+/**
+ * Builds quiz questions for a study module and reports which backend generated them
+ * plus a sanitized error reason if Gemini fell back to offline generation.
+ */
+export async function buildModuleQuestionsDetailed(
+  moduleName: string,
+  pages: readonly PdfPageText[],
+  count = 10,
+  directApiKey?: string,
+  timeoutMs = DEFAULT_TIMEOUT_MS
+): Promise<QuizGenerationResult> {
+  const ai = await fetchAiQuestionsDetailed(
+    moduleName,
+    pages,
+    count,
+    timeoutMs,
+    directApiKey
+  );
+  if (ai.questions && ai.questions.length > 0 && ai.backend) {
+    return { questions: ai.questions, backend: ai.backend };
+  }
+  return {
+    questions: generateOfflineQuestions(pages, moduleName),
+    backend: 'offline',
+    ...(ai.error ? { error: ai.error } : {}),
+  };
 }
 
 /**
@@ -376,15 +537,12 @@ export async function buildModuleQuestions(
   count = 10,
   directApiKey?: string
 ): Promise<NoteQuizQuestion[]> {
-  const ai = await fetchAiQuestions(
+  const result = await buildModuleQuestionsDetailed(
     moduleName,
     pages,
     count,
-    DEFAULT_TIMEOUT_MS,
-    directApiKey
+    directApiKey,
+    DEFAULT_TIMEOUT_MS
   );
-  if (ai && ai.length > 0) {
-    return ai;
-  }
-  return generateOfflineQuestions(pages, moduleName);
+  return result.questions;
 }

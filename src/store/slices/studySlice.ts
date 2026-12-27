@@ -3,7 +3,7 @@ import type { SteepStoreState } from '../types';
 import type { StudyNote, StudyQaCard } from '@/features/study/types';
 import {
   SAMPLE_STUDY_NOTES,
-  buildModuleQuestions,
+  buildModuleQuestionsDetailed,
   extractPdfStudyCards,
   extractPdfText,
   recordAnswer,
@@ -22,6 +22,8 @@ import {
   makeId,
   withoutModule,
 } from '../constants';
+
+const inFlightModuleIds = new Set<string>();
 
 export const createStudySlice: StateCreator<
   SteepStoreState,
@@ -120,6 +122,18 @@ export const createStudySlice: StateCreator<
       generateModuleQuestions: async (moduleId) => {
         const mod = get().shelf.find((m) => m.id === moduleId);
         if (!mod) return { count: 0, textless: false };
+        if (inFlightModuleIds.has(moduleId)) {
+          const state = get();
+          const existing = state.moduleQuestions[moduleId] ?? [];
+          const existingMeta = state.moduleQuizMeta?.[moduleId];
+          return {
+            count: existing.length,
+            textless: Boolean(state.moduleTextless[moduleId]),
+            ...(existingMeta?.backend ? { backend: existingMeta.backend } : {}),
+            ...(existingMeta?.error ? { error: existingMeta.error } : {}),
+          };
+        }
+        inFlightModuleIds.add(moduleId);
         try {
           const blob = await loadModuleBlob(moduleId);
           if (!blob) {
@@ -153,13 +167,14 @@ export const createStudySlice: StateCreator<
             }));
             return { count: 0, textless: true };
           }
-          const questions = await buildModuleQuestions(
+          const res = await buildModuleQuestionsDetailed(
             mod.name,
             pages,
             10,
             get().geminiApiKey
           );
           const extractedCards = extractPdfStudyCards(pages, mod.name);
+          const updatedAt = new Date().toISOString();
           set((state) => {
             const retainedCards = state.pdfStudyCards.filter(
               (c) => c.sourceTitle !== mod.name
@@ -167,22 +182,60 @@ export const createStudySlice: StateCreator<
             return {
               moduleQuestions: {
                 ...state.moduleQuestions,
-                [moduleId]: questions,
+                [moduleId]: res.questions,
               },
               moduleTextless: {
                 ...state.moduleTextless,
                 [moduleId]: false,
               },
+              moduleQuizMeta: {
+                ...(state.moduleQuizMeta ?? {}),
+                [moduleId]: {
+                  backend: res.backend,
+                  ...(res.error ? { error: res.error } : {}),
+                  updatedAt,
+                },
+              },
               pdfStudyCards: [...extractedCards, ...retainedCards],
             };
           });
-          return { count: questions.length, textless: false };
+          return {
+            count: res.questions.length,
+            textless: false,
+            backend: res.backend,
+            ...(res.error ? { error: res.error } : {}),
+          };
         } catch {
-          set((state) => ({
-            moduleQuestions: { ...state.moduleQuestions, [moduleId]: [] },
-            moduleTextless: { ...state.moduleTextless, [moduleId]: true },
-          }));
-          return { count: 0, textless: true };
+          const updatedAt = new Date().toISOString();
+          let preservedBackend: 'worker_gemini' | 'direct_gemini' | 'offline' =
+            'offline';
+          set((state) => {
+            const existingMeta = state.moduleQuizMeta?.[moduleId];
+            const existingQuestions = state.moduleQuestions[moduleId] ?? [];
+            preservedBackend =
+              existingMeta?.backend ??
+              (existingQuestions[0]?.id.startsWith('ai-')
+                ? 'worker_gemini'
+                : 'offline');
+            return {
+              moduleQuizMeta: {
+                ...(state.moduleQuizMeta ?? {}),
+                [moduleId]: {
+                  backend: preservedBackend,
+                  error: 'Failed to generate questions',
+                  updatedAt,
+                },
+              },
+            };
+          });
+          return {
+            count: 0,
+            textless: false,
+            backend: preservedBackend,
+            error: 'Failed to generate questions',
+          };
+        } finally {
+          inFlightModuleIds.delete(moduleId);
         }
       },
 
@@ -318,10 +371,13 @@ export const createStudySlice: StateCreator<
           delete nextModuleQuestions[moduleId];
           const nextModuleTextless = { ...state.moduleTextless };
           delete nextModuleTextless[moduleId];
+          const nextModuleQuizMeta = { ...(state.moduleQuizMeta ?? {}) };
+          delete nextModuleQuizMeta[moduleId];
           return {
             shelf: state.shelf.filter((m) => m.id !== moduleId),
             moduleQuestions: nextModuleQuestions,
             moduleTextless: nextModuleTextless,
+            moduleQuizMeta: nextModuleQuizMeta,
             taskOrders: state.taskOrders.map((o) =>
               o.moduleId === moduleId ? withoutModule(o) : o
             ),

@@ -37,7 +37,7 @@ import type {
   StudyNoteCategory,
   StudyQaCard,
 } from '@/features/study/types';
-import type { QuizStat } from '@/features/study/engine';
+import type { QuizBackend, QuizStat } from '@/features/study/engine';
 import type {
   BuildableHotelRoomType,
   HotelColorTheme,
@@ -194,6 +194,10 @@ export interface SteepStoreState {
   totalNotesRead: number;
   moduleQuestions: Record<string, NoteQuizQuestion[]>;
   moduleTextless: Record<string, boolean>;
+  moduleQuizMeta: Record<
+    string,
+    { backend: QuizBackend; error?: string; updatedAt: string }
+  >;
   quizStats: Record<string, QuizStat>;
   quizSchemaVersion: number;
 
@@ -281,7 +285,12 @@ export interface SteepStoreState {
   };
   generateModuleQuestions: (
     moduleId: string
-  ) => Promise<{ count: number; textless: boolean }>;
+  ) => Promise<{
+    count: number;
+    textless: boolean;
+    backend?: QuizBackend;
+    error?: string;
+  }>;
   recordQuizAnswer: (qid: string, correct: boolean) => void;
 
   // ─── Overcooked! Kitchen Actions ───────────────────────────────────

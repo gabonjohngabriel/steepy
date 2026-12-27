@@ -23,6 +23,9 @@ export {
   extractTextFromUploadedFile,
   fetchAiQuestions,
   buildModuleQuestions,
+  buildModuleQuestionsDetailed,
+  type QuizBackend,
+  type QuizGenerationResult,
 } from './quizClient';
 export {
   recordAnswer,

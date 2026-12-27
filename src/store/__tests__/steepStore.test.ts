@@ -1267,4 +1267,128 @@ describe('useSteepStore (v5 Steepy Café & 3D Theme Hotel Store)', () => {
       useSteepStore.getState().tickCafeShift(0.2, false)
     ).not.toThrow();
   });
+
+  it('generateModuleQuestions deduplicates in-flight calls and stores moduleQuizMeta', async () => {
+    const moduleStorage = await import('@/shared/utils/moduleStorage');
+    const quizClient = await import('@/features/study/engine');
+    const modId = 'mod-dedup-test';
+    useSteepStore.getState().addModule({
+      id: modId,
+      name: 'notes.txt',
+      sizeBytes: 120,
+      keywords: ['notes'],
+      addedAt: new Date().toISOString(),
+    });
+
+    const loadSpy = vi.spyOn(moduleStorage, 'loadModuleBlob').mockResolvedValue({
+      text: async () =>
+        'CSS refers to cascading style sheets used to style web pages. Flexbox is a one-dimensional layout method.',
+    } as unknown as Blob);
+
+    let resolveBuild!: (value: {
+      questions: NoteQuizQuestion[];
+      backend: 'worker_gemini' | 'direct_gemini' | 'offline';
+      error?: string;
+    }) => void;
+    const buildSpy = vi
+      .spyOn(quizClient, 'buildModuleQuestionsDetailed')
+      .mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveBuild = resolve;
+          })
+      );
+
+    try {
+      const p1 = useSteepStore.getState().generateModuleQuestions(modId);
+      const p2 = useSteepStore.getState().generateModuleQuestions(modId);
+      await vi.waitFor(() => {
+        expect(buildSpy).toHaveBeenCalledTimes(1);
+      });
+
+      resolveBuild({
+        questions: [
+          {
+            id: 'ai-notes-0',
+            format: 'identification',
+            prompt: 'What does CSS stand for?',
+            answer: 'Cascading Style Sheets',
+            sourceTitle: 'notes.txt',
+            sourceExcerpt: 'CSS refers to cascading style sheets used to style web pages.',
+            sourceKind: 'pdf',
+            sourcePage: 1,
+          },
+        ],
+        backend: 'worker_gemini',
+      });
+
+      const [r1] = await Promise.all([p1, p2]);
+      expect(r1.count).toBe(1);
+      expect(r1.backend).toBe('worker_gemini');
+      const state = useSteepStore.getState();
+      expect(state.moduleQuizMeta[modId]?.backend).toBe('worker_gemini');
+      expect(state.moduleQuestions[modId]).toHaveLength(1);
+    } finally {
+      loadSpy.mockRestore();
+      buildSpy.mockRestore();
+    }
+  });
+
+  it('generateModuleQuestions records error in moduleQuizMeta without marking moduleTextless on thrown error', async () => {
+    const moduleStorage = await import('@/shared/utils/moduleStorage');
+    const modId = 'mod-err-test';
+    useSteepStore.getState().addModule({
+      id: modId,
+      name: 'notes.txt',
+      sizeBytes: 120,
+      keywords: ['notes'],
+      addedAt: new Date().toISOString(),
+    });
+
+    const loadSpy = vi
+      .spyOn(moduleStorage, 'loadModuleBlob')
+      .mockRejectedValue(new Error('IndexedDB unavailable'));
+
+    try {
+      const res = await useSteepStore.getState().generateModuleQuestions(modId);
+      expect(res.textless).toBe(false);
+      expect(res.count).toBe(0);
+      expect(res.error).toBe('Failed to generate questions');
+      const state = useSteepStore.getState();
+      expect(state.moduleTextless[modId]).toBeFalsy();
+      expect(state.moduleQuizMeta[modId]?.error).toBe('Failed to generate questions');
+      expect(state.moduleQuizMeta[modId]?.backend).toBe('offline');
+
+      // Preserves prior AI backend when a later regeneration throws
+      useSteepStore.setState((s) => ({
+        moduleQuestions: {
+          ...s.moduleQuestions,
+          [modId]: [
+            {
+              id: 'ai-notes-0',
+              format: 'identification',
+              prompt: 'What is CSS?',
+              answer: 'Cascading Style Sheets',
+              sourceTitle: 'notes.txt',
+              sourceExcerpt: 'CSS refers to cascading style sheets.',
+              sourceKind: 'pdf',
+            },
+          ],
+        },
+        moduleQuizMeta: {
+          ...s.moduleQuizMeta,
+          [modId]: { backend: 'direct_gemini', updatedAt: new Date().toISOString() },
+        },
+      }));
+      const retryRes = await useSteepStore.getState().generateModuleQuestions(modId);
+      expect(retryRes.backend).toBe('direct_gemini');
+      expect(useSteepStore.getState().moduleQuizMeta[modId]?.backend).toBe('direct_gemini');
+
+      // removeModule cleans up moduleQuizMeta
+      useSteepStore.getState().removeModule(modId);
+      expect(useSteepStore.getState().moduleQuizMeta[modId]).toBeUndefined();
+    } finally {
+      loadSpy.mockRestore();
+    }
+  });
 });

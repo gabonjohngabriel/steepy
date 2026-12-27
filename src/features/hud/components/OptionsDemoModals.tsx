@@ -297,7 +297,8 @@ export function OptionsModal({
           <p className="text-[10.5px] font-semibold text-[#7D6452]">
             App uses the <code>/api/quiz</code> Worker first, then this local
             key if running offline/dev, and falls back to offline question
-            generation otherwise.
+            generation otherwise. Existing offline-cached modules need{' '}
+            <strong>Regenerate with Gemini</strong> in the Modules Shelf.
           </p>
         </div>
 

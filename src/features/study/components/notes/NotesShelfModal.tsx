@@ -10,6 +10,7 @@ import {
   Pin,
   Play,
   Plus,
+  RefreshCw,
   Sparkles,
   Trash2,
 } from 'lucide-react';
@@ -88,6 +89,7 @@ export function NotesShelfModal({
   const orders = useSteepStore((s) => s.taskOrders);
   const moduleQuestions = useSteepStore((s) => s.moduleQuestions);
   const moduleTextless = useSteepStore((s) => s.moduleTextless);
+  const moduleQuizMeta = useSteepStore((s) => s.moduleQuizMeta);
   const addModule = useSteepStore((s) => s.addModule);
   const removeModule = useSteepStore((s) => s.removeModule);
   const setModuleKeywords = useSteepStore((s) => s.setModuleKeywords);
@@ -410,7 +412,11 @@ export function NotesShelfModal({
       let added = 0;
       let textlessCount = 0;
       for (const file of files) {
-        if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) {
+        if (
+          file.type !== 'application/pdf' &&
+          !file.type.startsWith('text/') &&
+          !/\.(pdf|txt|md)$/i.test(file.name)
+        ) {
           continue;
         }
         const res = await addFile(file, file.name);
@@ -418,12 +424,12 @@ export function NotesShelfModal({
         if (res.textless) textlessCount += 1;
       }
       if (added === 0) {
-        setPdfMessage('Please choose PDF files.');
+        setPdfMessage('Please choose PDF, TXT, or MD files.');
       } else if (textlessCount === added) {
-        setPdfMessage('No readable text in this PDF');
+        setPdfMessage('No readable text in this module');
       } else {
         setPdfMessage(
-          `Added ${added} PDF module${added > 1 ? 's' : ''} to your shelf.`
+          `Added ${added} module${added > 1 ? 's' : ''} to your shelf.`
         );
       }
     } catch (err) {
@@ -442,6 +448,37 @@ export function NotesShelfModal({
       setPdfMessage(
         err instanceof Error ? err.message : 'Could not store the sample.'
       );
+    }
+  };
+
+  const handleRegenerateModule = async (id: string, name: string) => {
+    playTapSound(soundEnabled);
+    setGeneratingIds((prev) => ({ ...prev, [id]: true }));
+    setPdfMessage(`Generating Gemini questions for "${name}"…`);
+    try {
+      const res = await generateModuleQuestions(id);
+      if (res.textless) {
+        setPdfMessage(`No readable text found in "${name}".`);
+      } else if (
+        res.backend === 'worker_gemini' ||
+        res.backend === 'direct_gemini'
+      ) {
+        const label =
+          res.backend === 'worker_gemini' ? 'Gemini Worker' : 'Gemini Direct';
+        setPdfMessage(
+          `Generated ${res.count} Gemini question${res.count === 1 ? '' : 's'} for "${name}" (${label}).`
+        );
+      } else {
+        setPdfMessage(
+          `Fell back to ${res.count} offline question${res.count === 1 ? '' : 's'} for "${name}"${res.error ? ` — ${res.error}` : ''}.`
+        );
+      }
+    } finally {
+      setGeneratingIds((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
     }
   };
 
@@ -1217,7 +1254,7 @@ export function NotesShelfModal({
             <input
               ref={fileRef}
               type="file"
-              accept="application/pdf,.pdf"
+              accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
               multiple
               className="hidden"
               onChange={handleUpload}
@@ -1240,7 +1277,17 @@ export function NotesShelfModal({
             </div>
           ) : (
             <ul className="space-y-2.5">
-              {shelf.map((m) => (
+              {shelf.map((m) => {
+                const qs = moduleQuestions[m.id] ?? [];
+                const meta = moduleQuizMeta?.[m.id];
+                const inferredBackend =
+                  meta?.backend ??
+                  (qs[0]?.id.startsWith('ai-') ? 'worker_gemini' : 'offline');
+                const isAi =
+                  inferredBackend === 'worker_gemini' ||
+                  inferredBackend === 'direct_gemini';
+
+                return (
                 <li
                   key={m.id}
                   className={`ac-card bg-[#FFFDF7] p-3.5 ${
@@ -1266,16 +1313,48 @@ export function NotesShelfModal({
                           </span>
                         ) : moduleTextless[m.id] ? (
                           <span className="ml-1.5 font-extrabold text-[#8E3C22]">
-                            · No readable text in this PDF
+                            · No readable text in this file
                           </span>
                         ) : (
-                          <span className="ml-1.5 font-extrabold text-[#245130]">
-                            · {(moduleQuestions[m.id] ?? []).length} quiz
-                            questions
-                          </span>
+                          <>
+                            <span
+                              className={`ml-1.5 font-extrabold ${
+                                isAi ? 'text-[#245130]' : 'text-[#7D5A1C]'
+                              }`}
+                            >
+                              · {qs.length}{' '}
+                              {isAi ? 'Gemini' : 'offline'} question
+                              {qs.length === 1 ? '' : 's'}
+                            </span>
+                            {!isAi && meta?.error && (
+                              <span
+                                className="ml-1.5 text-[10.5px] font-bold text-[#8E3C22]"
+                                title={meta.error}
+                              >
+                                ({meta.error})
+                              </span>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>
+
+                    {!moduleTextless[m.id] && (
+                      <button
+                        type="button"
+                        disabled={Boolean(generatingIds[m.id])}
+                        onClick={() => void handleRegenerateModule(m.id, m.name)}
+                        title="Regenerate quiz questions with Gemini"
+                        className="ac-pill-btn inline-flex shrink-0 cursor-pointer items-center gap-1 bg-[#FFF1B8] px-2.5 py-1 text-[10.5px] font-extrabold text-[#4A3525] hover:bg-[#F6C453] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <RefreshCw
+                          className={`h-3 w-3 ${
+                            generatingIds[m.id] ? 'animate-spin' : ''
+                          }`}
+                        />
+                        <span>Regenerate with Gemini</span>
+                      </button>
+                    )}
 
                     {order && (
                       <button
@@ -1310,7 +1389,8 @@ export function NotesShelfModal({
                     />
                   </label>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </div>

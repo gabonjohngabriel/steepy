@@ -53,6 +53,7 @@ export function ScheduleModal({
   const studyNotes = useSteepStore((s) => s.studyNotes);
   const shelf = useSteepStore((s) => s.shelf);
   const moduleQuestions = useSteepStore((s) => s.moduleQuestions);
+  const moduleQuizMeta = useSteepStore((s) => s.moduleQuizMeta);
   const calendarEvents = useSteepStore((s) => s.calendarEvents);
   const breathingSessions = useSteepStore((s) => s.breathingSessions);
   const gratitudeNotes = useSteepStore((s) => s.gratitudeNotes);
@@ -376,7 +377,7 @@ export function ScheduleModal({
               e.target.value = '';
               setAttachingEventId(null);
               if (!file || !targetId) return;
-              setMessage(`Attaching "${file.name}" & generating Gemini quiz questions...`);
+              setMessage(`Attaching "${file.name}" & generating study questions...`);
               try {
                 const modId = `mod-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
                 await saveModuleBlob(modId, file);
@@ -395,11 +396,16 @@ export function ScheduleModal({
                 });
                 attachModuleFileToSchedule(targetId, modId);
                 const gen = await generateModuleQuestions(modId);
+                const isAiGen =
+                  gen.backend === 'worker_gemini' ||
+                  gen.backend === 'direct_gemini';
                 setMessage(
                   gen.count > 0
-                    ? `Linked "${file.name}" — ${gen.count} recall question${
-                        gen.count === 1 ? '' : 's'
-                      } ready!`
+                    ? `Linked "${file.name}" — ${gen.count} ${
+                        isAiGen ? 'Gemini' : 'offline fallback'
+                      } question${gen.count === 1 ? '' : 's'} ready${
+                        !isAiGen && gen.error ? ` (${gen.error})` : ''
+                      }!`
                     : `Linked "${file.name}" (no readable text found for quizzes).`
                 );
               } catch {
@@ -414,9 +420,17 @@ export function ScheduleModal({
             const linkedMod = o.moduleId
               ? shelf.find((m) => m.id === o.moduleId)
               : undefined;
-            const linkedQCount = o.moduleId
-              ? (moduleQuestions[o.moduleId]?.length ?? 0)
-              : 0;
+            const linkedQs = o.moduleId
+              ? (moduleQuestions[o.moduleId] ?? [])
+              : [];
+            const linkedQCount = linkedQs.length;
+            const linkedBackend = o.moduleId
+              ? (moduleQuizMeta?.[o.moduleId]?.backend ??
+                (linkedQs[0]?.id.startsWith('ai-') ? 'worker_gemini' : 'offline'))
+              : 'offline';
+            const isLinkedAi =
+              linkedBackend === 'worker_gemini' ||
+              linkedBackend === 'direct_gemini';
             const isQuizEligible =
               o.type === 'exam' || o.type === 'quiz' || o.type === 'review';
 
@@ -509,7 +523,7 @@ export function ScheduleModal({
                         }}
                         className="ac-pill-btn cursor-pointer bg-[#F6C453] px-2.5 py-0.5 text-[10px] font-extrabold text-[#4A3525]"
                       >
-                        Practice 1-Q Now (Gemini)
+                        Practice 1-Q Now ({isLinkedAi ? 'Gemini' : 'Offline'})
                       </button>
                     )}
                   </div>

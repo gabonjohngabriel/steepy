@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildModuleQuestions, fetchAiQuestions } from '../engine/quizClient';
+import {
+  buildModuleQuestions,
+  buildModuleQuestionsDetailed,
+  fetchAiQuestions,
+} from '../engine/quizClient';
 import type { PdfPageText } from '../engine/pdfText';
 
 const SAMPLE_PAGES: PdfPageText[] = [
@@ -145,11 +149,181 @@ describe('quizClient', () => {
       })
     );
 
-    const pending = buildModuleQuestions('HTML_CSS', SAMPLE_PAGES, 5);
+    const pending = buildModuleQuestionsDetailed('HTML_CSS', SAMPLE_PAGES, 5);
     await vi.advanceTimersByTimeAsync(8_100);
+    // Should still be waiting at 8.1s because DEFAULT_TIMEOUT_MS is 30_000
+    let settled = false;
+    void pending.then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(22_000);
     const result = await pending;
 
-    expect(result.length).toBeGreaterThan(0);
-    expect(result.every((q) => q.id.startsWith('pdf-HTML_CSS-'))).toBe(true);
+    expect(result.backend).toBe('offline');
+    expect(result.error).toMatch(/timed out/i);
+    expect(result.questions.length).toBeGreaterThan(0);
+    expect(result.questions.every((q) => q.id.startsWith('pdf-HTML_CSS-'))).toBe(true);
+  });
+
+  it('returns backend metadata and captures worker error code/detail on offline fallback', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: 'Upstream Gemini error',
+            code: 'FAILED_PRECONDITION',
+            detail: 'User location is not supported',
+          }),
+          {
+            status: 502,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        )
+      )
+    );
+
+    const result = await buildModuleQuestionsDetailed('HTML_CSS', SAMPLE_PAGES, 5);
+    expect(result.backend).toBe('offline');
+    expect(result.error).toContain('FAILED_PRECONDITION');
+    expect(result.error).toContain('User location is not supported');
+    expect(result.questions.every((q) => q.id.startsWith('pdf-HTML_CSS-'))).toBe(true);
+  });
+
+  it('returns worker_gemini backend when /api/quiz succeeds', async () => {
+    const aiQuestions = [
+      {
+        id: 'ai-html-0',
+        format: 'multiple_choice' as const,
+        prompt: 'What is a div?',
+        answer: 'A block-level container element',
+        choices: [
+          'A block-level container element',
+          'An inline link element',
+          'A database index',
+          'A network protocol',
+        ],
+        sourceTitle: 'HTML_CSS',
+        sourceExcerpt: 'A div is a block-level container element.',
+        sourceKind: 'pdf' as const,
+        sourcePage: 1,
+      },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ questions: aiQuestions }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    );
+
+    const result = await buildModuleQuestionsDetailed('HTML_CSS', SAMPLE_PAGES, 5);
+    expect(result.backend).toBe('worker_gemini');
+    expect(result.error).toBeUndefined();
+    expect(result.questions).toHaveLength(1);
+    expect(result.questions[0].id).toBe('ai-html-0');
+  });
+
+  it('direct Gemini joins multi-part text, guides identification, and rejects leaking fill_blank', async () => {
+    const jsonText = JSON.stringify({
+      questions: [
+        {
+          format: 'fill_blank',
+          prompt: 'CSS stands for Cascading Style Sheets (_____).',
+          answer: 'CSS',
+          sourceExcerpt: 'CSS refers to cascading style sheets used to style web documents.',
+        },
+        {
+          format: 'identification',
+          prompt: 'Identify the concept: A one-dimensional layout method.',
+          answer: 'Flexbox',
+          sourceExcerpt:
+            'Flexbox is a one-dimensional layout method for arranging items in rows or columns.',
+          sourcePage: 1,
+        },
+      ],
+    });
+    const splitAt = Math.floor(jsonText.length / 2);
+    const directPayload = {
+      candidates: [
+        {
+          content: {
+            parts: [
+              { thought: true, text: 'reasoning draft' },
+              { text: jsonText.slice(0, splitAt) },
+              { text: jsonText.slice(splitAt) },
+            ],
+          },
+        },
+      ],
+    };
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('Bad Gateway', { status: 502 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(directPayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await buildModuleQuestionsDetailed(
+      'HTML_CSS',
+      SAMPLE_PAGES,
+      5,
+      'AIzaFakeLocalTestKey'
+    );
+    expect(result.backend).toBe('direct_gemini');
+    expect(result.questions).toHaveLength(1);
+    expect(result.questions[0].format).toBe('identification');
+    expect(result.questions[0].answer).toBe('Flexbox');
+
+    const [, directInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    const body = JSON.parse(String(directInit.body)) as {
+      contents: Array<{ parts: Array<{ text: string }> }>;
+    };
+    expect(body.contents[0].parts[0].text).toContain('"identification"');
+  });
+
+  it('sanitizes direct API key out of error messages on failure', async () => {
+    const secret = 'AIzaSuperSecretKey12345';
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response('Unavailable', { status: 502 }))
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              error: {
+                status: 'INVALID_ARGUMENT',
+                message: `API key not valid: ${secret}`,
+              },
+            }),
+            {
+              status: 400,
+              headers: { 'Content-Type': 'application/json' },
+            }
+          )
+        )
+    );
+
+    const result = await buildModuleQuestionsDetailed(
+      'HTML_CSS',
+      SAMPLE_PAGES,
+      5,
+      secret
+    );
+    expect(result.backend).toBe('offline');
+    expect(result.error).toContain('INVALID_ARGUMENT');
+    expect(result.error).not.toContain(secret);
+    expect(result.error).toContain('[REDACTED]');
   });
 });

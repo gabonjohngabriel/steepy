@@ -24,7 +24,7 @@ import { DEFAULT_SLEEP_SETTINGS } from '@/features/wellness/engine';
 import type { DayCycleMode, LightingMode, PlayerProfile } from '@/shared/types';
 import { getInitialCycleHour } from '@/shared/utils/dayNightCycle';
 import type { FocusSipState, ModuleMeta, NoteQuizQuestion, PdfStudyCard, StudyNote } from '@/features/study/types';
-import type { QuizStat } from '@/features/study/engine';
+import type { QuizBackend, QuizStat } from '@/features/study/engine';
 import { createInitialHotelState } from '@/features/hotel/engine';
 import { createInitialKitchenState } from '@/features/kitchen/engine';
 import type {
@@ -80,6 +80,10 @@ export function createV5Slices(
     totalNotesRead: 0,
     moduleQuestions: {} as Record<string, NoteQuizQuestion[]>,
     moduleTextless: {} as Record<string, boolean>,
+    moduleQuizMeta: {} as Record<
+      string,
+      { backend: QuizBackend; error?: string; updatedAt: string }
+    >,
     quizStats: {} as Record<string, QuizStat>,
     quizSchemaVersion: 2,
 

@@ -17,7 +17,8 @@ export function formatSourceLabel(question: NoteQuizQuestion): string {
   const pageSuffix =
     question.sourcePage !== undefined ? ` · p. ${question.sourcePage}` : '';
   if (question.sourceKind === 'pdf') {
-    return `PDF: ${question.sourceTitle}${pageSuffix}`;
+    const origin = question.id.startsWith('ai-') ? 'Gemini' : 'Offline';
+    return `PDF (${origin}): ${question.sourceTitle}${pageSuffix}`;
   }
   if (question.sourceKind === 'note') {
     return `Note: ${question.sourceTitle}${pageSuffix}`;
