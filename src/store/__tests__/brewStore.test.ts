@@ -4,7 +4,7 @@ import {
   STEEP_STORAGE_KEY,
   migrateSteepState,
   useSteepStore,
-} from '../../store/useSteepStore';
+} from '../useSteepStore';
 import { WALK_IN_DURATION_SEC } from '@/features/cafe';
 import { mergeGoogleDelta } from '@/features/wellness';
 import { buildCustomerLine } from '@/features/cafe';

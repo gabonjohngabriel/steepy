@@ -8,7 +8,7 @@ import {
   STORE_VERSION,
   migrateSteepState,
   useSteepStore,
-} from '../../store/useSteepStore';
+} from '../useSteepStore';
 import type  { NoteQuizQuestion, PdfStudyCard } from '@/features/study';
 import type  { VisitorId } from '@/shared/types';
 import {
