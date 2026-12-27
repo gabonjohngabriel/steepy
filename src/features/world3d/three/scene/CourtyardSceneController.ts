@@ -89,6 +89,7 @@ import {
   type BuildMarkerRecord,
   type CourtyardRaycastHit,
   type HotelRoomAnchor,
+  type KettleWorldAnchor,
   type MountedDecorRecord,
   type VisitorBubbleAnchor,
 } from './types';
@@ -127,6 +128,7 @@ import { loadDecorAsset } from './decorMeshes';
 export type {
   VisitorBubbleAnchor,
   HotelRoomAnchor,
+  KettleWorldAnchor,
   CourtyardRaycastHit,
 };
 export { HOTEL_FLOOR_HEIGHT, VISITOR_COLOR_HEX, computeHotelSlotXs, computeHotelElevatorX };
@@ -275,9 +277,11 @@ export class CourtyardSceneController {
     ringFill: THREE.Mesh;
     ringMat: THREE.MeshBasicMaterial;
     steamGroup: THREE.Group;
+    labelSprite: THREE.Sprite;
     lastStatus: string;
     lastProgress: number;
   }[] = [];
+  private kettleDomOverlayActive = false;
   private readonly kitchenStationLabels: THREE.Sprite[] = [];
   private readonly kitchenPrepMount = new THREE.Group();
   private kitchenPrepKey = '';
@@ -1197,8 +1201,8 @@ export class CourtyardSceneController {
       const kLabel = this.createStationLabelSprite(`K${ki + 1}`);
       kLabel.scale.set(0.135 * ((kLabel.userData.aspect as number) || 2), 0.135, 1);
       kLabel.position.set(0, 0.38, 0.42);
+      kLabel.visible = !this.kettleDomOverlayActive;
       kg.add(kLabel);
-      this.kitchenStationLabels.push(kLabel);
 
       tagInteractiveRecursive(kg, 'stationId', `kettle_${ki}` as StationId);
       lobby.add(kg);
@@ -1209,6 +1213,7 @@ export class CourtyardSceneController {
         ringFill,
         ringMat,
         steamGroup,
+        labelSprite: kLabel,
         lastStatus: 'empty',
         lastProgress: -1,
       });
@@ -3136,6 +3141,12 @@ export class CourtyardSceneController {
       const mat = label.material as THREE.SpriteMaterial;
       mat.opacity = show ? 0.95 : 0;
     }
+    const showKettleLabel = show && !this.kettleDomOverlayActive;
+    for (const kVisual of this.kitchenKettles) {
+      kVisual.labelSprite.visible = showKettleLabel;
+      const mat = kVisual.labelSprite.material as THREE.SpriteMaterial;
+      mat.opacity = showKettleLabel ? 0.95 : 0;
+    }
   }
 
   private createStationLabelSprite(text: string): THREE.Sprite {
@@ -4381,6 +4392,37 @@ export class CourtyardSceneController {
     return g;
   }
 
+  public setKettleDomOverlayActive(active: boolean): void {
+    if (this.kettleDomOverlayActive === active) return;
+    this.kettleDomOverlayActive = active;
+    const showLabel = (this.activeShiftMode || this.playerNearBrewBar) && !active;
+    for (const kVisual of this.kitchenKettles) {
+      kVisual.labelSprite.visible = showLabel;
+      const mat = kVisual.labelSprite.material as THREE.SpriteMaterial;
+      mat.opacity = showLabel ? 0.95 : 0;
+      if (active) {
+        kVisual.ringBg.visible = false;
+        kVisual.ringFill.visible = false;
+      }
+    }
+  }
+
+  public getKitchenKettleAnchors(): KettleWorldAnchor[] {
+    const anchors: KettleWorldAnchor[] = [];
+    for (let i = 0; i < this.kitchenKettles.length; i++) {
+      const wp = new THREE.Vector3();
+      this.kitchenKettles[i].group.getWorldPosition(wp);
+      wp.y += 0.62;
+      wp.z += 0.14;
+      anchors.push({
+        index: i,
+        id: `kettle_${i}`,
+        worldPos: wp,
+      });
+    }
+    return anchors;
+  }
+
   public syncKitchen(kitchen: KitchenState, elapsedSec: number): void {
     // 1. Update all active copper kettles (K1..K3, K4, K5) progress rings & steam
     for (let i = 0; i < this.kitchenKettles.length; i++) {
@@ -4390,8 +4432,9 @@ export class CourtyardSceneController {
 
       const ratio = slot.targetSec > 0 ? clamp01(slot.elapsedSec / slot.targetSec) : 0;
       const isActive = slot.status !== 'empty';
-      kVisual.ringBg.visible = isActive;
-      kVisual.ringFill.visible = isActive;
+      const show3DRing = isActive && !this.kettleDomOverlayActive;
+      kVisual.ringBg.visible = show3DRing;
+      kVisual.ringFill.visible = show3DRing;
 
       if (isActive) {
         if (slot.status === 'perfect') {

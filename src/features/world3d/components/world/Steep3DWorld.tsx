@@ -94,6 +94,7 @@ export interface Steep3DWorldProps {
   onBuildHotelRoomAtSlot?: (roomId: string, type: BuildableHotelRoomType) => void;
   onDemolishHotelRoom?: (roomId: string) => void;
   onInteractKitchenStation?: (stationId: StationId) => void;
+  onInteractKettle?: (kettleIndex: number) => void;
 }
 
 interface WalkTarget {
@@ -119,6 +120,7 @@ import {
   type DynamicStoreKitchenSlice,
 } from './worldConstants';
 import { HotelTowerOverlays } from './HotelTowerOverlays';
+import { KettleWorldOverlays } from './KettleWorldOverlays';
 
 export function Steep3DWorld({
   isTitleScreen,
@@ -155,6 +157,7 @@ export function Steep3DWorld({
   onBuildHotelRoomAtSlot,
   onDemolishHotelRoom,
   onInteractKitchenStation,
+  onInteractKettle,
 }: Steep3DWorldProps) {
   const dayCycleMode = useSteepStore((s) => s.dayCycleMode);
   const setCycleHour = useSteepStore((s) => s.setCycleHour);
@@ -166,9 +169,9 @@ export function Steep3DWorld({
   const storeCafePlotTier = useSteepStore((s) => s.cafePlotTier);
   const resolvedCafePlotTier = cafePlotTierProp ?? storeCafePlotTier;
   const carryingCup = useSteepStore((s) => s.carryingCup);
-  const kitchenHeld = useSteepStore(
-    (s) => (s as unknown as DynamicStoreKitchenSlice).kitchen?.held ?? null
-  );
+  const kitchen = useSteepStore((s) => s.kitchen);
+  const soundEnabled = useSteepStore((s) => s.soundEnabled);
+  const kitchenHeld = kitchen.held ?? null;
   const tickHotelSimulation = useSteepStore((s) => s.tickHotelSimulation);
   const checkIns = useSteepStore((s) => s.checkIns);
   const clinicalVitals = useSteepStore((s) => s.clinicalVitals);
@@ -325,6 +328,7 @@ export function Steep3DWorld({
   const expandShaftBtnRef = useRef<HTMLButtonElement | null>(null);
   const hotelBadgeElMapRef = useRef<Map<string, HTMLButtonElement>>(new Map());
   const hotelPopupElMapRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const kettleBadgeElMapRef = useRef<Map<number, HTMLButtonElement>>(new Map());
 
   const dispatchStationInteract = useCallback((stationId: StationId) => {
     const p = propsRef.current;
@@ -1623,6 +1627,36 @@ export function Steep3DWorld({
         el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -50%)`;
       }
 
+      // Project 3D Kitchen Kettle badges (K1–K5) during active café roam shifts
+      const showKettleOverlays =
+        canShowOverlays && p.cameraFocus === 'roam' && currentFlow.mode !== 'idle';
+      controller.setKettleDomOverlayActive(showKettleOverlays);
+      const kettleAnchors = showKettleOverlays
+        ? controller.getKitchenKettleAnchors()
+        : [];
+      const kettleAnchorByIdx = new Map(kettleAnchors.map((a) => [a.index, a]));
+      for (const [idx, el] of kettleBadgeElMapRef.current.entries()) {
+        const anchor = kettleAnchorByIdx.get(idx);
+        if (!showKettleOverlays || !anchor) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          continue;
+        }
+        projVec.copy(anchor.worldPos).project(camera);
+        if (projVec.z >= 1) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          continue;
+        }
+        const sx = (projVec.x * 0.5 + 0.5) * viewW;
+        const sy = (-projVec.y * 0.5 + 0.5) * viewH;
+        const onScreen =
+          sx > -40 && sx < viewW + 40 && sy > -20 && sy < viewH + 40;
+        el.style.opacity = onScreen ? '1' : '0';
+        el.style.pointerEvents = onScreen ? 'auto' : 'none';
+        el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
+      }
+
       // Project on-map Tower View Expand Wing & Expand Shaft floating buttons
       const wingEl = expandWingBtnRef.current;
       if (wingEl) {
@@ -1769,6 +1803,13 @@ export function Steep3DWorld({
           onClickHotelRoom={onClickHotelRoom}
           onExpandWing={onExpandWing}
           onExpandShaft={onExpandShaft}
+        />
+
+        <KettleWorldOverlays
+          kitchen={kitchen}
+          soundEnabled={soundEnabled}
+          kettleBadgeElMapRef={kettleBadgeElMapRef}
+          onInteractKettle={onInteractKettle}
         />
 
         {/* Projected Floating [E] Station Prompt Badge (hidden; 3D E sprite handles desktop prompt) */}

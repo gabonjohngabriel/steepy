@@ -20,6 +20,12 @@ export interface HotelRoomAnchor {
   isEmpty: boolean;
 }
 
+export interface KettleWorldAnchor {
+  index: number;
+  id: string;
+  worldPos: THREE.Vector3;
+}
+
 export interface CourtyardRaycastHit {
   type:
     | 'anchor'

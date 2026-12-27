@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { AmbienceMode } from '@/shared/utils/sound';
 
 export const CALM_STYLE = {
@@ -39,10 +40,10 @@ export interface SteepHudOverlayProps {
   onToggleCameraView: (mode: 'cafe' | 'tower') => void;
   onOpenNotifications?: () => void;
   onOpenShortcuts?: () => void;
-  onOpenGarnishModal?: () => void;
   unreadNotificationsCount?: number;
   onOpenCertification?: () => void;
   onTriggerScholarQuiz?: (guestId: string) => void;
   onOpenClinical?: (tab?: 'brief' | 'vitals' | 'evidence') => void;
   comboStreak?: number;
+  leftRailKitchenSlot?: ReactNode;
 }

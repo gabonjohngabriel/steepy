@@ -38,7 +38,7 @@ export {
 export {
   SteepHudOverlay,
   CyclePhaseIcon,
-  BottomActionDock,
+  TopHudBar,
   type SteepHudOverlayProps,
-  type BottomActionDockProps,
+  type TopHudBarProps,
 } from './components/hud';

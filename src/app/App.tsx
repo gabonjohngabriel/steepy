@@ -1538,6 +1538,9 @@ export function App() {
           }
         }}
         onInteractKitchenStation={handleInteractKitchenStation}
+        onInteractKettle={(idx) => {
+          guideToStation(`kettle_${idx}` as StationId);
+        }}
       />
 
       {/* Low Calm gently dims the café. Visual only; never removes progress. */}

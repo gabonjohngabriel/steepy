@@ -6,5 +6,6 @@ export {
   computeHotelElevatorX,
   type VisitorBubbleAnchor,
   type HotelRoomAnchor,
+  type KettleWorldAnchor,
   type CourtyardRaycastHit,
 } from './CourtyardSceneController';
