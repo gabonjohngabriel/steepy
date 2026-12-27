@@ -1,13 +1,15 @@
 {
-  // Cloudflare Worker proxy for Gemini PDF quiz generation.
+  // DEPRECATED: Unified deployment now uses the root `wrangler.jsonc`
+  // (Worker name `steepy`, serving `./dist` static assets + `/api/quiz`).
+  // Do not deploy this standalone config separately.
   //
   // Local development:
-  //   1. Create worker/gemini-quiz/.dev.vars (gitignored) with:
+  //   1. Create `.dev.vars` at the repo root (gitignored) with:
   //        GEMINI_API_KEY=your-key-here
-  //   2. Run: npx wrangler dev --config worker/gemini-quiz/wrangler.jsonc
+  //   2. Run: pnpm run cf:dev
   //
   // Production secret:
-  //   npx wrangler secret put GEMINI_API_KEY --config worker/gemini-quiz/wrangler.jsonc
+  //   pnpm exec wrangler secret put GEMINI_API_KEY
   //
   // NEVER put GEMINI_API_KEY in .env, VITE_*, or client code.
   "$schema": "node_modules/wrangler/config-schema.json",

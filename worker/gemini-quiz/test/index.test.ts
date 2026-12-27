@@ -132,4 +132,51 @@ describe('gemini-quiz worker', () => {
     const res = await worker.fetch(req, BASE_ENV);
     expect(res.status).toBe(502);
   });
+
+  it('allows same-origin POST even when not explicitly listed in ALLOWED_ORIGINS', async () => {
+    const req = new Request('https://steepy.gabonjohngabriel.workers.dev/api/quiz', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://steepy.gabonjohngabriel.workers.dev',
+      },
+      body: JSON.stringify({
+        moduleName: 'Bio',
+        text: 'Mitochondria produce ATP for cellular work.',
+        count: 1,
+      }),
+    });
+
+    const res = await worker.fetch(req, { ALLOWED_ORIGINS: 'http://localhost:5173' });
+    expect(res.status).toBe(502);
+    await expect(res.json()).resolves.toEqual({ error: 'Quiz service not configured' });
+  });
+
+  it('delegates non-API requests to ASSETS binding when present', async () => {
+    const assetFetch = vi.fn().mockResolvedValue(new Response('<h1>Steepy</h1>', { status: 200 }));
+    const req = new Request('https://steepy.gabonjohngabriel.workers.dev/about');
+
+    const res = await worker.fetch(req, {
+      ...BASE_ENV,
+      ASSETS: { fetch: assetFetch },
+    });
+
+    expect(assetFetch).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe(200);
+    await expect(res.text()).resolves.toBe('<h1>Steepy</h1>');
+  });
+
+  it('returns 404 JSON for unknown /api routes even when ASSETS is present', async () => {
+    const assetFetch = vi.fn();
+    const req = new Request('https://steepy.gabonjohngabriel.workers.dev/api/unknown');
+
+    const res = await worker.fetch(req, {
+      ...BASE_ENV,
+      ASSETS: { fetch: assetFetch },
+    });
+
+    expect(assetFetch).not.toHaveBeenCalled();
+    expect(res.status).toBe(404);
+    await expect(res.json()).resolves.toEqual({ error: 'Not found' });
+  });
 });

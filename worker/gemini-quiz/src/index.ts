@@ -1,7 +1,12 @@
+export interface AssetBinding {
+  fetch(request: Request): Promise<Response>;
+}
+
 export interface Env {
-  GEMINI_API_KEY: string;
+  GEMINI_API_KEY?: string;
   ALLOWED_ORIGINS?: string;
   GEMINI_MODEL?: string;
+  ASSETS?: AssetBinding;
 }
 
 type WorkerQuizFormat =
@@ -238,12 +243,27 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname !== '/api/quiz') {
+      if (!url.pathname.startsWith('/api/') && env.ASSETS) {
+        return env.ASSETS.fetch(request);
+      }
       return jsonResponse({ error: 'Not found' }, 404);
     }
 
     const origin = request.headers.get('Origin');
     const allowedOrigins = parseAllowedOrigins(env.ALLOWED_ORIGINS);
-    if (!origin || !allowedOrigins.includes(origin)) {
+    const isAllowedOrigin = Boolean(
+      origin && (origin === url.origin || allowedOrigins.includes(origin))
+    );
+    if (!isAllowedOrigin) {
+      console.log(
+        JSON.stringify({
+          event: 'quiz_request_rejected',
+          reason: 'forbidden_origin',
+          status: 403,
+          method: request.method,
+          path: url.pathname,
+        })
+      );
       return jsonResponse({ error: 'Forbidden origin' }, 403);
     }
 
@@ -279,6 +299,13 @@ export default {
     const count = Math.max(MIN_COUNT, Math.min(MAX_COUNT, Math.floor(rawCount)));
 
     if (!env.GEMINI_API_KEY) {
+      console.error(
+        JSON.stringify({
+          event: 'quiz_service_unconfigured',
+          status: 502,
+          path: url.pathname,
+        })
+      );
       return jsonResponse({ error: 'Quiz service not configured' }, 502, origin);
     }
 
@@ -363,10 +390,25 @@ export default {
         }),
       });
     } catch {
+      console.error(
+        JSON.stringify({
+          event: 'quiz_upstream_fetch_error',
+          status: 502,
+          model,
+        })
+      );
       return jsonResponse({ error: 'Upstream request failed' }, 502, origin);
     }
 
     if (!upstreamRes.ok) {
+      console.error(
+        JSON.stringify({
+          event: 'quiz_upstream_http_error',
+          status: 502,
+          upstreamStatus: upstreamRes.status,
+          model,
+        })
+      );
       return jsonResponse({ error: 'Upstream Gemini error' }, 502, origin);
     }
 
@@ -378,10 +420,24 @@ export default {
       };
       const rawJson = payload.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawJson) {
+        console.error(
+          JSON.stringify({
+            event: 'quiz_upstream_empty',
+            status: 502,
+            model,
+          })
+        );
         return jsonResponse({ error: 'Empty upstream response' }, 502, origin);
       }
       const parsed = JSON.parse(rawJson) as { questions?: unknown[] };
       if (!Array.isArray(parsed.questions)) {
+        console.error(
+          JSON.stringify({
+            event: 'quiz_upstream_malformed',
+            status: 502,
+            model,
+          })
+        );
         return jsonResponse({ error: 'Malformed upstream JSON' }, 502, origin);
       }
 
@@ -390,11 +446,33 @@ export default {
         count
       );
       if (questions.length === 0) {
+        console.error(
+          JSON.stringify({
+            event: 'quiz_no_valid_questions',
+            status: 502,
+            model,
+          })
+        );
         return jsonResponse({ error: 'No valid questions returned' }, 502, origin);
       }
 
+      console.log(
+        JSON.stringify({
+          event: 'quiz_generated',
+          status: 200,
+          model,
+          questionCount: questions.length,
+        })
+      );
       return jsonResponse({ questions }, 200, origin);
     } catch {
+      console.error(
+        JSON.stringify({
+          event: 'quiz_upstream_parse_error',
+          status: 502,
+          model,
+        })
+      );
       return jsonResponse({ error: 'Failed to parse upstream response' }, 502, origin);
     }
   },
