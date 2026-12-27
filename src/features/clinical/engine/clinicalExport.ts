@@ -8,14 +8,14 @@ import type {
   MedicationLog,
   RecoveryCheckIn,
   WearableSummary,
-} from '../types/clinical';
+} from '../types';
 import {
   CLINICAL_COPY,
   CLINICAL_DISCLAIMER,
   KEY_EVIDENCE_CITATIONS,
   classifyBloodPressure,
   classifyGlucose,
-} from './clinicalEngine';
+} from './clinical';
 
 function safeFilenamePart(value: string): string {
   const cleaned = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

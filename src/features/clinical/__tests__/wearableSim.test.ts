@@ -3,7 +3,7 @@ import {
   WEARABLE_PROVIDERS,
   computeWearableSummary,
   generateSimulatedWearableWeek,
-} from '../wearableSim';
+} from '../engine/wearableSim';
 
 describe('wearableSim', () => {
   it('generates 7 simulated daily Steps + Sleep readings per provider', () => {

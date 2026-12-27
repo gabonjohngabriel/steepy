@@ -49,7 +49,7 @@ import {
   getActiveHealthDaysCount,
   useSteepStore,
 } from '../../store/useSteepStore';
-import { computeDailyHealthPulse } from '../../lib/clinicalEngine';
+import { computeDailyHealthPulse } from '@/features/clinical/engine';
 import type { BuildableHotelRoomType } from '../../types/hotel';
 import type { HeldItem, KitchenState } from '@/features/kitchen';
 import type  { ActiveGuestOrder } from '@/features/cafe';

@@ -20,21 +20,8 @@ import type {
 import type  { CarryingCupState } from '@/features/cafe/types';
 import type  { DailyPlanState, DailySleepHoursBucket } from '@/features/wellness/types';
 import type  { NoteQuizQuestion, PdfStudyCard, StudyQaCard } from '@/features/study/types';
-import type {
-  AppNotificationItem,
-  CareAlertState,
-  ClinicalLanguage,
-  ClinicalVitalLog,
-  CycleCheckIn,
-  HealthTrackerId,
-  MedicationLog,
-  NotificationPreferences,
-  RecoveryCheckIn,
-  RecoveryComfortLevel,
-  RecoveryDifficultyTag,
-  WearableDailyReading,
-  WearableProviderId,
-} from '../types/clinical';
+import type  { AppNotificationItem, NotificationPreferences } from '@/features/hud/types';
+import type  { CareAlertState, ClinicalLanguage, ClinicalVitalLog, CycleCheckIn, HealthTrackerId, MedicationLog, RecoveryCheckIn, RecoveryComfortLevel, RecoveryDifficultyTag, WearableDailyReading, WearableProviderId } from '@/features/clinical/types';
 import { computeCafeLevel, evaluateBrewCraft } from '@/features/cafe/engine';
 import { getInitialCycleHour } from '@/shared/utils/dayNightCycle';
 import {
@@ -126,7 +113,7 @@ import {
   buildJudgeDemoData,
   evaluateCriticalCareAlert,
   getApothecaryCheckInInsight,
-} from '../lib/clinicalEngine';
+} from '@/features/clinical/engine';
 import {
   DEFAULT_NOTIFICATION_PREFS,
   dispatchBrowserNotification,
@@ -134,7 +121,7 @@ import {
 import {
   type WearableSimPreset,
   generateSimulatedWearableWeek,
-} from '../lib/wearableSim';
+} from '@/features/clinical/engine';
 import {
   canPlaceGridDecorDynamic,
   degToGridRotation,

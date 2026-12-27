@@ -2,7 +2,7 @@ import type {
   WearableDailyReading,
   WearableProviderId,
   WearableSummary,
-} from '../types/clinical';
+} from '../types';
 
 export interface WearableProviderMeta {
   id: WearableProviderId;

@@ -219,14 +219,3 @@ export interface RecoveryCheckIn {
   difficultyTags: RecoveryDifficultyTag[];
 }
 
-import type {
-  AppNotificationItem,
-  AppNotificationKind,
-  NotificationPreferences,
-} from '@/features/hud';
-
-export type {
-  AppNotificationItem,
-  AppNotificationKind,
-  NotificationPreferences,
-};

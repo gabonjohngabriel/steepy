@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronDown, ChevronUp, HeartPulse, Sparkles } from 'lucide-react';
-import { DEFAULT_RECOVERY_MILESTONE_LABELS } from '@/lib/clinicalEngine';
+import { DEFAULT_RECOVERY_MILESTONE_LABELS } from '@/features/clinical/engine';
 import { playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '@/store/useSteepStore';
 import type  { TaskOrder } from '../types';
-import type  { MedicationLog, RecoveryComfortLevel, RecoveryDifficultyTag } from '@/types/clinical';
+import type   { MedicationLog, RecoveryComfortLevel, RecoveryDifficultyTag } from '@/features/clinical/types';
 import type  { DailySleepHoursBucket } from '../types';
 import type  { SleepQuality } from '../types';
 import type  { StudyNote } from '@/features/study';

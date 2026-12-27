@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { calmBand } from '@/shared/utils/calm';
-import { computeDailyHealthPulse } from '@/lib/clinicalEngine';
+import { computeDailyHealthPulse } from '@/features/clinical/engine';
 import {
   DEFAULT_DAY_CYCLE_DURATION_SEC,
   formatCycleClock,

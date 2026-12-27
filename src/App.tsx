@@ -11,10 +11,10 @@ import {
   computeMorningHotelBonus,
   getHotelRoomMeta,
 } from './lib/hotelEngine';
-import { DEFAULT_RECOVERY_MILESTONE_LABELS } from './lib/clinicalEngine';
+import { DEFAULT_RECOVERY_MILESTONE_LABELS } from '@/features/clinical/engine';
 import { sampleDayNightLighting } from '@/shared/utils/dayNightCycle';
 import { evaluateDueReminders } from '@/features/hud';
-import type { AppNotificationItem } from './types/clinical';
+import type  { AppNotificationItem } from '@/features/hud/types';
 import { pickRandomQuizQuestion } from '@/features/study';
 import {
   getDrinkBaseMeta,
@@ -64,11 +64,11 @@ import { ShiftReceiptModal } from '@/features/cafe';
 import { TactileBrewModal } from '@/features/cafe';
 import { NotesShelfModal } from '@/features/study';
 import { FocusSipPanel } from '@/features/cafe';
-import { CareAlertModal } from './components/game/CareAlertModal';
+import { CareAlertModal } from '@/features/clinical';
 import {
   HealthHubView,
   type HealthHubTab,
-} from './components/game/HealthHubView';
+} from '@/features/clinical';
 import {
   NotificationCenter,
   NotificationToastBanner,

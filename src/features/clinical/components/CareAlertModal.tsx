@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { playTapSound } from '@/shared/utils/sound';
-import type { CareAlertState } from '../../types/clinical';
+import type { CareAlertState } from '../types';
 
 export interface CareAlertModalProps {
   alert: CareAlertState | null;

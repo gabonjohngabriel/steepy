@@ -1,9 +1,6 @@
 import type  { TaskOrder } from '@/features/wellness/types';
-import type {
-  AppNotificationItem,
-  MedicationLog,
-  NotificationPreferences,
-} from '@/types/clinical';
+import type  { AppNotificationItem, NotificationPreferences } from '@/features/hud/types';
+import type  { MedicationLog } from '@/features/clinical/types';
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
   inAppEnabled: true,

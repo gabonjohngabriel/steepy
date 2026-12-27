@@ -13,13 +13,13 @@ import {
   evaluateCriticalCareAlert,
   getApothecaryCheckInInsight,
   getMedicationSafetyGuidance,
-} from '../clinicalEngine';
+} from '../engine/clinical';
 import {
   getActiveHealthDaysCount,
   migrateSteepState,
   useSteepStore,
-} from '../../store/useSteepStore';
-import { parseVitalsFromOcrText } from '../vitalsOcr';
+} from '@/store/useSteepStore';
+import { parseVitalsFromOcrText } from '../engine/vitalsOcr';
 import { validateGridPlacement } from '@/features/decor/engine';
 
 const EXPECTED_PMIDS = [
