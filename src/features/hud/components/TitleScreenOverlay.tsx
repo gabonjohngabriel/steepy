@@ -96,8 +96,7 @@ export function TitleScreenOverlay({
                 className="relative mt-1 flex flex-col items-center sm:mt-2">
                 {/* Perched tilted Animal Crossing–style pill tag */}
                 <div className="ac-speaker-pill z-10 -mb-3.5 text-xs tracking-wide uppercase">
-                    <CalmLeafIcon size={16} />
-                    <span>Cozy Woodland Café &amp; 3D Theme Hotel</span>
+                    <span>Healthcare Café &amp; 3D Hotel</span>
                 </div>
 
                 <div
@@ -121,8 +120,8 @@ export function TitleScreenOverlay({
                             damping: 26,
                             mass: 0.9,
                         }}
-                        className="pointer-events-none hidden w-[220px] shrink-0 sm:block md:w-[280px] lg:w-[320px]">
-                        <SteepyLogoSvg className="h-auto w-full text-[#FFFBF0] drop-shadow-[0_6px_18px_rgba(42,28,18,0.55)]" />
+                        className="pointer-events-none mx-auto hidden w-[220px] shrink-0 sm:block md:w-[280px] lg:w-[320px] flex items-center justify-center">
+                        <SteepyLogoSvg className="h-auto w-full text-[#7D6452]" />
                     </motion.div>
 
                     {/* Cozy dialogue-style tagline */}
