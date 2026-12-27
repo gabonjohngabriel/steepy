@@ -417,4 +417,42 @@ describe('gemini-quiz worker', () => {
       colo: 'HKG',
     });
   });
+
+  it('requests full-document coverage and allows up to 40 questions', async () => {
+    const questions = Array.from({ length: 25 }, (_, i) => ({
+      format: 'multiple_choice',
+      prompt: `Question ${i + 1}?`,
+      answer: `Answer ${i + 1}`,
+      choices: [`Answer ${i + 1}`, 'B', 'C', 'D'],
+      sourceExcerpt: `Excerpt ${i + 1}`,
+      sourcePage: i + 1,
+    }));
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            { content: { parts: [{ text: JSON.stringify({ questions }) }] } },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await worker.fetch(
+      makeRequest({
+        moduleName: 'FullPDF',
+        text: 'A'.repeat(25_000),
+        count: 25,
+      }),
+      BASE_ENV
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { questions: unknown[] };
+    expect(json.questions).toHaveLength(25);
+    const sent = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as {
+      contents: Array<{ parts: Array<{ text: string }> }>;
+    };
+    expect(sent.contents[0].parts[0].text).toContain('very first page to the very last page');
+  });
 });

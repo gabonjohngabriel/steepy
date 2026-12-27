@@ -21,6 +21,7 @@ export {
 } from './samplePdf';
 export {
   extractTextFromUploadedFile,
+  computeRecommendedQuizCount,
   fetchAiQuestions,
   buildModuleQuestions,
   buildModuleQuestionsDetailed,

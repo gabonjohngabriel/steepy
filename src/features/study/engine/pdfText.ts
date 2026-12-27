@@ -23,7 +23,7 @@ if (
  */
 export async function extractPdfText(
   data: ArrayBuffer,
-  maxPages = 60
+  maxPages = 200
 ): Promise<PdfPageText[]> {
   if (maxPages <= 0 || data.byteLength === 0) return [];
 

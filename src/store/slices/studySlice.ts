@@ -4,6 +4,7 @@ import type { StudyNote, StudyQaCard } from '@/features/study/types';
 import {
   SAMPLE_STUDY_NOTES,
   buildModuleQuestionsDetailed,
+  computeRecommendedQuizCount,
   extractPdfStudyCards,
   extractPdfText,
   recordAnswer,
@@ -167,10 +168,11 @@ export const createStudySlice: StateCreator<
             }));
             return { count: 0, textless: true };
           }
+          const targetCount = computeRecommendedQuizCount(pages);
           const res = await buildModuleQuestionsDetailed(
             mod.name,
             pages,
-            10,
+            targetCount,
             get().geminiApiKey
           );
           const extractedCards = extractPdfStudyCards(pages, mod.name);

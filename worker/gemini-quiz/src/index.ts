@@ -51,9 +51,9 @@ export interface WorkerQuizQuestion {
 }
 
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
-const MAX_TEXT_LENGTH = 12_000;
+const MAX_TEXT_LENGTH = 200_000;
 const MIN_COUNT = 1;
-const MAX_COUNT = 15;
+const MAX_COUNT = 40;
 
 const VALID_FORMATS = new Set<WorkerQuizFormat>([
     "multiple_choice",
@@ -347,6 +347,7 @@ export default {
         const instruction = [
             `Generate ${count} grounded study questions from the provided study module "${moduleName}".`,
             "Every question MUST be strictly based on the provided text. Ignore university headers, page numbers, handout banners, and raw code snippets.",
+            "Cover ALL major sections, topics, and [Page N] ranges evenly from the very first page to the very last page — do NOT cluster questions on the opening pages. Every major topic or section in the document should be tested at least once.",
             'Use a balanced mix of formats (~35% "multiple_choice", ~25% "identification", ~25% "fill_blank", ~15% "matching").',
             'For "multiple_choice": provide exactly 4 distinct choices, one of which matches `answer` verbatim.',
             'For "identification": use prompt "Identify the concept: <clean definition>" with `answer` set to the concise term.',

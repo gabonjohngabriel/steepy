@@ -3,8 +3,18 @@ import { generateOfflineQuestions } from './pdfQuizOffline';
 import { extractPdfText, type PdfPageText } from './pdfText';
 
 const DEFAULT_TIMEOUT_MS = 45_000;
-const MAX_TEXT_CHARS = 12_000;
+const MAX_TEXT_CHARS = 200_000;
 const GEMINI_DIRECT_MODEL = 'gemini-3.5-flash-lite';
+
+/**
+ * Scales the target question count with PDF size so multi-page reviewers
+ * are covered from start to finish (clamped between 10 and 40).
+ */
+export function computeRecommendedQuizCount(pages: readonly PdfPageText[]): number {
+  const totalChars = pages.reduce((sum, p) => sum + p.text.trim().length, 0);
+  const byChars = Math.ceil(totalChars / 2_500);
+  return Math.min(40, Math.max(10, pages.length, byChars));
+}
 
 export type QuizBackend = 'worker_gemini' | 'direct_gemini' | 'offline';
 
@@ -313,6 +323,7 @@ async function fetchDirectGeminiQuestions(
 
   const instruction = [
     `Generate ${count} gentle, grounded study recall questions from the study module "${moduleName}".`,
+    'Cover ALL major sections, topics, and [Page N] ranges evenly from the very first page to the very last page — do NOT cluster questions on the opening pages.',
     'Every question MUST be strictly based on the provided text. Ignore headers, page numbers, and raw code.',
     'Use a balanced mix of formats ("multiple_choice", "identification", "fill_blank", "matching").',
     'For "multiple_choice": provide exactly 4 distinct choices, one matching `answer` verbatim.',
