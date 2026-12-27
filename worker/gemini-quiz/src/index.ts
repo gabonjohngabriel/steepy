@@ -50,7 +50,7 @@ export interface WorkerQuizQuestion {
   sourcePage?: number;
 }
 
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-4-hydrogen';
 const MAX_TEXT_LENGTH = 30_000;
 const MIN_COUNT = 1;
 const MAX_COUNT = 15;
@@ -341,6 +341,7 @@ export default {
             },
           ],
           generationConfig: {
+            thinkingConfig: { thinkingLevel: 'LOW' },
             responseMimeType: 'application/json',
             responseSchema: {
               type: 'OBJECT',
@@ -415,10 +416,13 @@ export default {
     try {
       const payload = (await upstreamRes.json()) as {
         candidates?: Array<{
-          content?: { parts?: Array<{ text?: string }> };
+          content?: { parts?: Array<{ text?: string; thought?: boolean }> };
         }>;
       };
-      const rawJson = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+      const parts = payload.candidates?.[0]?.content?.parts ?? [];
+      const rawJson = parts.find(
+        (p) => !p.thought && typeof p.text === 'string' && p.text.trim()
+      )?.text;
       if (!rawJson) {
         console.error(
           JSON.stringify({

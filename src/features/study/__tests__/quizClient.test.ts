@@ -121,6 +121,12 @@ describe('quizClient', () => {
       'AIzaFakeLocalTestKey'
     );
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [directUrl, directInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(directUrl).toContain('models/gemini-4-hydrogen:generateContent');
+    const directBody = JSON.parse(String(directInit.body)) as {
+      generationConfig?: { thinkingConfig?: { thinkingLevel?: string } };
+    };
+    expect(directBody.generationConfig?.thinkingConfig?.thinkingLevel).toBe('LOW');
     expect(res).toHaveLength(1);
     expect(res[0].answer).toBe('Cascading Style Sheets');
   });

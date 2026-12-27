@@ -4,7 +4,7 @@ import { extractPdfText, type PdfPageText } from './pdfText';
 
 const DEFAULT_TIMEOUT_MS = 8_000;
 const MAX_TEXT_CHARS = 30_000;
-const GEMINI_DIRECT_MODEL = 'gemini-2.5-flash';
+const GEMINI_DIRECT_MODEL = 'gemini-4-hydrogen';
 
 const VALID_FORMATS = new Set<QuizFormat>([
   'multiple_choice',
@@ -225,6 +225,7 @@ async function fetchDirectGeminiQuestions(
           },
         ],
         generationConfig: {
+          thinkingConfig: { thinkingLevel: 'LOW' },
           responseMimeType: 'application/json',
           responseSchema: {
             type: 'OBJECT',
@@ -277,9 +278,14 @@ async function fetchDirectGeminiQuestions(
 
     if (!res.ok) return null;
     const payload = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+      }>;
     };
-    const rawJson = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+    const parts = payload.candidates?.[0]?.content?.parts ?? [];
+    const rawJson = parts.find(
+      (p) => !p.thought && typeof p.text === 'string' && p.text.trim()
+    )?.text;
     if (!rawJson) return null;
     const parsed = JSON.parse(rawJson) as { questions?: unknown };
     if (!Array.isArray(parsed.questions)) return null;

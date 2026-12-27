@@ -86,10 +86,15 @@ describe('gemini-quiz worker', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(calledUrl).toContain('generativelanguage.googleapis.com');
+    expect(calledUrl).toContain('models/gemini-4-hydrogen:generateContent');
     expect(calledUrl).not.toContain('test-secret-key');
     expect((calledInit.headers as Record<string, string>)['x-goog-api-key']).toBe(
       'test-secret-key'
     );
+    const sentBody = JSON.parse(String(calledInit.body)) as {
+      generationConfig?: { thinkingConfig?: { thinkingLevel?: string } };
+    };
+    expect(sentBody.generationConfig?.thinkingConfig?.thinkingLevel).toBe('LOW');
 
     const json = (await res.json()) as {
       questions: Array<{
@@ -178,5 +183,59 @@ describe('gemini-quiz worker', () => {
     expect(assetFetch).not.toHaveBeenCalled();
     expect(res.status).toBe(404);
     await expect(res.json()).resolves.toEqual({ error: 'Not found' });
+  });
+
+  it('skips thought parts when parsing Gemini 4 Hydrogen response JSON', async () => {
+    const geminiPayload = {
+      candidates: [
+        {
+          content: {
+            parts: [
+              { thought: true, text: 'Let me design a concise question.' },
+              {
+                text: JSON.stringify({
+                  questions: [
+                    {
+                      format: 'multiple_choice',
+                      prompt: 'What does a div element represent in HTML?',
+                      answer: 'A generic block-level container',
+                      choices: [
+                        'A generic block-level container',
+                        'An inline emphasis tag',
+                        'A table header cell',
+                        'A script loader',
+                      ],
+                      sourceExcerpt: 'A div is a block-level container element.',
+                    },
+                  ],
+                }),
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(geminiPayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    );
+
+    const res = await worker.fetch(
+      makeRequest({
+        moduleName: 'HTML_CSS',
+        text: 'A div is a block-level container element.',
+        count: 1,
+      }),
+      BASE_ENV
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { questions: Array<{ answer: string }> };
+    expect(json.questions[0].answer).toBe('A generic block-level container');
   });
 });
