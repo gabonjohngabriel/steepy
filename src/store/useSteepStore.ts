@@ -87,7 +87,7 @@ import {
 import {
   getCafePlotExpansionCost,
   getCafePlotSpec,
-} from '../lib/world25d';
+} from '@/features/world3d/engine';
 import { loadModuleBlob } from '@/shared/utils/moduleStorage';
 import { extractAllQuizQuestions } from '@/features/study/engine';
 import { extractPdfText } from '@/features/study/engine';

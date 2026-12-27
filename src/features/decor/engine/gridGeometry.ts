@@ -1,5 +1,5 @@
 import type { DecorItem, GridCoord, GridRotation } from '../types/decor.types';
-import { getCafePlotSpec } from '@/lib/world25d';
+import { getCafePlotSpec } from '@/features/world3d/engine';
 
 export interface DecorFootprint {
   w: number;

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, Eraser, Grid3x3, Hammer, RotateCw, Store, Trash2 } from 'lucide-react';
 import { getDecorById } from '../engine';
-import { getCafePlotExpansionCost, getCafePlotSpec } from '@/lib/world25d';
+import { getCafePlotExpansionCost, getCafePlotSpec } from '@/features/world3d/engine';
 import { playOrderDelight, playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '@/store/useSteepStore';
 import type { BuildRotationMode, DecorItemId } from '../types/decor.types';

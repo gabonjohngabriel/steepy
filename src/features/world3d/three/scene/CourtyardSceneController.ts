@@ -15,7 +15,6 @@ import {
   normalizeRotationDeg,
   toGridKey,
   worldToGridCellDynamic,
-  type DecorCatalogItem,
 } from '@/features/decor/engine';
 import {
   DEFAULT_DAY_CYCLE_DURATION_SEC,
@@ -42,7 +41,7 @@ import {
   getWingPropLayouts,
   type PlayerWorldState,
   type StationId,
-} from '../world25d';
+} from '../../engine/world25d';
 import { getWingCafeUpgrades } from '@/features/kitchen/engine';
 import { DEFAULT_HOTEL_COLOR_THEME } from '@/features/hotel/engine';
 import {
@@ -50,7 +49,7 @@ import {
   WALK_IN_DURATION_SEC,
   WALK_OUT_DURATION_SEC,
 } from '@/features/cafe/engine';
-import type  { ActiveGuestOrder, CustomerPhase, VisitorOrder } from '@/features/cafe/types';
+import type  { ActiveGuestOrder, VisitorOrder } from '@/features/cafe/types';
 import type  { AnchorSlotId, DecorItemId, GridCoord, GridRotation, PlacedGridDecor } from '@/features/decor/types';
 import type  { LightingMode, VisitorId } from '@/shared/types';
 import type {
@@ -59,908 +58,78 @@ import type {
   HotelFloorLitter,
   HotelGuest,
   HotelRoomSlot,
-  HotelRoomStatusLight,
   HotelRoomType,
   HotelStaffMember,
   HotelState,
 } from '@/features/hotel/types';
 import type { HeldItem, KitchenState } from '@/features/kitchen/types';
 import type  { CarryingCupState } from '@/features/cafe/types';
-import { loadStyledGlb } from './glbLoader';
+import { loadStyledGlb } from '../glbLoader';
 import {
   HOTEL_BED_SLEEP_LAYOUTS,
   computeGuestReclineMetrics,
   getHotelGuestIndicatorYOffset,
   getSleepingBedTargetPosition,
   isSleepingBedRoomType,
-} from './bedSleepPlacement';
+} from '../bedSleepPlacement';
 import {
   GuestIndicator,
   createInteractKeySprite,
   type IndicatorState,
-} from './guestIndicators';
-import { findOverlaps, type AuditBoxItem } from './overlapAudit';
+} from '../guestIndicators';
+import { findOverlaps, type AuditBoxItem } from '../overlapAudit';
 import {
   applyThickToonOutline,
   createWarmToonGradientMap,
   disposeObject3D,
-} from './outlineShader';
+} from '../outlineShader';
 
-export interface VisitorBubbleAnchor {
-  orderId: string;
-  phase: CustomerPhase;
-  worldPos: THREE.Vector3;
-}
+import {
+  type ActiveVisitorRecord,
+  type BuildMarkerRecord,
+  type CourtyardRaycastHit,
+  type HotelRoomAnchor,
+  type MountedDecorRecord,
+  type VisitorBubbleAnchor,
+} from './types';
+import {
+  BEDTIME_OWL_POS,
+  BOTTOM_ENTRANCE,
+  DRINK_BASE_COLOR_HEX,
+  HOTEL_FLOOR_HEIGHT,
+  HOTEL_ROOMS_CENTER_X,
+  HOTEL_ROOM_DEPTH,
+  HOTEL_ROOM_WIDTH,
+  HOTEL_STAFF_MODEL_FILE,
+  HOTEL_STATUS_LIGHT_HEX,
+  HOTEL_TOWER_Z,
+  TIMEOUT_POLITE_PAUSE_SEC,
+  VISITOR_COLOR_HEX,
+  computeHotelElevatorX,
+  computeHotelSlotXs,
+} from './constants';
+import {
+  VISITOR_SEAT_LAYOUT,
+  clamp01,
+  lerpAngle,
+  sampleWalkPath,
+  smoothstep01,
+  tagInteractiveRecursive,
+} from './mathUtils';
+import {
+  createGridCellTexture,
+  createMeadowGroundTexture,
+  createRoomFloorTexture,
+  createSoftParticleTexture,
+} from './textures';
+import { loadDecorAsset } from './decorMeshes';
 
-export interface HotelRoomAnchor {
-  roomId: string;
-  floor: number;
-  slotIndex: number;
-  worldPos: THREE.Vector3;
-  needsFluff: boolean;
-  quizBellActive: boolean;
-  isEmpty: boolean;
-}
-
-export interface CourtyardRaycastHit {
-  type:
-    | 'anchor'
-    | 'owl'
-    | 'order'
-    | 'station'
-    | 'hotel_room'
-    | 'grid_cell'
-    | 'placed_grid_decor'
-    | 'dirty_table';
-  anchorId?: AnchorSlotId;
-  orderId?: string;
-  stationId?: StationId;
-  roomId?: string;
-  col?: number;
-  row?: number;
-  valid?: boolean;
-  gridDecorId?: string;
-  dirtyTableIndex?: number;
-}
-
-interface MountedDecorRecord {
-  decorId: DecorItemId;
-  group: THREE.Group;
-  hangingPivot?: THREE.Object3D;
-  swayPhase: number;
-  isHanging: boolean;
-  baseRotY: number;
-}
-
-interface ActiveVisitorRecord {
-  orderId: string;
-  visitorId: VisitorId;
-  tableIndex: number;
-  phase: CustomerPhase;
-  phaseElapsedSec: number;
-  group: THREE.Group;
-  cupGroup: THREE.Group | null;
-  baseY: number;
-  bubbleHeight: number;
-  phaseOffset: number;
-  bubbleAnchor: THREE.Vector3;
-}
-
-interface BuildMarkerRecord {
-  slotId: AnchorSlotId;
-  category: 'ground' | 'arch' | 'tabletop' | 'hanging';
-  group: THREE.Group;
-  ringMesh: THREE.Mesh;
-  discMesh: THREE.Mesh;
-  ringMat: THREE.MeshBasicMaterial;
-  discMat: THREE.MeshBasicMaterial;
-  baseY: number;
-}
-
-const BOTTOM_ENTRANCE = new THREE.Vector3(0, 0, 6.2);
-const TIMEOUT_POLITE_PAUSE_SEC = 0.45;
-const BEDTIME_OWL_POS = new THREE.Vector3(0, 0, -1.6);
-
-// Unified 3D Cutaway Steepy Boutique Hotel Tower constants
-export const HOTEL_FLOOR_HEIGHT = 2.6;
-const HOTEL_TOWER_Z = -3.1;
-const HOTEL_ROOM_WIDTH = 2.0;
-const HOTEL_ROOM_DEPTH = 2.5;
-const HOTEL_ROOMS_CENTER_X = 0.25;
-
-export function computeHotelSlotXs(slotsPerFloor = 4): number[] {
-  const n = Math.max(3, Math.floor(Number.isFinite(slotsPerFloor) ? slotsPerFloor : 4));
-  const leftEdge = HOTEL_ROOMS_CENTER_X - (n * HOTEL_ROOM_WIDTH) * 0.5;
-  const xs: number[] = [];
-  for (let i = 0; i < n; i++) {
-    xs.push(leftEdge + (i + 0.5) * HOTEL_ROOM_WIDTH);
-  }
-  return xs;
-}
-
-export function computeHotelElevatorX(slotsPerFloor = 4): number {
-  const slotXs = computeHotelSlotXs(slotsPerFloor);
-  return slotXs[0] - HOTEL_ROOM_WIDTH * 0.5 - 0.6;
-}
-
-const NEW_PROCEDURAL_DECOR_IDS = new Set<DecorItemId>([
-  'tea_sign',
-  'string_lights',
-  'hanging_fern',
-  'sky_lantern',
-  'wisteria_garland',
-  'matcha_set',
-  'candle_trio',
-  'koi_fountain',
-  'cafe_bench',
-  'bonsai_pine',
-  'moon_pergola',
-]);
-
-let cachedTeaSignChalkTex: THREE.CanvasTexture | null = null;
-
-function getTeaSignChalkboardTexture(): THREE.CanvasTexture {
-  if (cachedTeaSignChalkTex) return cachedTeaSignChalkTex;
-  const width = 256;
-  const height = 320;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    // Rich dark slate board with subtle dusty border
-    ctx.fillStyle = '#2d3936';
-    ctx.fillRect(0, 0, width, height);
-    ctx.strokeStyle = 'rgba(247, 240, 224, 0.35)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(14, 14, width - 28, height - 28);
-
-    // Cream chalk teacup & saucer
-    ctx.strokeStyle = '#f8f1e2';
-    ctx.fillStyle = '#f8f1e2';
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    // Steam wisps
-    ctx.lineWidth = 4.5;
-    for (const sx of [108, 128, 148]) {
-      ctx.beginPath();
-      ctx.moveTo(sx, 96);
-      ctx.quadraticCurveTo(sx - 9, 76, sx + 2, 58);
-      ctx.stroke();
-    }
-
-    // Cup body
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(86, 114);
-    ctx.lineTo(170, 114);
-    ctx.lineTo(160, 162);
-    ctx.quadraticCurveTo(128, 182, 96, 162);
-    ctx.closePath();
-    ctx.stroke();
-
-    // Cup handle
-    ctx.beginPath();
-    ctx.arc(170, 136, 14, -Math.PI * 0.45, Math.PI * 0.45);
-    ctx.stroke();
-
-    // Saucer
-    ctx.beginPath();
-    ctx.ellipse(128, 178, 56, 11, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Two clean chalk menu lines below the cup
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = '#f8f1e2';
-    ctx.beginPath();
-    ctx.moveTo(56, 228);
-    ctx.lineTo(200, 228);
-    ctx.stroke();
-
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = 'rgba(248, 241, 226, 0.85)';
-    ctx.beginPath();
-    ctx.moveTo(72, 260);
-    ctx.lineTo(184, 260);
-    ctx.stroke();
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.userData.sharedResource = true;
-  tex.needsUpdate = true;
-  cachedTeaSignChalkTex = tex;
-  return tex;
-}
-
-function createNewDecorProceduralMesh(
-  decorId: DecorItemId,
-  toonMap: THREE.Texture,
-  thickness = 0.022
-): THREE.Group {
-  const g = new THREE.Group();
-  g.name = `procedural_${decorId}`;
-
-  const add = (
-    geo: THREE.BufferGeometry,
-    color: number,
-    pos: [number, number, number],
-    rot?: [number, number, number],
-    emissive?: number,
-    emissiveIntensity = 0.65
-  ) => {
-    const mat = new THREE.MeshStandardMaterial({
-      color,
-      emissive: emissive ?? 0x000000,
-      emissiveIntensity: emissive ? emissiveIntensity : 0,
-    });
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(pos[0], pos[1], pos[2]);
-    if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
-    g.add(m);
-    return m;
-  };
-
-  if (decorId === 'tea_sign') {
-    // Clean wooden A-frame Chalkboard Menu Sign (Y=0 grounded, zero clipping/z-fighting)
-    const panelW = 0.56;
-    const panelH = 0.86;
-    const panelThick = 0.03;
-    const tilt = 0.22; // ±0.22 rad
-    const hingeY = panelH * Math.cos(tilt);
-    const hingeZOffset = 0.028;
-    const woodHex = 0x9c6e4b;
-    const frameHex = 0x7c5439;
-    const brassHex = 0xd9a84e;
-    const slateHex = 0x2d3936;
-    const chalkTex = getTeaSignChalkboardTexture();
-
-    const buildEaselPanel = (facingSign: 1 | -1) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(0, hingeY, facingSign * hingeZOffset);
-      pivot.rotation.x = -facingSign * tilt;
-
-      // Left & right full-length warm wood legs landing flush at Y=0
-      const legOffsetX = panelW * 0.5 - 0.032;
-      for (const lx of [-legOffsetX, legOffsetX]) {
-        const leg = new THREE.Mesh(
-          new THREE.BoxGeometry(0.056, panelH, panelThick),
-          new THREE.MeshStandardMaterial({ color: frameHex })
-        );
-        leg.position.set(lx, -panelH * 0.5, 0);
-        pivot.add(leg);
-      }
-
-      // Top & bottom frame rails
-      const topRail = new THREE.Mesh(
-        new THREE.BoxGeometry(panelW - 0.06, 0.06, panelThick),
-        new THREE.MeshStandardMaterial({ color: frameHex })
-      );
-      topRail.position.set(0, -0.04, 0);
-      pivot.add(topRail);
-
-      const botRail = new THREE.Mesh(
-        new THREE.BoxGeometry(panelW - 0.06, 0.06, panelThick),
-        new THREE.MeshStandardMaterial({ color: frameHex })
-      );
-      botRail.position.set(0, -panelH + 0.16, 0);
-      pivot.add(botRail);
-
-      // Backing board inset between frame rails
-      const backingH = panelH - 0.24;
-      const backingCenterY = -0.04 - 0.03 - backingH * 0.5;
-      const backing = new THREE.Mesh(
-        new THREE.BoxGeometry(panelW - 0.11, backingH, 0.022),
-        new THREE.MeshStandardMaterial({ color: woodHex })
-      );
-      backing.position.set(0, backingCenterY, 0);
-      pivot.add(backing);
-
-      // Inset dark-slate chalkboard face offset cleanly forward (+0.025 along panel normal)
-      const slateMat = new THREE.MeshBasicMaterial({
-        color: slateHex,
-      });
-      slateMat.userData.noOutline = true;
-      const chalkboard = new THREE.Mesh(
-        new THREE.PlaneGeometry(panelW - 0.13, backingH - 0.03),
-        new THREE.MeshBasicMaterial({ map: chalkTex })
-      );
-      // Dispose the shared canvas texture cleanly on only the front face (or mark sharedResource)
-      chalkboard.position.set(0, backingCenterY, facingSign * 0.025);
-      if (facingSign === -1) {
-        chalkboard.rotation.y = Math.PI;
-      }
-      chalkboard.userData.noOutline = true;
-      chalkboard.userData.noToonConvert = true;
-      pivot.add(chalkboard);
-
-      // Subtle slate backing lip behind chalk decal (zero z-fighting)
-      const slateLip = new THREE.Mesh(
-        new THREE.BoxGeometry(panelW - 0.125, backingH - 0.025, 0.008),
-        slateMat
-      );
-      slateLip.position.set(0, backingCenterY, facingSign * 0.018);
-      slateLip.userData.noOutline = true;
-      slateLip.userData.noToonConvert = true;
-      pivot.add(slateLip);
-
-      g.add(pivot);
-    };
-
-    buildEaselPanel(1);
-    buildEaselPanel(-1);
-
-    // Brass top hinge bar & end caps bridging the two panels cleanly
-    const hingeBar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.02, 0.02, panelW + 0.04, 10),
-      new THREE.MeshStandardMaterial({
-        color: brassHex,
-        emissive: 0x7a5418,
-        emissiveIntensity: 0.25,
-      })
-    );
-    hingeBar.rotation.z = Math.PI / 2;
-    hingeBar.position.set(0, hingeY + 0.006, 0);
-    g.add(hingeBar);
-
-    for (const hx of [-(panelW * 0.5 - 0.032), panelW * 0.5 - 0.032]) {
-      const cap = new THREE.Mesh(
-        new THREE.BoxGeometry(0.068, 0.048, 0.092),
-        new THREE.MeshStandardMaterial({ color: brassHex })
-      );
-      cap.position.set(hx, hingeY - 0.008, 0);
-      g.add(cap);
-    }
-
-    // Bottom horizontal crossbars connecting front & back legs cleanly at y=0.22
-    const braceY = 0.22;
-    const braceSpanZ = 2 * (hingeZOffset + (hingeY - braceY) * Math.tan(tilt)) - 0.02;
-    for (const bx of [-(panelW * 0.5 - 0.032), panelW * 0.5 - 0.032]) {
-      const brace = new THREE.Mesh(
-        new THREE.BoxGeometry(0.024, 0.028, braceSpanZ),
-        new THREE.MeshStandardMaterial({ color: brassHex })
-      );
-      brace.position.set(bx, braceY, 0);
-      g.add(brace);
-    }
-  } else if (decorId === 'string_lights') {
-    // Draped wire + 5 glowing amber café bulbs (pivot at top Y=0)
-    add(new THREE.BoxGeometry(1.1, 0.03, 0.03), 0x4b3629, [0, -0.02, 0]);
-    for (let i = -2; i <= 2; i++) {
-      const x = i * 0.24;
-      const drop = 0.12 + (1 - Math.abs(i) / 2.2) * 0.16;
-      add(new THREE.CylinderGeometry(0.01, 0.01, drop, 6), 0x4b3629, [x, -drop * 0.5, 0]);
-      add(new THREE.CylinderGeometry(0.032, 0.024, 0.045, 8), 0xd4a34f, [x, -drop, 0]);
-      add(new THREE.SphereGeometry(0.075, 10, 8), 0xffe9a3, [x, -drop - 0.07, 0], undefined, 0xffc64f, 0.95);
-    }
-  } else if (decorId === 'hanging_fern') {
-    // Woven basket + trailing lush emerald fern fronds (pivot at top Y=0)
-    add(new THREE.CylinderGeometry(0.012, 0.012, 0.26, 6), 0x7c5a3d, [0, -0.13, 0]);
-    add(new THREE.CylinderGeometry(0.18, 0.12, 0.18, 12), 0xc49563, [0, -0.35, 0]);
-    add(new THREE.SphereGeometry(0.16, 10, 8), 0x4c8a56, [0, -0.28, 0]);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      add(
-        new THREE.CapsuleGeometry(0.055, 0.28, 5, 8),
-        i % 2 === 0 ? 0x5da165 : 0x74b878,
-        [Math.cos(a) * 0.18, -0.44, Math.sin(a) * 0.18],
-        [Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55]
-      );
-    }
-  } else if (decorId === 'sky_lantern') {
-    // Rounded golden paper lantern with tassel (pivot at top Y=0)
-    add(new THREE.CylinderGeometry(0.014, 0.014, 0.22, 6), 0x5c3e2c, [0, -0.11, 0]);
-    add(new THREE.CylinderGeometry(0.11, 0.12, 0.05, 10), 0x5c3e2c, [0, -0.23, 0]);
-    const body = add(new THREE.SphereGeometry(0.24, 14, 12), 0xffdda1, [0, -0.48, 0], undefined, 0xffb347, 0.85);
-    body.scale.set(1.0, 1.15, 1.0);
-    add(new THREE.CylinderGeometry(0.12, 0.1, 0.05, 10), 0x5c3e2c, [0, -0.74, 0]);
-    add(new THREE.ConeGeometry(0.05, 0.18, 8), 0xd96b52, [0, -0.86, 0], [Math.PI, 0, 0]);
-  } else if (decorId === 'wisteria_garland') {
-    // Cascading lilac blossom clusters along twine (pivot at top Y=0)
-    add(new THREE.BoxGeometry(1.05, 0.04, 0.08), 0x5d8254, [0, -0.02, 0]);
-    for (let i = -2; i <= 2; i++) {
-      const x = i * 0.22;
-      const len = i % 2 === 0 ? 0.55 : 0.38;
-      const steps = i % 2 === 0 ? 4 : 3;
-      for (let s = 0; s < steps; s++) {
-        const y = -0.11 - s * (len / steps);
-        const r = 0.085 - s * 0.014;
-        add(
-          new THREE.SphereGeometry(r, 9, 8),
-          s % 2 === 0 ? 0xb591d9 : 0xd3b8ee,
-          [x + Math.sin(s * 2 + i) * 0.025, y, Math.cos(s * 1.5) * 0.025]
-        );
-      }
-    }
-  } else if (decorId === 'matcha_set') {
-    // Wooden tray + speckled matcha bowl + bamboo whisk (Y=0 grounded)
-    add(new THREE.BoxGeometry(0.42, 0.035, 0.32), 0x9c6e4b, [0, 0.0175, 0]);
-    add(new THREE.CylinderGeometry(0.11, 0.075, 0.12, 12), 0xf0e8d8, [-0.07, 0.095, 0]);
-    add(new THREE.CylinderGeometry(0.095, 0.095, 0.02, 12), 0x6ea85b, [-0.07, 0.145, 0]);
-    add(new THREE.CylinderGeometry(0.038, 0.022, 0.13, 8), 0xdfb97a, [0.11, 0.1, 0.02]);
-  } else if (decorId === 'candle_trio') {
-    // Brass plate + 3 stepped honey beeswax candles with warm flames (Y=0 grounded)
-    add(new THREE.CylinderGeometry(0.18, 0.17, 0.03, 14), 0xd4a34f, [0, 0.015, 0]);
-    const candles: [number, number, number][] = [
-      [-0.06, 0.22, -0.02],
-      [0.07, 0.15, 0.04],
-      [-0.01, 0.11, 0.08],
-    ];
-    for (const [cx, h, cz] of candles) {
-      add(new THREE.CylinderGeometry(0.04, 0.044, h, 10), 0xf6de9f, [cx, 0.03 + h * 0.5, cz]);
-      add(new THREE.SphereGeometry(0.028, 8, 6), 0xffefc0, [cx, 0.055 + h, cz], undefined, 0xffae33, 1.1);
-    }
-  } else if (decorId === 'koi_fountain') {
-    // Octagonal stone basin, rippling aqua water, center spout, lotus petals & tiny koi (Y=0 grounded)
-    add(new THREE.CylinderGeometry(0.72, 0.78, 0.28, 8), 0xcbc2b4, [0, 0.14, 0]);
-    add(new THREE.CylinderGeometry(0.6, 0.6, 0.08, 8), 0x6cb8c4, [0, 0.26, 0]);
-    add(new THREE.CylinderGeometry(0.11, 0.16, 0.52, 8), 0xb8afa0, [0, 0.42, 0]);
-    add(new THREE.SphereGeometry(0.12, 10, 8), 0xd9f2f7, [0, 0.72, 0], undefined, 0xa8e6f0, 0.4);
-    add(new THREE.CapsuleGeometry(0.04, 0.12, 4, 8), 0xe87b48, [0.32, 0.31, 0.12], [Math.PI / 2, 0, 0.6]);
-    add(new THREE.CapsuleGeometry(0.035, 0.1, 4, 8), 0xfbf6ec, [-0.28, 0.31, -0.18], [Math.PI / 2, 0, -0.9]);
-    add(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 10), 0x6fa86d, [-0.22, 0.305, 0.28]);
-    add(new THREE.SphereGeometry(0.05, 8, 6), 0xf2a7ba, [-0.22, 0.33, 0.28]);
-  } else if (decorId === 'cafe_bench') {
-    // Slatted cedar bench with cream cushion & dark timber legs (Y=0 grounded)
-    for (const lx of [-0.52, 0.52]) {
-      for (const lz of [-0.22, 0.22]) {
-        add(new THREE.BoxGeometry(0.08, 0.4, 0.08), 0x6b4730, [lx, 0.2, lz]);
-      }
-      add(new THREE.BoxGeometry(0.08, 0.45, 0.08), 0x6b4730, [lx, 0.62, -0.22]);
-    }
-    add(new THREE.BoxGeometry(1.24, 0.07, 0.54), 0xa8754b, [0, 0.4, 0]);
-    add(new THREE.BoxGeometry(1.12, 0.08, 0.44), 0xfbf3df, [0, 0.47, 0.02]);
-    add(new THREE.BoxGeometry(1.24, 0.28, 0.06), 0xa8754b, [0, 0.72, -0.22]);
-  } else if (decorId === 'bonsai_pine') {
-    // Glazed river-stone pot + sculpted curving trunk + 3 pine cloud pads (Y=0 grounded)
-    add(new THREE.CylinderGeometry(0.28, 0.22, 0.22, 10), 0x5c7378, [0, 0.11, 0]);
-    add(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 10), 0x5c4332, [0, 0.21, 0]);
-    add(new THREE.CylinderGeometry(0.055, 0.085, 0.42, 8), 0x7d573d, [-0.04, 0.4, 0], [0, 0, -0.22]);
-    add(new THREE.CylinderGeometry(0.04, 0.055, 0.34, 8), 0x7d573d, [0.06, 0.65, 0], [0, 0, 0.38]);
-    const p1 = add(new THREE.SphereGeometry(0.2, 10, 8), 0x4e8554, [-0.16, 0.62, 0.04]);
-    p1.scale.set(1.25, 0.55, 1.0);
-    const p2 = add(new THREE.SphereGeometry(0.22, 10, 8), 0x5e9c63, [0.16, 0.78, -0.04]);
-    p2.scale.set(1.3, 0.52, 1.0);
-    const p3 = add(new THREE.SphereGeometry(0.18, 10, 8), 0x467a4c, [0.02, 0.96, 0.02]);
-    p3.scale.set(1.2, 0.55, 1.0);
-  } else if (decorId === 'moon_pergola') {
-    // Graceful latticed arbor with glowing crescent moon crest (Y=0 grounded)
-    for (const px of [-0.72, 0.72]) {
-      for (const pz of [-0.42, 0.42]) {
-        add(new THREE.BoxGeometry(0.11, 2.05, 0.11), 0x7d5840, [px, 1.025, pz]);
-      }
-      add(new THREE.BoxGeometry(0.12, 0.12, 1.02), 0x6b4730, [px, 2.06, 0]);
-    }
-    for (let i = -2; i <= 2; i++) {
-      add(new THREE.BoxGeometry(1.78, 0.08, 0.09), 0x9c6e4b, [0, 2.15, i * 0.2]);
-    }
-    add(new THREE.TorusGeometry(0.32, 0.06, 8, 16, Math.PI * 1.45), 0xf6d87d, [0, 2.52, 0], [0, 0, Math.PI * 0.35], 0xf2c14e, 0.7);
-  }
-
-  applyThickToonOutline(g, toonMap, { thickness });
-  return g;
-}
-
-function loadDecorAsset(
-  item: DecorCatalogItem,
-  toonMap: THREE.Texture,
-  thickness: number
-): Promise<THREE.Group> {
-  if (NEW_PROCEDURAL_DECOR_IDS.has(item.id)) {
-    return Promise.resolve(createNewDecorProceduralMesh(item.id, toonMap, thickness));
-  }
-  return loadStyledGlb(item.modelFile, toonMap, { thickness });
-}
-
-const HOTEL_STATUS_LIGHT_HEX: Record<HotelRoomStatusLight, number> = {
-  green: 0x4caf6e,
-  yellow: 0xf6c453,
-  red: 0xd9534f,
+export type {
+  VisitorBubbleAnchor,
+  HotelRoomAnchor,
+  CourtyardRaycastHit,
 };
-
-export const VISITOR_COLOR_HEX: Record<VisitorId, number> = {
-  hedgehog: 0xb68a64,
-  fox: 0xd97448,
-  rabbit: 0xf4ead8,
-  bear: 0x855a3c,
-  capybara: 0xb88c63,
-  calico_cat: 0xedd9c0,
-  shiba: 0xd99b4a,
-  tarsier: 0x8e7c6a,
-};
-
-const DRINK_BASE_COLOR_HEX: Record<string, number> = {
-  chamomile: 0xf4c85b,
-  lavender: 0x9b82c4,
-  mint: 0x62b07d,
-  hibiscus: 0xc95a6f,
-  matcha: 0x6ea85b,
-  rosemary: 0x7b9e6c,
-  cocoa: 0x6e4736,
-  ginger: 0xd99b43,
-};
-
-const HOTEL_STAFF_MODEL_FILE: Record<string, string> = {
-  receptionist: 'visitor_rabbit.glb',
-  maid: 'visitor_calico_cat.glb',
-  engineer: 'visitor_shiba.glb',
-  housekeeper: 'visitor_calico_cat.glb',
-  bellhop: 'visitor_shiba.glb',
-  concierge: 'visitor_rabbit.glb',
-};
-
-function clamp01(value: number): number {
-  return Math.max(0, Math.min(1, value));
-}
-
-function smoothstep01(t: number): number {
-  const c = clamp01(t);
-  return c * c * (3 - 2 * c);
-}
-
-function lerpAngle(current: number, target: number, alpha: number): number {
-  let diff = target - current;
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  while (diff < -Math.PI) diff += Math.PI * 2;
-  return current + diff * alpha;
-}
-
-/**
- * Evaluates a smooth quadratic Bezier path from `start` -> `waypoint` -> `end`
- * at parameter `u` in [0, 1], writing position to `outPos` and facing yaw to return value.
- */
-function sampleWalkPath(
-  start: THREE.Vector3,
-  waypoint: THREE.Vector3,
-  end: THREE.Vector3,
-  u: number,
-  outPos: THREE.Vector3
-): number {
-  const t = clamp01(u);
-  const inv = 1 - t;
-  const x = inv * inv * start.x + 2 * inv * t * waypoint.x + t * t * end.x;
-  const z = inv * inv * start.z + 2 * inv * t * waypoint.z + t * t * end.z;
-  outPos.set(x, 0, z);
-
-  // Derivative of quadratic Bezier for smooth facing direction
-  const dx = 2 * inv * (waypoint.x - start.x) + 2 * t * (end.x - waypoint.x);
-  const dz = 2 * inv * (waypoint.z - start.z) + 2 * t * (end.z - waypoint.z);
-  return Math.atan2(dx, dz);
-}
-
-const VISITOR_SEAT_LAYOUT: Record<
-  '-1' | '0' | '1' | '2',
-  {
-    pos: [number, number, number];
-    rotY: number;
-    cupPos: [number, number, number];
-  }
-> = {
-  // Table 0: Outdoor West Patio [-3.5, 0, 1.8]
-  '0': {
-    pos: [-2.65, 0, 1.9],
-    rotY: -1.45,
-    cupPos: [-3.25, 0.78, 1.82],
-  },
-  // Table 1: Indoor Hotel Lobby Lounge [2.4, 0, -2.5]
-  '1': {
-    pos: [1.55, 0, -2.42],
-    rotY: 1.45,
-    cupPos: [2.15, 0.78, -2.48],
-  },
-  // Table 2: Outdoor East Patio [3.5, 0, 1.8]
-  '2': {
-    pos: [2.65, 0, 1.9],
-    rotY: 1.45,
-    cupPos: [3.25, 0.78, 1.82],
-  },
-  '-1': {
-    pos: [-0.5, 0, -2.35],
-    rotY: -2.85,
-    cupPos: [-0.5, 1.05, -3.15],
-  },
-};
-
-function createMeadowGroundTexture(): THREE.CanvasTexture {
-  const size = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-
-  if (ctx) {
-    // Warm sunlit sage meadow base
-    ctx.fillStyle = '#97BE7B';
-    ctx.fillRect(0, 0, size, size);
-
-    // Soft painterly sunlit clearing in center
-    const grad = ctx.createRadialGradient(
-      size * 0.5,
-      size * 0.52,
-      size * 0.08,
-      size * 0.5,
-      size * 0.52,
-      size * 0.48
-    );
-    grad.addColorStop(0, '#BDD494');
-    grad.addColorStop(0.55, '#9DC280');
-    grad.addColorStop(1, '#7BA364');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-
-    // Subtle meadow grass strokes & clover flecks
-    const palette = ['#88B06E', '#B1CC87', '#759B5E', '#D9DF9E'];
-    let seed = 42;
-    const rand = () => {
-      seed = (seed * 16807) % 2147483647;
-      return (seed - 1) / 2147483646;
-    };
-
-    for (let i = 0; i < 650; i++) {
-      const x = rand() * size;
-      const y = rand() * size;
-      const r = 2 + rand() * 5;
-      ctx.fillStyle = palette[Math.floor(rand() * palette.length)];
-      ctx.globalAlpha = 0.28 + rand() * 0.25;
-      ctx.beginPath();
-      ctx.ellipse(x, y, r * 1.4, r * 0.7, rand() * Math.PI, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function createSoftParticleTexture(): THREE.CanvasTexture {
-  const size = 64;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-    grad.addColorStop(0, 'rgba(255,255,255,1)');
-    grad.addColorStop(0.45, 'rgba(255,245,210,0.75)');
-    grad.addColorStop(1, 'rgba(255,245,210,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function createRoomFloorTexture(roomType: HotelRoomType): THREE.CanvasTexture {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    if (roomType === 'rest_room') {
-      // Warm honey parquet planks
-      ctx.fillStyle = '#D9B182';
-      ctx.fillRect(0, 0, size, size);
-      const plankH = 32;
-      for (let y = 0; y < size; y += plankH) {
-        const row = y / plankH;
-        const offset = (row % 2) * 48;
-        for (let x = -48; x < size + 48; x += 96) {
-          ctx.fillStyle = (row + Math.floor((x + 48) / 96)) % 2 === 0 ? '#DFB98A' : '#CFA270';
-          ctx.fillRect(x + offset, y, 94, plankH - 2);
-          ctx.strokeStyle = '#9D7347';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(x + offset, y, 94, plankH - 2);
-        }
-      }
-      // Subtle warm woven border rug
-      ctx.fillStyle = 'rgba(230, 190, 152, 0.55)';
-      ctx.fillRect(28, 36, size - 56, size - 72);
-    } else if (roomType === 'study_lounge') {
-      // Sage checkered wood-tile
-      const tile = 32;
-      for (let y = 0; y < size; y += tile) {
-        for (let x = 0; x < size; x += tile) {
-          const even = ((x / tile) + (y / tile)) % 2 === 0;
-          ctx.fillStyle = even ? '#DCE7D2' : '#BDD0B1';
-          ctx.fillRect(x, y, tile, tile);
-          ctx.strokeStyle = 'rgba(92, 118, 82, 0.3)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(x, y, tile, tile);
-        }
-      }
-      ctx.strokeStyle = '#8AA17E';
-      ctx.lineWidth = 10;
-      ctx.strokeRect(5, 5, size - 10, size - 10);
-    } else if (roomType === 'breathing_spa') {
-      // Aqua-cream bath tile mosaic
-      const tile = 32;
-      for (let y = 0; y < size; y += tile) {
-        for (let x = 0; x < size; x += tile) {
-          const even = ((x / tile) + (y / tile)) % 2 === 0;
-          ctx.fillStyle = even ? '#DDF2F2' : '#B7DFE0';
-          ctx.fillRect(x, y, tile, tile);
-          ctx.strokeStyle = '#7FB4B8';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(x + 1, y + 1, tile - 2, tile - 2);
-        }
-      }
-    } else if (roomType === 'tea_lounge') {
-      // Warm tea-house terracotta & cream tile + wood border
-      ctx.fillStyle = '#F2E0C4';
-      ctx.fillRect(0, 0, size, size);
-      const tile = 42;
-      for (let y = 0; y < size; y += tile) {
-        for (let x = 0; x < size; x += tile) {
-          const even = ((x / tile) + (y / tile)) % 2 === 0;
-          ctx.fillStyle = even ? '#F5E6CE' : '#DFB995';
-          ctx.fillRect(x, y, tile, tile);
-          ctx.strokeStyle = '#B58963';
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(x, y, tile, tile);
-        }
-      }
-      ctx.strokeStyle = '#8C5F3C';
-      ctx.lineWidth = 12;
-      ctx.strokeRect(6, 6, size - 12, size - 12);
-    } else if (roomType === 'starlight_suite') {
-      // Dark walnut parquet + midnight-cream starlight rug
-      ctx.fillStyle = '#5F4332';
-      ctx.fillRect(0, 0, size, size);
-      for (let y = 0; y < size; y += 28) {
-        ctx.fillStyle = (y / 28) % 2 === 0 ? '#6A4C3A' : '#563C2C';
-        ctx.fillRect(0, y, size, 26);
-      }
-      // Midnight rug
-      ctx.fillStyle = '#2B3561';
-      ctx.fillRect(28, 34, size - 56, size - 68);
-      ctx.strokeStyle = '#F6C453';
-      ctx.lineWidth = 5;
-      ctx.strokeRect(36, 42, size - 72, size - 84);
-      // Cream stars
-      ctx.fillStyle = '#FFF5D2';
-      for (let i = 0; i < 10; i++) {
-        const sx = 54 + ((i * 53) % (size - 108));
-        const sy = 58 + ((i * 37) % (size - 116));
-        ctx.beginPath();
-        ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (roomType === 'deluxe_room') {
-      ctx.fillStyle = '#D9B99B';
-      ctx.fillRect(0, 0, size, size);
-      for (let y = 0; y < size; y += 24) {
-        ctx.fillStyle = (y / 24) % 2 === 0 ? '#DFC1A3' : '#CFAF8F';
-        ctx.fillRect(0, y, size, 22);
-      }
-      ctx.fillStyle = '#A8626B';
-      ctx.fillRect(32, 42, size - 64, size - 84);
-      ctx.strokeStyle = '#F4D58D';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(40, 50, size - 80, size - 100);
-    } else if (roomType === 'laundry_room') {
-      const tile = 32;
-      for (let y = 0; y < size; y += tile) {
-        for (let x = 0; x < size; x += tile) {
-          const even = ((x / tile) + (y / tile)) % 2 === 0;
-          ctx.fillStyle = even ? '#EEF7F8' : '#CFE6EA';
-          ctx.fillRect(x, y, tile, tile);
-        }
-      }
-    } else if (roomType === 'linen_closet') {
-      ctx.fillStyle = '#E8D9C2';
-      ctx.fillRect(0, 0, size, size);
-      for (let y = 0; y < size; y += 28) {
-        ctx.fillStyle = (y / 28) % 2 === 0 ? '#EBDCC5' : '#DBC9AF';
-        ctx.fillRect(0, y, size, 26);
-      }
-    } else if (roomType === 'ramen_nook') {
-      ctx.fillStyle = '#C79B6E';
-      ctx.fillRect(0, 0, size, size);
-      const tile = 36;
-      for (let y = 0; y < size; y += tile) {
-        for (let x = 0; x < size; x += tile) {
-          const even = ((x / tile) + (y / tile)) % 2 === 0;
-          ctx.fillStyle = even ? '#D6AD80' : '#B88759';
-          ctx.fillRect(x, y, tile, tile);
-        }
-      }
-      ctx.fillStyle = '#8F3E33';
-      ctx.fillRect(0, 0, size, 16);
-      ctx.fillRect(0, size - 16, size, 16);
-    } else if (roomType === 'herbal_sauna') {
-      ctx.fillStyle = '#B87C4C';
-      ctx.fillRect(0, 0, size, size);
-      for (let y = 0; y < size; y += 18) {
-        ctx.fillStyle = (y / 18) % 2 === 0 ? '#C48858' : '#A86E40';
-        ctx.fillRect(0, y, size, 16);
-      }
-    } else if (roomType === 'music_lounge') {
-      ctx.fillStyle = '#6B526E';
-      ctx.fillRect(0, 0, size, size);
-      ctx.fillStyle = '#4B3A4E';
-      ctx.fillRect(26, 26, size - 52, size - 52);
-      ctx.strokeStyle = '#EAB86C';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(32, 32, size - 64, size - 64);
-    } else if (roomType === 'observatory') {
-      ctx.fillStyle = '#242D4C';
-      ctx.fillRect(0, 0, size, size);
-      ctx.strokeStyle = '#C9A24E';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(size * 0.5, size * 0.5, size * 0.34, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = '#FFF3C4';
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.arc(size * 0.5 + Math.cos(a) * 56, size * 0.5 + Math.sin(a) * 56, 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else {
-      ctx.fillStyle = '#EBD9BE';
-      ctx.fillRect(0, 0, size, size);
-    }
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function createGridCellTexture(blocked: boolean): THREE.CanvasTexture {
-  const size = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.clearRect(0, 0, size, size);
-    if (blocked) {
-      ctx.fillStyle = 'rgba(217, 107, 82, 0.24)';
-      ctx.fillRect(4, 4, size - 8, size - 8);
-      ctx.strokeStyle = 'rgba(180, 96, 78, 0.55)';
-      ctx.lineWidth = 6;
-      for (let d = -size; d < size * 2; d += 26) {
-        ctx.beginPath();
-        ctx.moveTo(d, 0);
-        ctx.lineTo(d + size, size);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = 'rgba(180, 96, 78, 0.65)';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(4, 4, size - 8, size - 8);
-    } else {
-      ctx.fillStyle = 'rgba(111, 176, 123, 0.14)';
-      ctx.fillRect(4, 4, size - 8, size - 8);
-      ctx.strokeStyle = 'rgba(106, 156, 120, 0.68)';
-      ctx.lineWidth = 5;
-      ctx.strokeRect(4, 4, size - 8, size - 8);
-    }
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function tagInteractiveRecursive(
-  root: THREE.Object3D,
-  key: string,
-  value: unknown
-): void {
-  root.userData[key] = value;
-  root.traverse((child) => {
-    if (!child.userData.isOutlineMesh) {
-      child.userData[key] = value;
-    }
-  });
-}
+export { HOTEL_FLOOR_HEIGHT, VISITOR_COLOR_HEX, computeHotelSlotXs, computeHotelElevatorX };
 
 export class CourtyardSceneController {
   public readonly scene: THREE.Scene;
@@ -8572,3 +7741,4 @@ export class CourtyardSceneController {
     this.stationRings.clear();
   }
 }
+

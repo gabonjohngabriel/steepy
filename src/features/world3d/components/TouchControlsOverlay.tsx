@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CourtyardStation, StationId } from '../../lib/world25d';
+import type { CourtyardStation, StationId } from '../engine/world25d';
 
 export interface TouchControlsOverlayProps {
   disabled: boolean;

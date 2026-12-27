@@ -35,13 +35,13 @@ import {
   setAmbienceMode,
 } from '@/shared/utils/sound';
 import type { BuildableHotelRoomType } from '@/features/hotel/types';
-import type { StationId } from './lib/world25d';
+import type { StationId } from '@/features/world3d/engine';
 import type  { NoteQuizQuestion } from '@/features/study';
 import type  { BuildRotationMode, DecorItemId } from '@/features/decor';
 import type  { CameraFocusMode, DrinkBaseId, VisitorId } from '@/shared/types';
 import type  { DrinkModifierId } from '@/features/cafe';
 import type { OwlAppId } from '@/shared/ui/icons';
-import { Steep3DWorld } from './components/game/Steep3DWorld';
+import { Steep3DWorld } from '@/features/world3d';
 import { TitleScreenOverlay } from '@/features/hud';
 import { MorningRitualModal } from '@/features/wellness';
 import { SteepHudOverlay } from '@/features/hud';

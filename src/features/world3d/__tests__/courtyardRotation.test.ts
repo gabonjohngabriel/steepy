@@ -15,7 +15,7 @@ vi.mock('../three/glbLoader', () => ({
   }),
 }));
 
-import { CourtyardSceneController } from '../three/courtyardScene';
+import { CourtyardSceneController } from '../three/scene';
 
 function createMock2dContext(): CanvasRenderingContext2D {
   const gradient = {

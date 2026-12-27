@@ -13,21 +13,14 @@ import {
   normalizeRotationDeg,
   snapRotationDeg45,
 } from '@/features/decor';
-import {
-  HOTEL_ROOM_CATALOG,
-  getElevatorShaftCost,
-  getWingExpansionCost,
-} from '@/features/hotel/engine';
-import { pickInteractTarget, type InteractTarget } from '../../lib/interactTargets';
-import { getRecipeById } from '@/features/cafe';
+import { pickInteractTarget, type InteractTarget } from '../../engine/interactTargets';
 import {
   CourtyardSceneController,
   HOTEL_FLOOR_HEIGHT,
-} from '../../lib/three/courtyardScene';
+} from '../../three/scene';
 import {
   resolveIndicatorState,
-  type IndicatorState,
-} from '../../lib/three/guestIndicators';
+} from '../../three/guestIndicators';
 import {
   INITIAL_PLAYER_STATE,
   computeGardenBloomStage,
@@ -44,19 +37,17 @@ import {
   type CourtyardStation,
   type PlayerWorldState,
   type StationId,
-} from '../../lib/world25d';
+} from '../../engine/world25d';
 import {
   getActiveHealthDaysCount,
   useSteepStore,
-} from '../../store/useSteepStore';
+} from '@/store/useSteepStore';
 import { computeDailyHealthPulse } from '@/features/clinical/engine';
 import type { BuildableHotelRoomType } from '@/features/hotel/types';
-import type { HeldItem, KitchenState } from '@/features/kitchen';
-import type  { ActiveGuestOrder } from '@/features/cafe';
 import type  { AnchorSlotId, BuildRotationMode, DecorItemId, GridRotation } from '@/features/decor';
 import type  { CameraFocusMode } from '@/shared/types';
-import type  { CarryingCupState } from '@/features/cafe';
-import { TouchControlsOverlay } from './TouchControlsOverlay';
+import { TouchControlsOverlay } from '../TouchControlsOverlay';
+import { isTypingElement } from '@/shared/utils';
 
 export interface Steep3DWorldProps {
   isTitleScreen: boolean;
@@ -116,123 +107,18 @@ const MIN_ZOOM = 0.42;
 const MAX_ZOOM = 1.85;
 const SIM_TICK_INTERVAL_SEC = 0.25;
 
-const STATION_INTERACT_LABELS: Record<StationId, string> = {
-  brew_counter: 'Brew',
-  check_in_desk: 'Desk',
-  breathing_lantern: 'Breathe',
-  journal_table: 'Notes',
-  cat_cart_shop: 'Decor',
-  herb_garden: 'Tend',
-  apothecary_station: 'Vitals & Meds',
-  pantry: 'Pantry',
-  kettle_0: 'Kettle 1',
-  kettle_1: 'Kettle 2',
-  kettle_2: 'Kettle 3',
-  kettle_3: 'Kettle 4',
-  kettle_4: 'Kettle 5',
-  garnish_counter: 'Garnish',
-  dish_sink: 'Sink',
-  trash_bin: 'Trash',
-};
-
-const KITCHEN_STATION_IDS = new Set<StationId>([
-  'pantry',
-  'kettle_0',
-  'kettle_1',
-  'kettle_2',
-  'kettle_3',
-  'kettle_4',
-  'garnish_counter',
-  'dish_sink',
-  'trash_bin',
-]);
-
-function getDynamicKitchenStations(
-  slotsPerFloor: number,
-  plotTier: number
-): CourtyardStation[] {
-  return getDynamicCourtyardStations(slotsPerFloor, plotTier).filter((s) =>
-    KITCHEN_STATION_IDS.has(s.id)
-  );
-}
-
-const TOWER_ZOOM_MULT: Record<0.5 | 1 | 1.5, number> = {
-  0.5: 1.45,
-  1: 1.0,
-  1.5: 0.72,
-};
-
-const ROOM_META_BY_TYPE = new Map(
-  HOTEL_ROOM_CATALOG.map((item) => [item.type, item])
-);
-
-interface DynamicStoreKitchenSlice {
-  kitchen?: KitchenState;
-  stepKitchen?: (deltaSec: number, paused: boolean) => void;
-  busDirtyTable?: (tableIndex: 0 | 1 | 2) => unknown;
-}
-
-function syncGuestIndicators(
-  controller: CourtyardSceneController,
-  guests: readonly ActiveGuestOrder[],
-  mode: string,
-  carryingCup: CarryingCupState | null,
-  activeInteractGuestId: string | null = null,
-  heldItem: HeldItem = null
-): void {
-  const isReviewMode = mode === 'review';
-  for (const guest of guests) {
-    let baseState: IndicatorState | null = null;
-    let interactLabel: string | null = null;
-    if (guest.phase === 'seated_unordered') {
-      baseState = { kind: 'order' };
-      if (activeInteractGuestId === guest.id) {
-        interactLabel = 'Take Order';
-      }
-    } else if (guest.phase === 'seated_ordered') {
-      if (heldItem?.kind === 'cup' || carryingCup?.guestId === guest.id) {
-        baseState = { kind: 'deliver' };
-        if (activeInteractGuestId === guest.id) {
-          interactLabel = 'Serve!';
-        }
-      } else {
-        const recipe = getRecipeById(guest.recipeId);
-        const ratio = isReviewMode
-          ? guest.maxSec > 0
-            ? clamp(1 - guest.elapsedSec / guest.maxSec, 0, 1)
-            : 1
-          : null;
-        baseState = {
-          kind: 'drink',
-          base: recipe?.base ?? 'chamomile',
-          ratio,
-        };
-        if (activeInteractGuestId === guest.id) {
-          interactLabel = 'Order Info';
-        }
-      }
-    }
-    const resolved = resolveIndicatorState(baseState, interactLabel);
-    controller.setGuestIndicator(guest.id, resolved);
-  }
-}
-
-const STATION_DISPLAY_LABELS: Partial<Record<StationId, string>> = {
-  check_in_desk: 'Schedule Desk',
-  journal_table: 'Notes Table',
-  apothecary_station: 'Vitals & Meds',
-};
-
-function getStationDisplayLabel(station: CourtyardStation | null): string {
-  if (!station) return '';
-  return STATION_DISPLAY_LABELS[station.id] ?? station.label;
-}
-
-import { isTypingElement } from '@/shared/utils';
-
-function clamp(val: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, val));
-}
+import {
+  KITCHEN_STATION_IDS,
+  ROOM_META_BY_TYPE,
+  STATION_INTERACT_LABELS,
+  TOWER_ZOOM_MULT,
+  clamp,
+  getDynamicKitchenStations,
+  getStationDisplayLabel,
+  syncGuestIndicators,
+  type DynamicStoreKitchenSlice,
+} from './worldConstants';
+import { HotelTowerOverlays } from './HotelTowerOverlays';
 
 export function Steep3DWorld({
   isTitleScreen,
@@ -1872,157 +1758,18 @@ export function Steep3DWorld({
       {/* Projected In-World 3D Overlays */}
       <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
         {/* Projected 3D Steepy Hotel Room Badges (shown ONLY in 'tower' mode) */}
-        {hotel.rooms.map((room) => {
-          const isBuilt = room.type !== null;
-          const elevMax = hotel.elevatorMaxFloor ?? hotel.unlockedFloors;
-          const needsLift = isBuilt && room.floor > elevMax;
-          const needsClean =
-            isBuilt && (room.needsFluff || (room.messLevel ?? 0) >= 40);
-          const condition = Math.round(room.condition ?? 100);
-          const needsRepair = isBuilt && condition < 65;
 
-          const action: 'quiz' | 'fluff' | 'repair' | 'select' = needsLift
-            ? 'select'
-            : isBuilt && room.quizBellActive
-              ? 'quiz'
-              : needsClean
-                ? 'fluff'
-                : needsRepair
-                  ? 'repair'
-                  : 'select';
-
-          const pillClass = needsLift
-            ? 'bg-[#E5E9EE] text-[#3B261C] hover:bg-[#FFF3C4]'
-            : isBuilt && room.quizBellActive
-              ? 'animate-bounce bg-[#F6C453] text-[#3B261C]'
-              : needsClean
-                ? 'bg-[#FFF3C4] text-[#3B261C]'
-                : needsRepair
-                  ? condition < 30
-                    ? 'bg-[#FCE4E4] text-[#8E2A2A] hover:bg-[#FAD2D2]'
-                    : 'bg-[#FFE7B3] text-[#7D4F12] hover:bg-[#FFDA8A]'
-                  : isBuilt
-                    ? 'bg-[#FFFBF0]/88 text-[#3B261C] hover:bg-[#FEF3D4]'
-                    : 'bg-[#FFFBF0]/90 text-[#3B261C] hover:bg-[#FEF3D4]';
-
-          const isCompactPill =
-            (hotel.slotsPerFloor ?? 4) >= 5 || towerZoomPreset === 0.5;
-
-          return (
-            <button
-              key={room.id}
-              type="button"
-              ref={(el) => {
-                if (el) {
-                  hotelBadgeElMapRef.current.set(room.id, el);
-                } else {
-                  hotelBadgeElMapRef.current.delete(room.id);
-                }
-              }}
-              onClick={(e) => {
-                e.stopPropagation();
-                onClickHotelRoom?.(room.id, action);
-              }}
-              style={{ opacity: 0, willChange: 'transform, opacity' }}
-              className={`ac-pill-btn absolute top-0 left-0 flex cursor-pointer items-center gap-0.5 ${
-                isCompactPill
-                  ? 'px-1.5 py-0.5 text-[10px] leading-tight'
-                  : 'px-2.5 py-1 text-xs'
-              } font-extrabold ${pillClass}`}
-            >
-              {needsLift ? (
-                <span className="whitespace-nowrap">
-                  {isCompactPill ? '🛗 Lift' : '🛗 Needs Lift'}
-                </span>
-              ) : isBuilt && room.quizBellActive ? (
-                <>
-                  <span className={`font-display font-black ${isCompactPill ? 'text-xs' : 'text-sm'}`}>?</span>
-                  <span className="whitespace-nowrap">{isCompactPill ? 'Quiz' : 'Quiz Bell'}</span>
-                </>
-              ) : needsClean ? (
-                <span className="whitespace-nowrap">
-                  {isCompactPill ? '✨ Clean' : '✨ Clean +4'}
-                </span>
-              ) : needsRepair ? (
-                <span className="whitespace-nowrap">
-                  {isCompactPill ? `🔧 ${condition}%` : `🔧 Repair ${condition}%`}
-                </span>
-              ) : isBuilt ? (
-                <span className="whitespace-nowrap">
-                  {isCompactPill ? `Lv.${room.level ?? 1}` : `Lv.${room.level ?? 1} · Inspect`}
-                </span>
-              ) : (
-                <span className="whitespace-nowrap">
-                  {isCompactPill ? '+' : '+ Build'}
-                </span>
-              )}
-            </button>
-          );
-        })}
-
-        {/* Floating Green Bean Popups from Hotel Checkouts / Fluffs / Repairs */}
-        {hotel.floatingPopups.map((popup) => {
-          const isLabelOnly = popup.amount === 0;
-          return (
-            <div
-              key={popup.id}
-              data-room-id={popup.roomId}
-              ref={(el) => {
-                if (el) {
-                  hotelPopupElMapRef.current.set(popup.id, el);
-                } else {
-                  hotelPopupElMapRef.current.delete(popup.id);
-                }
-              }}
-              style={{ opacity: 0, willChange: 'transform, opacity' }}
-              className={`floating-bean-pop pointer-events-none absolute top-0 left-0 rounded-full border-2 border-[#3B261C] px-2.5 py-0.5 font-display text-xs font-black whitespace-nowrap shadow-[0_2px_0_#3B261C] ${
-                isLabelOnly
-                  ? 'bg-[#7EC4CF] text-[#241C18]'
-                  : 'bg-[#6FB07B] text-[#FFFBF0]'
-              }`}
-            >
-              {isLabelOnly
-                ? (popup.label ?? 'Done!')
-                : `+${popup.amount} Beans`}
-            </div>
-          );
-        })}
-
-        {/* On-Map Tower View Expand Wing floating button */}
-        <button
-          ref={expandWingBtnRef}
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onExpandWing?.();
-          }}
-          style={{ opacity: 0, willChange: 'transform, opacity' }}
-          className="ac-pill-btn absolute top-0 left-0 flex cursor-pointer items-center gap-1 bg-[#F6C453] px-3 py-1.5 text-xs font-black whitespace-nowrap text-[#3B261C] shadow-[0_3px_0_#3B261C] hover:bg-[#FFDA78]"
-        >
-          + Expand Wing
-          <span className="rounded-full bg-[#3B261C]/15 px-1.5 py-0.5 text-[10px]">
-            {getWingExpansionCost((hotel.slotsPerFloor ?? 4) + 1)} Beans
-          </span>
-        </button>
-
-        {/* On-Map Tower View Expand Shaft floating button */}
-        <button
-          ref={expandShaftBtnRef}
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onExpandShaft?.();
-          }}
-          style={{ opacity: 0, willChange: 'transform, opacity' }}
-          className="ac-pill-btn absolute top-0 left-0 flex cursor-pointer items-center gap-1 bg-[#7EC4CF] px-3 py-1.5 text-xs font-black whitespace-nowrap text-[#241C18] shadow-[0_3px_0_#241C18] hover:bg-[#9FD6E0]"
-        >
-          ↑ Expand Shaft
-          {(hotel.elevatorMaxFloor ?? hotel.unlockedFloors) < hotel.unlockedFloors && (
-            <span className="rounded-full bg-[#241C18]/15 px-1.5 py-0.5 text-[10px]">
-              {getElevatorShaftCost((hotel.elevatorMaxFloor ?? hotel.unlockedFloors) + 1)} Beans
-            </span>
-          )}
-        </button>
+        <HotelTowerOverlays
+          hotel={hotel}
+          towerZoomPreset={towerZoomPreset}
+          hotelBadgeElMapRef={hotelBadgeElMapRef}
+          hotelPopupElMapRef={hotelPopupElMapRef}
+          expandWingBtnRef={expandWingBtnRef}
+          expandShaftBtnRef={expandShaftBtnRef}
+          onClickHotelRoom={onClickHotelRoom}
+          onExpandWing={onExpandWing}
+          onExpandShaft={onExpandShaft}
+        />
 
         {/* Projected Floating [E] Station Prompt Badge (hidden; 3D E sprite handles desktop prompt) */}
         <button
@@ -2050,3 +1797,4 @@ export function Steep3DWorld({
     </div>
   );
 }
+

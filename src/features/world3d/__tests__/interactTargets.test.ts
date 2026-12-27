@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickInteractTarget, type InteractTarget } from '../interactTargets';
+import { pickInteractTarget, type InteractTarget } from '../engine/interactTargets';
 
 describe('pickInteractTarget', () => {
   it('returns null outside radius', () => {

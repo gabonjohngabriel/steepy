@@ -1,5 +1,5 @@
 import type { AnchorSlot, AnchorSlotId } from '../types/decor.types';
-import { computeHotelWidthMetrics, getCafePlotSpec, getDynamicCafeTablePositions, getOutdoorTrashPosition, getSideStationPositions } from '@/lib/world25d';
+import { computeHotelWidthMetrics, getCafePlotSpec, getDynamicCafeTablePositions, getOutdoorTrashPosition, getSideStationPositions } from '@/features/world3d/engine';
 import { TERRACE_GRID_CONFIG, getTerraceGridConfig, toGridKey, type GridCellKey } from './gridGeometry';
 
 const STATIC_BLOCKED_RECTS: ReadonlyArray<{

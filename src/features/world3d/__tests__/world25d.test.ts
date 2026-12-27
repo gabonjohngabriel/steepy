@@ -29,7 +29,7 @@ import {
   stepWalkTowardTarget,
   type ObstacleAABB,
   type PlayerWorldState,
-} from '../world25d';
+} from '../engine/world25d';
 
 function aabbGap(a: ObstacleAABB, b: ObstacleAABB): number {
   const dx = Math.max(0, a.minX - b.maxX, b.minX - a.maxX);
