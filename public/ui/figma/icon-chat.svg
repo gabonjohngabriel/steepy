@@ -1,0 +1,20 @@
+<svg width="80" height="67" viewBox="0 0 80 67" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="80" height="67" fill="#D5F0FF"/>
+<g id="Phone Assets">
+<rect x="-1431.66" y="-1112.74" width="1625" height="2654" rx="32" fill="white"/>
+<g id="App Icons">
+<rect x="-31.1562" y="-1033.87" width="141.515" height="1505.57" rx="4.5" stroke="#7B61FF" stroke-dasharray="10 5"/>
+<g id="Property 1=Chat">
+<g id="Chat Icon">
+<path id="Chat Bubble" d="M23.6992 9.64355C12.1012 9.64355 2.69922 19.0456 2.69922 30.6436V38.4145C2.69922 50.0125 12.1012 59.4145 23.6992 59.4145H34.8603L40.1597 66.2754C40.56 66.7937 41.3422 66.7937 41.7425 66.2754L47.042 59.4145H58.203C69.801 59.4145 79.203 50.0124 79.203 38.4145V30.6436C79.203 19.0456 69.801 9.64355 58.203 9.64355H23.6992Z" fill-rule="evenodd" clip-rule="evenodd" fill="#F5F1E6"/>
+<g id="Ellipsis">
+<circle id="Ellipse 1" cx="20.8502" cy="35.8375" r="5.78961" fill="#5E483B"/>
+<circle id="Ellipse 2" cx="40.4293" cy="35.8375" r="5.78961" fill="#5E483B"/>
+<circle id="Ellipse 3" cx="60.0084" cy="35.8375" r="5.78961" fill="#5E483B"/>
+</g>
+</g>
+<rect id="Pink Rectangle" width="33.5693" height="19.2872" rx="9" fill="#F583A4"/>
+</g>
+</g>
+</g>
+</svg>
