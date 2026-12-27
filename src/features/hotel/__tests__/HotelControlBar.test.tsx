@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { HotelControlBar, type HotelToolMode } from '../HotelControlBar';
+import { HotelControlBar, type HotelToolMode } from '../components/controlBar';
 import {
   DEFAULT_HOTEL_COLOR_THEME,
   HOTEL_COLOR_PRESETS,
   getFloorUnlockCost,
   getWingExpansionCost,
-} from '../../../lib/hotelEngine';
-import { useSteepStore } from '../../../store/useSteepStore';
-import type { HotelRoomSlot } from '../../../types/hotel';
+} from '@/features/hotel/engine';
+import { useSteepStore } from '@/store/useSteepStore';
+import type { HotelRoomSlot } from '../types';
 
 function renderControlBar(
   selectedRoomId: string | null,

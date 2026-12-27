@@ -64,7 +64,7 @@ import {
   unlockNextFloor,
   upgradeElevator,
   upgradeHotelRoom,
-} from '../hotelEngine';
+} from '../engine';
 
 describe('hotelEngine (Automated Sideline Tycoon Engine)', () => {
   it('initializes with 2 floors, 3 slots/floor, 2 rest_rooms + 1 open slot, starter receptionist, rep 480, 1★ certified', () => {

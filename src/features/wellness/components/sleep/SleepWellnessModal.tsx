@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check, Gift, Moon, ShieldCheck, Sparkles, Sun, Wind } from 'lucide-react';
 import type { DailySleepHoursBucket, SleepQuality, WellnessMilestoneId } from '../../types';
-import { computeHotelBuffs, computeMorningHotelBonus } from '@/lib/hotelEngine';
+import { computeHotelBuffs, computeMorningHotelBonus } from '@/features/hotel/engine';
 import {
   SLEEP_CHECKIN_BEANS,
   evaluateMilestones,

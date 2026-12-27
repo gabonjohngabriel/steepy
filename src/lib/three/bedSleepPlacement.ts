@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { HotelRoomType } from '../../types/hotel';
+import type { HotelRoomType } from '@/features/hotel/types';
 
 export type SleepingBedRoomType = 'rest_room' | 'starlight_suite' | 'deluxe_room';
 

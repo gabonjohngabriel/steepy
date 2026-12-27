@@ -44,7 +44,7 @@ import {
   type StationId,
 } from '../world25d';
 import { getWingCafeUpgrades } from '@/features/kitchen/engine';
-import { DEFAULT_HOTEL_COLOR_THEME } from '../hotelEngine';
+import { DEFAULT_HOTEL_COLOR_THEME } from '@/features/hotel/engine';
 import {
   SIP_DELIGHT_SEC,
   WALK_IN_DURATION_SEC,
@@ -63,7 +63,7 @@ import type {
   HotelRoomType,
   HotelStaffMember,
   HotelState,
-} from '../../types/hotel';
+} from '@/features/hotel/types';
 import type { HeldItem, KitchenState } from '@/features/kitchen/types';
 import type  { CarryingCupState } from '@/features/cafe/types';
 import { loadStyledGlb } from './glbLoader';

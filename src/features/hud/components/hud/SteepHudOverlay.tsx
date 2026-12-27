@@ -23,7 +23,7 @@ import {
 import {
   computeHotelOccupancy,
   getNextCertificationStatus,
-} from '@/lib/hotelEngine';
+} from '@/features/hotel/engine';
 import { evaluateMilestones } from '@/features/wellness';
 import { playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '@/store/useSteepStore';

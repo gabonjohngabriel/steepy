@@ -17,7 +17,7 @@ import {
   HOTEL_ROOM_CATALOG,
   getElevatorShaftCost,
   getWingExpansionCost,
-} from '../../lib/hotelEngine';
+} from '@/features/hotel/engine';
 import { pickInteractTarget, type InteractTarget } from '../../lib/interactTargets';
 import { getRecipeById } from '@/features/cafe';
 import {
@@ -50,7 +50,7 @@ import {
   useSteepStore,
 } from '../../store/useSteepStore';
 import { computeDailyHealthPulse } from '@/features/clinical/engine';
-import type { BuildableHotelRoomType } from '../../types/hotel';
+import type { BuildableHotelRoomType } from '@/features/hotel/types';
 import type { HeldItem, KitchenState } from '@/features/kitchen';
 import type  { ActiveGuestOrder } from '@/features/cafe';
 import type  { AnchorSlotId, BuildRotationMode, DecorItemId, GridRotation } from '@/features/decor';

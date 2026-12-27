@@ -3,8 +3,8 @@ import { DEFAULT_SLEEP_SETTINGS, generateFinalsWeekDemoSchedule } from '@/featur
 import type { PlacedGridDecor } from '@/features/decor/types';
 import type { PdfStudyCard, StudyNote } from '@/features/study/types';
 import type { QuizStat } from '@/features/study/engine';
-import type { HotelState } from '@/types/hotel';
-import { computeHotelStars, createInitialHotelState, migrateHotelState } from '@/lib/hotelEngine';
+import type { HotelState } from '@/features/hotel/types';
+import { computeHotelStars, createInitialHotelState, migrateHotelState } from '@/features/hotel/engine';
 import type { ClinicalLanguage, ClinicalVitalLog, MedicationLog } from '../../types';
 import { addDays, toLocalDateKey } from './classifiers';
 

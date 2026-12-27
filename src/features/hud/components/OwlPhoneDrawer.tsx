@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Sparkles } from 'lucide-react';
-import { computeHotelBuffs } from '@/lib/hotelEngine';
+import { computeHotelBuffs } from '@/features/hotel/engine';
 import { evaluateMilestones } from '@/features/wellness';
 import { playOrderDelight, playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '@/store/useSteepStore';

@@ -10,7 +10,7 @@ import {
   computeHotelBuffs,
   computeMorningHotelBonus,
   getHotelRoomMeta,
-} from './lib/hotelEngine';
+} from '@/features/hotel/engine';
 import { DEFAULT_RECOVERY_MILESTONE_LABELS } from '@/features/clinical/engine';
 import { sampleDayNightLighting } from '@/shared/utils/dayNightCycle';
 import { evaluateDueReminders } from '@/features/hud';
@@ -34,7 +34,7 @@ import {
   playTapSound,
   setAmbienceMode,
 } from '@/shared/utils/sound';
-import type { BuildableHotelRoomType } from './types/hotel';
+import type { BuildableHotelRoomType } from '@/features/hotel/types';
 import type { StationId } from './lib/world25d';
 import type  { NoteQuizQuestion } from '@/features/study';
 import type  { BuildRotationMode, DecorItemId } from '@/features/decor';
@@ -48,11 +48,11 @@ import { SteepHudOverlay } from '@/features/hud';
 import {
   HotelControlBar,
   type HotelToolMode,
-} from './components/game/HotelControlBar';
+} from '@/features/hotel';
 import {
   GuestReviewsModal,
   HotelCertificationModal,
-} from './components/game/HotelTycoonModals';
+} from '@/features/hotel';
 import { KitchenHudOverlay } from '@/features/kitchen';
 import { GuestQuizModal } from '@/features/study';
 import { OwlPhoneDrawer } from '@/features/hud';

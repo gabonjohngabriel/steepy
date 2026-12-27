@@ -12,7 +12,7 @@ import type {
   HotelStaffMember,
   HotelStaffRole,
   HotelState,
-} from '../types/hotel';
+} from '@/features/hotel/types';
 import type {
   KitchenServeOutcome,
   KitchenState,
@@ -83,7 +83,7 @@ import {
   unlockNextFloor as unlockNextFloorInEngine,
   upgradeElevator as upgradeElevatorInEngine,
   upgradeHotelRoom as upgradeHotelRoomInEngine,
-} from '../lib/hotelEngine';
+} from '@/features/hotel/engine';
 import {
   getCafePlotExpansionCost,
   getCafePlotSpec,

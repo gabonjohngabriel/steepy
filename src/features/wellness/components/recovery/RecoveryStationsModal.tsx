@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Heart, Pause, Play, RotateCcw, Sparkles, X } from 'lucide-react';
-import { computeHotelBuffs } from '@/lib/hotelEngine';
+import { computeHotelBuffs } from '@/features/hotel/engine';
 import { playBreathCue, playCareChime, playTapSound } from '@/shared/utils/sound';
 import {
   BREATHING_REWARD_BEANS,
