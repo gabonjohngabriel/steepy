@@ -194,6 +194,10 @@ export const FIGMA_ASSETS = {
     bubble: '/ui/figma/dialog-bubble.svg',
     /** Warm yellow (`#FFB400`) bouncing continue triangle (node `453:6164`) */
     continueArrow: '/ui/figma/dialog-continue-arrow.svg',
+    /** Golden pointer-right arrow indicator for active choices */
+    pointerRight: '/ui/figma/pointer-right.png',
+    /** Cozy rounded menu box frame for radial/choice overlays */
+    menuBox: '/ui/figma/menu-box.svg',
   },
   currency: {
     /** Off-white coin/bell bag icon for gold/dark pills (node `390:4947`) */

@@ -19,6 +19,7 @@ import { playTapSound } from '../../lib/sound';
 import { useSteepStore } from '../../store/useSteepStore';
 import type { DrinkRecipe } from '../../types/wellness';
 import { DrinkCupSvg, GuestPortraitSvg } from './CafeIcons';
+import { FIGMA_COLORS, FIGMA_PATTERNS, FIGMA_RADII } from './figmaTokens';
 import { UI_ASSETS, UiAssetImg } from './UiAssetImg';
 import { AcModalShell } from './UiPrimitives';
 
@@ -26,6 +27,7 @@ export interface RecipeBookModalProps {
   open: boolean;
   initialTab?: 'recipes' | 'friends';
   onClose: () => void;
+  onPracticeRecipe?: (recipeId: string) => void;
 }
 
 type RecipeCategory = 'everything' | 'hot_teas' | 'iced' | 'evening_decaf';
@@ -66,6 +68,7 @@ export function RecipeBookModal({
   open,
   initialTab = 'recipes',
   onClose,
+  onPracticeRecipe,
 }: RecipeBookModalProps) {
   const cafeLevel = useSteepStore((s) => s.cafeLevel);
   const totalCupsServed = useSteepStore((s) => s.totalCupsServed);
@@ -202,109 +205,118 @@ export function RecipeBookModal({
       {tab === 'recipes' ? (
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* Left: Parchment Pocket Cards with Favorite ⭐ & Crafted ✓ */}
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:col-span-7">
-              {filteredRecipes.map((recipe) => {
-                const unlocked =
-                  unlockedRecipeIds.includes(recipe.id) ||
-                  recipe.unlockLevel <= cafeLevel;
-                const isSelected = recipe.id === selectedRecipe.id;
-                const isFav = favoriteIds.includes(recipe.id);
-                const tier = getTierFrameForLevel(recipe.unlockLevel);
+            {/* Left (~58%): Compact h-[138px] 3-column Recipe Grid — ZERO tall vertical strips */}
+            <div className="max-h-[456px] overflow-y-auto overflow-x-hidden pr-1.5 lg:col-span-7">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {filteredRecipes.map((recipe) => {
+                  const unlocked =
+                    unlockedRecipeIds.includes(recipe.id) ||
+                    recipe.unlockLevel <= cafeLevel;
+                  const isSelected = recipe.id === selectedRecipe.id;
+                  const isFav = favoriteIds.includes(recipe.id);
+                  const tier = getTierFrameForLevel(recipe.unlockLevel);
 
-                return (
-                  <div
-                    key={recipe.id}
-                    onClick={() => {
-                      playTapSound(soundEnabled);
-                      setSelectedRecipeId(recipe.id);
-                    }}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
+                  return (
+                    <div
+                      key={recipe.id}
+                      onClick={() => {
                         playTapSound(soundEnabled);
                         setSelectedRecipeId(recipe.id);
-                      }
-                    }}
-                    className={`ac-card relative flex cursor-pointer flex-col items-center gap-1.5 rounded-[22px] p-3 text-center transition-transform hover:-translate-y-0.5 ${
-                      isSelected
-                        ? 'pattern-cafe-stripes bg-[#FFF1B8] ring-2 ring-[#D47452]'
-                        : 'bg-[#FFFDF7]'
-                    } ${!unlocked ? 'opacity-72' : ''}`}
-                  >
-                    {/* Favorite ⭐ button top-left */}
-                    <button
-                      type="button"
-                      aria-label={
-                        isFav
-                          ? `Remove ${recipe.name} from favorites`
-                          : `Favorite ${recipe.name}`
-                      }
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleFavorite(recipe.id);
                       }}
-                      className="absolute top-2 left-2 cursor-pointer rounded-full p-0.5 transition-transform hover:scale-110"
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          playTapSound(soundEnabled);
+                          setSelectedRecipeId(recipe.id);
+                        }
+                      }}
+                      className={`ac-card relative flex h-[138px] cursor-pointer flex-col items-center justify-center gap-1 rounded-[20px] px-2.5 py-2 text-center transition-transform hover:-translate-y-0.5 ${
+                        isSelected
+                          ? 'pattern-cafe-stripes bg-[#FFF1B8] ring-2 ring-[#D47452]'
+                          : 'bg-[#FFFDF7]'
+                      } ${!unlocked ? 'opacity-72' : ''}`}
                     >
-                      <Star
-                        className={`h-4 w-4 ${
+                      {/* Favorite ⭐ button top-left */}
+                      <button
+                        type="button"
+                        aria-label={
                           isFav
-                            ? 'fill-[#F6C453] text-[#4A3525]'
-                            : 'fill-transparent text-[#7D6452]/45 hover:text-[#4A3525]'
-                        }`}
-                      />
-                    </button>
-
-                    {/* Crafted ✓ checkmark top-right */}
-                    {unlocked && (
-                      <span
-                        title="Crafted / Unlocked"
-                        className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full border-[1.5px] border-[#4A3525] bg-[#6FB07B] text-[#FFFBF0]"
+                            ? `Remove ${recipe.name} from favorites`
+                            : `Favorite ${recipe.name}`
+                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleFavorite(recipe.id);
+                        }}
+                        className="absolute top-2 left-2 cursor-pointer rounded-full p-0.5 transition-transform hover:scale-110"
                       >
-                        <Check className="h-3 w-3 stroke-[3]" />
-                      </span>
-                    )}
+                        <Star
+                          className={`h-3.5 w-3.5 ${
+                            isFav
+                              ? 'fill-[#F6C453] text-[#4A3525]'
+                              : 'fill-transparent text-[#7D6452]/45 hover:text-[#4A3525]'
+                          }`}
+                        />
+                      </button>
 
-                    <div
-                      className={`cr-tier-frame ${tier.tierClass} relative mt-2 flex h-15 w-15 items-center justify-center`}
-                    >
-                      <UiAssetImg
-                        src={tier.src}
-                        alt=""
-                        fallback={null}
-                        className="pointer-events-none absolute inset-0 h-full w-full object-contain"
-                      />
-                      <span className="relative z-10 flex items-center justify-center">
-                        {unlocked ? (
-                          <DrinkCupSvg base={recipe.base} size={34} />
-                        ) : (
-                          <Lock className="h-5 w-5 text-[#7D6452]" />
-                        )}
+                      {/* Crafted ✓ checkmark top-right */}
+                      {unlocked && (
+                        <span
+                          title="Crafted / Unlocked"
+                          className="absolute top-2 right-2 flex h-4.5 w-4.5 items-center justify-center rounded-full border-[1.5px] border-[#4A3525] bg-[#6FB07B] text-[#FFFBF0]"
+                        >
+                          <Check className="h-2.5 w-2.5 stroke-[3]" />
+                        </span>
+                      )}
+
+                      <div
+                        className={`cr-tier-frame ${tier.tierClass} relative flex h-13 w-13 shrink-0 items-center justify-center`}
+                      >
+                        <UiAssetImg
+                          src={tier.src}
+                          alt=""
+                          fallback={null}
+                          className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+                        />
+                        <span className="relative z-10 flex items-center justify-center">
+                          {unlocked ? (
+                            <DrinkCupSvg base={recipe.base} size={30} />
+                          ) : (
+                            <Lock className="h-4.5 w-4.5 text-[#7D6452]" />
+                          )}
+                        </span>
+                      </div>
+
+                      <span className="font-display line-clamp-2 text-[11px] leading-tight font-bold text-[#4A3525]">
+                        {recipe.name}
+                      </span>
+
+                      <span
+                        className={`rounded-full border border-[#4A3525]/25 px-2 py-0.5 text-[9px] font-extrabold uppercase ${
+                          unlocked
+                            ? 'bg-[#E1F2E4] text-[#285433]'
+                            : 'bg-[#FBE4D8] text-[#7D3A22]'
+                        }`}
+                      >
+                        {unlocked ? 'Crafted' : `Lv.${recipe.unlockLevel}`}
                       </span>
                     </div>
-
-                    <span className="font-display line-clamp-2 text-xs leading-tight font-bold text-[#4A3525]">
-                      {recipe.name}
-                    </span>
-
-                    <span
-                      className={`rounded-full border border-[#4A3525]/25 px-2 py-0.5 text-[9px] font-extrabold uppercase ${
-                        unlocked
-                          ? 'bg-[#E1F2E4] text-[#285433]'
-                          : 'bg-[#FBE4D8] text-[#7D3A22]'
-                      }`}
-                    >
-                      {unlocked ? 'Crafted' : `Lv.${recipe.unlockLevel}`}
-                    </span>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Right: AC DIY Parchment Crafting Detail Pane */}
-            <div className="ac-card pattern-cafe-beans flex flex-col justify-between bg-[#FFFDF7] p-4 lg:col-span-5">
+            {/* Right (~42%): Figma Horizontal-Striped Parchment Recipe Info Panel */}
+            <div
+              style={{
+                backgroundColor: FIGMA_COLORS.parchment,
+                backgroundImage: FIGMA_PATTERNS.recipePanelStripes,
+                borderRadius: FIGMA_RADII.recipeInfoPanel,
+              }}
+              className="ac-card flex flex-col justify-between p-4 lg:col-span-5"
+            >
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-3">
@@ -439,9 +451,24 @@ export function RecipeBookModal({
                 )}
               </div>
 
-              <div className="mt-4 rounded-xl bg-[#F8EFE0] px-3 py-2 text-[11px] font-bold text-[#7D6452]">
-                Tip: Matching Base + Sweet-Spot + Garnishes awards a Cozy
-                Perfect cup (+25 Beans)!
+              <div className="mt-4 flex flex-col gap-2">
+                {selectedUnlocked && onPracticeRecipe && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapSound(soundEnabled);
+                      onPracticeRecipe(selectedRecipe.id);
+                    }}
+                    className="ac-pill-btn inline-flex w-full cursor-pointer items-center justify-center gap-1.5 bg-[#FFF1B8] py-2 text-xs font-extrabold text-[#4A3525] hover:bg-[#FDE692]"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-[#D47452]" />
+                    <span>Practice Brew</span>
+                  </button>
+                )}
+                <div className="rounded-xl bg-[#F8EFE0] px-3 py-2 text-[11px] font-bold text-[#7D6452]">
+                  Tip: Matching Base + Sweet-Spot + Garnishes awards a Cozy
+                  Perfect cup (+25 Beans)!
+                </div>
               </div>
             </div>
           </div>

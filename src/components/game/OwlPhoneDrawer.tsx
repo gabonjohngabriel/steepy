@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Sparkles } from 'lucide-react';
 import { computeHotelBuffs } from '../../lib/hotelEngine';
-import { playTapSound } from '../../lib/sound';
+import { evaluateMilestones } from '../../lib/sleepEngine';
+import { playOrderDelight, playTapSound } from '../../lib/sound';
 import { useSteepStore } from '../../store/useSteepStore';
 import type { TaskOrder } from '../../types/brew';
 import type { DailyPlanState } from '../../types/quiz';
@@ -19,14 +20,6 @@ import {
   FIGMA_SHADOWS,
 } from './figmaTokens';
 import { PawCursor, UI_ASSETS, UiAssetImg } from './UiAssetImg';
-
-const FIGMA_PHONE_ICON_MAP: Partial<Record<OwlAppId, { src: string; bg: string }>> = {
-  shop: { src: FIGMA_ASSETS.phone.iconShopping, bg: FIGMA_COLORS.warmYellow },
-  schedule: { src: FIGMA_ASSETS.phone.iconMap, bg: FIGMA_COLORS.appTeal },
-  studies: { src: FIGMA_ASSETS.phone.iconPassport, bg: '#95B8E6' },
-  notes: { src: FIGMA_ASSETS.phone.iconChat, bg: '#F4A27E' },
-  recipes: { src: FIGMA_ASSETS.phone.iconRecipes, bg: FIGMA_COLORS.subtleOrange },
-};
 
 export interface OwlPhoneDrawerProps {
   open: boolean;
@@ -48,16 +41,23 @@ const PHONE_APPS: readonly {
   label: string;
   hoverTitle: string;
 }[] = [
-  { id: 'notes', label: 'Notes', hoverTitle: 'Study Notes & Quizzes' },
-  { id: 'schedule', label: 'Schedule', hoverTitle: 'Schedule & Burnout Radar' },
-  { id: 'sleep', label: 'Sleep', hoverTitle: 'Sleep & Steepy Miles' },
-  { id: 'breathe', label: 'Breathe', hoverTitle: 'Breathe & Calm' },
-  { id: 'recipes', label: 'Recipes', hoverTitle: 'Brew Recipes' },
+  { id: 'clinical', label: "Today's Care", hoverTitle: "Today's Check-In [1]" },
+  { id: 'sleep', label: 'Share Visit', hoverTitle: 'My Vitals & Visit Chart [V]' },
+  { id: 'schedule', label: 'Schedule', hoverTitle: 'GCal Schedule & Auto-Quiz [C]' },
+  { id: 'notes', label: 'Modules', hoverTitle: 'Uploaded Modules (PDF/TXT) [N]' },
+  { id: 'breathe', label: 'Breathe', hoverTitle: '60s Cyclic Sigh [B]' },
+  { id: 'recipes', label: 'Recipes', hoverTitle: 'Cozy Tea Recipes' },
   { id: 'shop', label: 'Shop', hoverTitle: 'Decor Shop' },
-  { id: 'build', label: 'Build', hoverTitle: '3D Build Mode' },
-  { id: 'studies', label: 'Studies', hoverTitle: 'Studies & Why' },
-  { id: 'settings', label: 'Settings', hoverTitle: 'Options & Ambience' },
+  { id: 'build', label: 'Build', hoverTitle: '3D Café Build Mode' },
+  { id: 'settings', label: 'Settings', hoverTitle: 'Options & Gemini Key' },
 ] as const;
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  return target.isContentEditable;
+}
 
 function formatClock(date: Date): string {
   return date.toLocaleTimeString([], {
@@ -82,7 +82,52 @@ export function OwlPhoneDrawer({
   onCompleteScheduleTask,
 }: OwlPhoneDrawerProps) {
   const hotel = useSteepStore((s) => s.hotel);
+  const shiftsCompleted = useSteepStore((s) => s.shiftsCompleted);
+  const relaxShiftsCompleted = useSteepStore((s) => s.relaxShiftsCompleted);
+  const totalBreathsCompleted = useSteepStore((s) => s.totalBreathsCompleted);
+  const totalNotesRead = useSteepStore((s) => s.totalNotesRead);
+  const sleepCheckIns = useSteepStore((s) => s.sleepCheckIns);
+  const sleepSettings = useSteepStore((s) => s.sleepSettings);
+  const placedGridDecor = useSteepStore((s) => s.placedGridDecor);
+  const totalCupsServed = useSteepStore((s) => s.totalCupsServed);
+  const claimedMilestones = useSteepStore((s) => s.claimedMilestones);
+  const claimMilestone = useSteepStore((s) => s.claimMilestone);
   const hotelBuffs = useMemo(() => computeHotelBuffs(hotel), [hotel]);
+  const milestones = useMemo(
+    () =>
+      evaluateMilestones({
+        shiftsCompleted,
+        relaxShiftsCompleted,
+        breathsCompleted: totalBreathsCompleted,
+        notesRead: totalNotesRead,
+        sleepCheckInsCount: sleepCheckIns.length,
+        bedtimeCurfewEnabled: sleepSettings.curfewEnabled,
+        decorPlacedCount: placedGridDecor.length,
+        totalCupsServed,
+        claimedMilestones,
+        unlockedFloors: hotel.unlockedFloors,
+        totalHotelQuizzes: hotel.totalHotelQuizzes,
+        hasStudyAndSpa:
+          hotel.rooms.some((r) => r.type === 'study_lounge') &&
+          hotel.rooms.some((r) => r.type === 'breathing_spa'),
+        hotelStars: hotel.stars,
+      }),
+    [
+      shiftsCompleted,
+      relaxShiftsCompleted,
+      totalBreathsCompleted,
+      totalNotesRead,
+      sleepCheckIns.length,
+      sleepSettings.curfewEnabled,
+      placedGridDecor.length,
+      totalCupsServed,
+      claimedMilestones,
+      hotel.unlockedFloors,
+      hotel.totalHotelQuizzes,
+      hotel.rooms,
+      hotel.stars,
+    ]
+  );
 
   const [clockText, setClockText] = useState(() => formatClock(new Date()));
   const [hoveredApp, setHoveredApp] = useState<OwlAppId | null>(null);
@@ -102,8 +147,11 @@ export function OwlPhoneDrawer({
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (isTypingTarget(e.target)) return;
+      if (e.key === 'Escape' || e.key.toLowerCase() === 'b') {
+        e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         onClose();
       } else if (e.key === 'ArrowRight') {
         setPage(1);
@@ -111,8 +159,8 @@ export function OwlPhoneDrawer({
         setPage(0);
       }
     };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    window.addEventListener('keydown', handleKey, true);
+    return () => window.removeEventListener('keydown', handleKey, true);
   }, [open, onClose]);
 
   const calmDotColor =
@@ -138,7 +186,14 @@ export function OwlPhoneDrawer({
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center sm:justify-end sm:pr-6">
+        <motion.div
+          key="owl-phone-root"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.08 }}
+          className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center sm:justify-end sm:pr-6"
+        >
           {/* Click-outside warm scrim */}
           <motion.div
             aria-hidden="true"
@@ -146,7 +201,7 @@ export function OwlPhoneDrawer({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
+            transition={{ duration: 0.08 }}
             className="fixed inset-0 bg-[#3B291C]/35 backdrop-blur-[1.5px]"
           />
 
@@ -157,7 +212,7 @@ export function OwlPhoneDrawer({
             aria-label="OwlPhone App Drawer"
             initial={{ opacity: 0, y: 80, scale: 0.92, rotate: -2 }}
             animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
-            exit={{ opacity: 0, y: 70, scale: 0.94, rotate: 1 }}
+            exit={{ opacity: 0, y: 40, scale: 0.95, rotate: 1, transition: { duration: 0.08 } }}
             transition={{
               type: 'spring',
               stiffness: 360,
@@ -277,39 +332,18 @@ export function OwlPhoneDrawer({
                                 </span>
                               )}
 
-                              {FIGMA_PHONE_ICON_MAP[app.id] ? (
-                                <div
-                                  style={{
-                                    backgroundColor:
-                                      FIGMA_PHONE_ICON_MAP[app.id]!.bg,
-                                    borderRadius: FIGMA_RADII.appIconSquircle,
-                                    boxShadow: FIGMA_SHADOWS.cardBacking,
-                                  }}
-                                  className="flex h-14 w-14 items-center justify-center border-2 border-[#4A3525] p-2.5 transition-transform"
-                                >
-                                  <UiAssetImg
-                                    src={FIGMA_PHONE_ICON_MAP[app.id]!.src}
-                                    alt={app.label}
-                                    className="h-8 w-8 object-contain"
-                                    fallback={
-                                      <AppTileIcon appId={app.id} size={44} />
-                                    }
+                              <UiAssetImg
+                                src={UI_ASSETS.appIcons[app.id]}
+                                alt={app.label}
+                                className="h-14 w-14 rounded-2xl object-contain drop-shadow-[0_3px_0_rgba(74,53,37,0.22)] transition-transform group-hover:drop-shadow-[0_5px_0_rgba(74,53,37,0.28)]"
+                                fallback={
+                                  <AppTileIcon
+                                    appId={app.id}
+                                    size={56}
+                                    className="drop-shadow-[0_3px_0_rgba(74,53,37,0.22)]"
                                   />
-                                </div>
-                              ) : (
-                                <UiAssetImg
-                                  src={UI_ASSETS.appIcons[app.id]}
-                                  alt={app.label}
-                                  className="h-14 w-14 rounded-2xl object-contain drop-shadow-[0_3px_0_rgba(74,53,37,0.22)] transition-transform group-hover:drop-shadow-[0_5px_0_rgba(74,53,37,0.28)]"
-                                  fallback={
-                                    <AppTileIcon
-                                      appId={app.id}
-                                      size={56}
-                                      className="drop-shadow-[0_3px_0_rgba(74,53,37,0.22)]"
-                                    />
-                                  }
-                                />
-                              )}
+                                }
+                              />
 
                               {showMilestoneDot && (
                                 <span
@@ -415,6 +449,44 @@ export function OwlPhoneDrawer({
                         )}
                       </div>
 
+                      {/* Wellness Milestones (moved cleanly from retired Sleep modal) */}
+                      <div className="rounded-2xl border-2 border-[#4A3525]/35 bg-[#FFFDF7] px-3 py-2.5 text-left shadow-[0_2px_0_rgba(74,53,37,0.14)]">
+                        <p className="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wider text-[#7D6452] uppercase">
+                          <Sparkles className="h-3 w-3 text-[#C87B3C]" />
+                          Wellness Milestones
+                        </p>
+                        <div className="mt-1.5 max-h-24 space-y-1 overflow-y-auto pr-0.5">
+                          {milestones.slice(0, 6).map((m) => (
+                            <div
+                              key={m.id}
+                              className="flex items-center justify-between gap-2 text-[10.5px] font-bold text-[#4A3525]"
+                            >
+                              <span className="truncate">{m.title}</span>
+                              {m.claimed ? (
+                                <span className="rounded-full bg-[#E8F6EA] px-1.5 py-0.2 text-[9px] font-black text-[#245130]">
+                                  Claimed
+                                </span>
+                              ) : m.completed ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const res = claimMilestone(m.id);
+                                    if (res.ok) playOrderDelight(soundEnabled);
+                                  }}
+                                  className="cursor-pointer rounded-full border border-[#4A3525] bg-[#F6C453] px-2 py-0.2 text-[9px] font-black text-[#4A3525]"
+                                >
+                                  +{m.rewardBeans}
+                                </button>
+                              ) : (
+                                <span className="text-[9px] font-bold text-[#7D6452]">
+                                  {m.current}/{m.target}
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
                       {/* Active Hotel Buffs summary */}
                       <div className="rounded-2xl border-2 border-[#4A3525]/35 bg-[#FFFDF7] px-3.5 py-2.5 text-left shadow-[0_2px_0_rgba(74,53,37,0.14)]">
                         <p className="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wider text-[#7D6452] uppercase">
@@ -508,7 +580,7 @@ export function OwlPhoneDrawer({
               </div>
             </div>
           </motion.div>
-        </div>
+        </motion.div>
       )}
     </AnimatePresence>
   );

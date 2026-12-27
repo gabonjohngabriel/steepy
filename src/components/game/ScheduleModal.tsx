@@ -17,6 +17,7 @@ import {
   stopGoogleLive,
   useLiveSyncStatus,
 } from '../../lib/liveSyncController';
+import { saveModuleBlob } from '../../lib/moduleStorage';
 import { TASK_TYPE_LABEL, friendlyDue } from '../../lib/taskOrders';
 import { playTapSound } from '../../lib/sound';
 import type { TaskType } from '../../types/brew';
@@ -27,6 +28,7 @@ export interface ScheduleModalProps {
   open: boolean;
   onClose: () => void;
   onOpenBreathe?: () => void;
+  onTakeQuickQuiz?: (eventId: string) => void;
 }
 
 const TYPES = Object.keys(TASK_TYPE_LABEL) as TaskType[];
@@ -45,9 +47,12 @@ export function ScheduleModal({
   open,
   onClose,
   onOpenBreathe,
+  onTakeQuickQuiz,
 }: ScheduleModalProps) {
   const orders = useSteepStore((s) => s.taskOrders);
   const studyNotes = useSteepStore((s) => s.studyNotes);
+  const shelf = useSteepStore((s) => s.shelf);
+  const moduleQuestions = useSteepStore((s) => s.moduleQuestions);
   const calendarEvents = useSteepStore((s) => s.calendarEvents);
   const breathingSessions = useSteepStore((s) => s.breathingSessions);
   const gratitudeNotes = useSteepStore((s) => s.gratitudeNotes);
@@ -64,9 +69,18 @@ export function ScheduleModal({
   const updateTaskOrder = useSteepStore((s) => s.updateTaskOrder);
   const deleteTaskOrder = useSteepStore((s) => s.deleteTaskOrder);
   const grantReward = useSteepStore((s) => s.grantReward);
+  const addModule = useSteepStore((s) => s.addModule);
+  const generateModuleQuestions = useSteepStore(
+    (s) => s.generateModuleQuestions
+  );
+  const attachModuleFileToSchedule = useSteepStore(
+    (s) => s.attachModuleFileToSchedule
+  );
   const live = useLiveSyncStatus();
 
   const fileRef = useRef<HTMLInputElement>(null);
+  const moduleFileRef = useRef<HTMLInputElement>(null);
+  const [attachingEventId, setAttachingEventId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState('');
   const [newType, setNewType] = useState<TaskType>('activity');
@@ -351,65 +365,155 @@ export function ScheduleModal({
         </div>
       ) : (
         <ul className="mt-2 space-y-2">
+          <input
+            ref={moduleFileRef}
+            type="file"
+            accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+            className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              const targetId = attachingEventId;
+              e.target.value = '';
+              setAttachingEventId(null);
+              if (!file || !targetId) return;
+              setMessage(`Attaching "${file.name}" & generating Gemini quiz questions...`);
+              try {
+                const modId = `mod-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+                await saveModuleBlob(modId, file);
+                const keywords = file.name
+                  .replace(/\.(pdf|txt|md)$/i, '')
+                  .toLowerCase()
+                  .split(/[^a-z0-9]+/)
+                  .filter((w) => w.length > 2)
+                  .slice(0, 8);
+                addModule({
+                  id: modId,
+                  name: file.name,
+                  sizeBytes: file.size,
+                  keywords,
+                  addedAt: new Date().toISOString(),
+                });
+                attachModuleFileToSchedule(targetId, modId);
+                const gen = await generateModuleQuestions(modId);
+                setMessage(
+                  gen.count > 0
+                    ? `Linked "${file.name}" — ${gen.count} recall question${
+                        gen.count === 1 ? '' : 's'
+                      } ready!`
+                    : `Linked "${file.name}" (no readable text found for quizzes).`
+                );
+              } catch {
+                setMessage(`Could not attach "${file.name}".`);
+              }
+            }}
+          />
           {openOrders.map((o) => {
             const linkedNote = o.linkedNoteId
               ? studyNotes.find((n) => n.id === o.linkedNoteId)
               : undefined;
+            const linkedMod = o.moduleId
+              ? shelf.find((m) => m.id === o.moduleId)
+              : undefined;
+            const linkedQCount = o.moduleId
+              ? (moduleQuestions[o.moduleId]?.length ?? 0)
+              : 0;
+            const isQuizEligible =
+              o.type === 'exam' || o.type === 'quiz' || o.type === 'review';
 
             return (
               <li
                 key={o.eventId}
-                className="ac-card flex flex-wrap items-center gap-2 p-2.5"
+                className="ac-card flex flex-col gap-2 p-2.5"
               >
-                <button
-                  type="button"
-                  aria-label={`Mark ${o.title} done`}
-                  onClick={() => handleCompleteOrder(o.eventId, o.title)}
-                  className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-[#4A3525] bg-[#FFFDF7] text-[#285433] transition-colors hover:bg-[#6FB07B] hover:text-[#FFFBF0]"
-                >
-                  <Check className="h-4 w-4 stroke-[3]" />
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label={`Mark ${o.title} done`}
+                    onClick={() => handleCompleteOrder(o.eventId, o.title)}
+                    className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-[#4A3525] bg-[#FFFDF7] text-[#285433] transition-colors hover:bg-[#6FB07B] hover:text-[#FFFBF0]"
+                  >
+                    <Check className="h-4 w-4 stroke-[3]" />
+                  </button>
 
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-extrabold text-[#4A3525]">
-                    {o.title}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs font-extrabold text-[#4A3525]">
+                      {o.title}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-[#7D6452]">
+                      <span>due {friendlyDue(o.due, now)}</span>
+                      {linkedMod && (
+                        <span className="rounded-full border border-[#6FB07B]/50 bg-[#E1F2E4] px-2 py-0.2 font-extrabold text-[#245130]">
+                          📄 {linkedMod.name} ({linkedQCount} Qs)
+                        </span>
+                      )}
+                      {linkedNote && (
+                        <span className="rounded-full bg-[#FFF1B8] px-2 py-0.2 font-extrabold text-[#5C3D12]">
+                          📝 {linkedNote.title}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-[#7D6452]">
-                    <span>due {friendlyDue(o.due, now)}</span>
-                    {linkedNote && (
-                      <span className="rounded-full bg-[#FFF1B8] px-2 py-0.2 font-extrabold text-[#5C3D12]">
-                        📝 {linkedNote.title}
-                      </span>
-                    )}
-                  </div>
+
+                  <select
+                    aria-label={`Task type for ${o.title}`}
+                    value={o.type}
+                    onChange={(e) =>
+                      setTaskType(o.eventId, e.target.value as TaskType)
+                    }
+                    className="rounded-xl border-2 border-[#4A3525] bg-[#FFFDF7] px-2 py-1 text-[11px] font-extrabold text-[#4A3525]"
+                  >
+                    {TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {TASK_TYPE_LABEL[t]}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    aria-label={`Delete ${o.title}`}
+                    onClick={tap(() => {
+                      deleteTaskOrder(o.eventId);
+                      setMessage(`Removed "${o.title}".`);
+                    })}
+                    className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl border-2 border-[#4A3525]/40 bg-[#FCE4E8] text-[#8E3245] hover:bg-[#C96778] hover:text-[#FFFBF0]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
                 </div>
 
-                <select
-                  aria-label={`Task type for ${o.title}`}
-                  value={o.type}
-                  onChange={(e) =>
-                    setTaskType(o.eventId, e.target.value as TaskType)
-                  }
-                  className="rounded-xl border-2 border-[#4A3525] bg-[#FFFDF7] px-2 py-1 text-[11px] font-extrabold text-[#4A3525]"
-                >
-                  {TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {TASK_TYPE_LABEL[t]}
-                    </option>
-                  ))}
-                </select>
-
-                <button
-                  type="button"
-                  aria-label={`Delete ${o.title}`}
-                  onClick={tap(() => {
-                    deleteTaskOrder(o.eventId);
-                    setMessage(`Removed "${o.title}".`);
-                  })}
-                  className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl border-2 border-[#4A3525]/40 bg-[#FCE4E8] text-[#8E3245] hover:bg-[#C96778] hover:text-[#FFFBF0]"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                {/* Inline 1:1 Schedule ↔ Module Pairing + Gemini Auto-Quiz Row */}
+                {isQuizEligible && (
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-dashed border-[#4A3525]/20 pt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapSound(soundEnabled);
+                        setAttachingEventId(o.eventId);
+                        moduleFileRef.current?.click();
+                      }}
+                      className="ac-pill-btn inline-flex cursor-pointer items-center gap-1 bg-[#FFFDF7] px-2.5 py-0.5 text-[10px] font-extrabold text-[#4A3525] hover:bg-[#FFF1B8]"
+                    >
+                      <FileUp className="h-3 w-3" />
+                      <span>
+                        {linkedMod ? 'Swap Module' : 'Attach Module (PDF/TXT/MD)'}
+                      </span>
+                    </button>
+                    {linkedQCount > 0 && onTakeQuickQuiz && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTapSound(soundEnabled);
+                          onClose();
+                          onTakeQuickQuiz(o.eventId);
+                        }}
+                        className="ac-pill-btn cursor-pointer bg-[#F6C453] px-2.5 py-0.5 text-[10px] font-extrabold text-[#4A3525]"
+                      >
+                        Practice 1-Q Now (Gemini)
+                      </button>
+                    )}
+                  </div>
+                )}
               </li>
             );
           })}

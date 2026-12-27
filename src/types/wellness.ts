@@ -77,7 +77,15 @@ export interface DrinkRecipe {
   emoji: string;
 }
 
-export type VisitorId = 'hedgehog' | 'fox' | 'rabbit' | 'bear';
+export type VisitorId =
+  | 'hedgehog'
+  | 'fox'
+  | 'rabbit'
+  | 'bear'
+  | 'capybara'
+  | 'calico_cat'
+  | 'shiba'
+  | 'tarsier';
 
 export type ShiftMode = 'idle' | 'review' | 'relax';
 
@@ -123,8 +131,8 @@ export interface ActiveGuestOrder {
   visitorName: string;
   recipeId: string;
   storyLine: string;
-  /** 0..2 for the three outdoor cafe tables */
-  tableIndex: 0 | 1 | 2;
+  /** Table index for the café tables (0..2 default, expandable with café plot) */
+  tableIndex: number;
   phase: CustomerPhase;
   /** Seconds spent in the current walk/sip phase */
   phaseElapsedSec: number;
@@ -238,7 +246,7 @@ export interface ShiftState {
   isComplete: boolean;
 }
 
-export type AnchorSlotId =
+export type LegacyAnchorSlotId =
   | 'porch_hook_left'
   | 'porch_hook_right'
   | 'counter_corner'
@@ -252,6 +260,8 @@ export type AnchorSlotId =
   | 'patio_rug'
   | 'reading_nook';
 
+export type AnchorSlotId = LegacyAnchorSlotId | (string & {});
+
 export type DecorCategory = 'hanging' | 'tabletop' | 'ground' | 'arch';
 
 export interface AnchorSlot {
@@ -261,6 +271,24 @@ export interface AnchorSlot {
   /** Physically grounded world [x, y, z] mount coordinates */
   position: [number, number, number];
   rotationY: number;
+}
+
+export interface GridCoord {
+  col: number;
+  row: number;
+}
+
+export type GridRotation = 0 | 1 | 2 | 3;
+export type BuildRotationMode = 'snap45' | 'free';
+
+export interface PlacedGridDecor {
+  id: string;
+  decorId: DecorItemId;
+  col: number;
+  row: number;
+  rotation: GridRotation;
+  /** Optional explicit angle in degrees [0, 360). Legacy saves omit this and fall back to rotation * 90. */
+  rotationDeg?: number;
 }
 
 export type DecorItemId =
@@ -275,7 +303,17 @@ export type DecorItemId =
   | 'book_stack'
   | 'tea_sign'
   | 'fairy_arch'
-  | 'cat_plush';
+  | 'cat_plush'
+  | 'string_lights'
+  | 'hanging_fern'
+  | 'sky_lantern'
+  | 'wisteria_garland'
+  | 'matcha_set'
+  | 'candle_trio'
+  | 'koi_fountain'
+  | 'cafe_bench'
+  | 'bonsai_pine'
+  | 'moon_pergola';
 
 export interface DecorItem {
   id: DecorItemId;
@@ -294,6 +332,14 @@ export interface PlayerProfile {
 }
 
 export type LightingMode = 'daylight' | 'night';
+export type DayCycleMode = 'auto' | 'realtime';
+export type DayCyclePhase =
+  | 'dawn'
+  | 'morning'
+  | 'afternoon'
+  | 'sunset'
+  | 'twilight'
+  | 'night';
 export type CameraFocusMode = 'roam' | 'brew' | 'build' | 'breathe' | 'tower';
 
 export const MOOD_WEATHER_META: Record<

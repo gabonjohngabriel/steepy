@@ -179,9 +179,13 @@ const CHOICE_ACCENT_CLASSES: Record<
 
 export interface AcChoiceBubbleProps {
   choice: AcDialogueChoice;
+  compact?: boolean;
 }
 
-export function AcChoiceBubble({ choice }: AcChoiceBubbleProps) {
+export function AcChoiceBubble({
+  choice,
+  compact = false,
+}: AcChoiceBubbleProps) {
   const [hovered, setHovered] = useState(false);
   const badgeTone = CHOICE_ACCENT_CLASSES[choice.accent ?? 'honey'];
 
@@ -196,7 +200,9 @@ export function AcChoiceBubble({ choice }: AcChoiceBubbleProps) {
       onBlur={() => setHovered(false)}
       whileHover={choice.disabled ? undefined : { x: 3 }}
       whileTap={choice.disabled ? undefined : { scale: 0.98 }}
-      className="ac-choice-bubble group relative flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left disabled:cursor-not-allowed disabled:opacity-55"
+      className={`ac-choice-bubble group relative flex w-full cursor-pointer items-center text-left disabled:cursor-not-allowed disabled:opacity-55 ${
+        compact ? 'gap-2.5 px-3.5 py-2' : 'gap-3 px-4 py-3'
+      }`}
     >
       {/* Bobbing painted PawCursor on hover/focus */}
       {hovered && !choice.disabled && (
@@ -206,18 +212,32 @@ export function AcChoiceBubble({ choice }: AcChoiceBubbleProps) {
       )}
 
       {choice.icon && (
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#4A3525] bg-[#FFFDF7]">
+        <span
+          className={`flex shrink-0 items-center justify-center rounded-full border-2 border-[#4A3525] bg-[#FFFDF7] ${
+            compact ? 'h-7 w-7' : 'h-9 w-9'
+          }`}
+        >
           {choice.icon}
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-display text-sm font-bold text-[#4A3525] sm:text-base">
+        <div
+          className={`flex items-center ${
+            compact ? 'flex-nowrap gap-1.5' : 'flex-wrap gap-2'
+          }`}
+        >
+          <span
+            className={`font-display font-bold text-[#4A3525] ${
+              compact ? 'text-sm whitespace-nowrap' : 'text-sm sm:text-base'
+            }`}
+          >
             {choice.label}
           </span>
           {choice.badge && (
             <span
-              className={`inline-flex items-center rounded-full border-[1.5px] border-[#4A3525] px-2 py-0.5 text-[10px] font-extrabold tracking-wide uppercase ${badgeTone}`}
+              className={`inline-flex items-center rounded-full border-[1.5px] border-[#4A3525] px-2 py-0.5 text-[10px] font-extrabold tracking-wide uppercase ${
+                compact ? 'shrink-0 whitespace-nowrap' : ''
+              } ${badgeTone}`}
             >
               {choice.badge}
             </span>
@@ -248,10 +268,23 @@ export interface AcDialogueBoxProps {
   typewriterText?: string;
   /** Docks cleanly at bottom-center so the 3D scene remains visible above */
   anchor?: 'inline' | 'bottom';
+  /** Vertical alignment of the speech bubble relative to right-side choice buttons on md+ */
+  align?: 'end' | 'center' | 'stretch';
+  /** Renders tighter, single-line choice bubbles on the right side */
+  compactChoices?: boolean;
   choices?: readonly AcDialogueChoice[];
   footer?: ReactNode;
   className?: string;
 }
+
+const DIALOGUE_ALIGN_CLASSES: Record<
+  NonNullable<AcDialogueBoxProps['align']>,
+  string
+> = {
+  end: 'md:items-end',
+  center: 'md:items-center',
+  stretch: 'md:items-stretch',
+};
 
 export function AcDialogueBox({
   speaker,
@@ -260,6 +293,8 @@ export function AcDialogueBox({
   children,
   typewriterText,
   anchor = 'inline',
+  align = 'end',
+  compactChoices = false,
   choices,
   footer,
   className = '',
@@ -302,12 +337,14 @@ export function AcDialogueBox({
 
   return (
     <div
-      className={`flex flex-col gap-3 md:flex-row md:items-end ${anchorClass} ${className}`}
+      className={`flex flex-col gap-3 md:flex-row ${DIALOGUE_ALIGN_CLASSES[align]} ${anchorClass} ${className}`}
     >
       {/* Main organic cloud dialogue box */}
       <div
         onClick={handleBubbleClick}
-        className="ac-dialogue pattern-cafe-beans relative flex-1 px-5 pt-7 pb-5 sm:px-6"
+        className={`ac-dialogue pattern-cafe-beans relative flex-1 px-5 pt-7 pb-5 sm:px-6 ${
+          align === 'stretch' ? 'flex flex-col justify-center' : ''
+        }`}
       >
         {/* Perched tilted speaker name pill */}
         <div
@@ -344,9 +381,17 @@ export function AcDialogueBox({
 
       {/* Optional right-side floating Animal Crossing choice bubbles */}
       {choices && choices.length > 0 && (
-        <div className="flex w-full shrink-0 flex-col gap-2.5 md:w-72">
+        <div
+          className={`flex w-full shrink-0 flex-col ${
+            compactChoices ? 'gap-2 md:w-[19.5rem]' : 'gap-2.5 md:w-72'
+          }`}
+        >
           {choices.map((choice) => (
-            <AcChoiceBubble key={choice.id} choice={choice} />
+            <AcChoiceBubble
+              key={choice.id}
+              choice={choice}
+              compact={compactChoices}
+            />
           ))}
         </div>
       )}

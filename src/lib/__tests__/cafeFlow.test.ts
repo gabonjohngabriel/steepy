@@ -14,6 +14,7 @@ import {
   createInitialCafeFlowState,
   deliverCupToGuest,
   getPatienceTier,
+  markGuestScholarQuizClaimed,
   pickEmptyTable,
   prepareCupForGuest,
   spawnGuestAtBottom,
@@ -34,11 +35,16 @@ const MOCK_PERFECT_BREW: BrewResult = {
 };
 
 describe('cafeFlow simulation engine (v5 order-taking & cup delivery)', () => {
-  it('maps visitor patience tiers accurately', () => {
+  it('maps visitor patience tiers accurately for all 8 animals and uses 4.5s sip delight', () => {
+    expect(SIP_DELIGHT_SEC).toBe(4.5);
     expect(getPatienceTier('hedgehog')).toBe('regular');
     expect(getPatienceTier('fox')).toBe('regular');
+    expect(getPatienceTier('calico_cat')).toBe('regular');
+    expect(getPatienceTier('shiba')).toBe('regular');
     expect(getPatienceTier('rabbit')).toBe('patient');
     expect(getPatienceTier('bear')).toBe('patient');
+    expect(getPatienceTier('capybara')).toBe('patient');
+    expect(getPatienceTier('tarsier')).toBe('patient');
   });
 
   it('picks empty tables 0..2 and returns null when all 3 are occupied', () => {
@@ -216,7 +222,9 @@ describe('cafeFlow simulation engine (v5 order-taking & cup delivery)', () => {
     expect(prepared?.beansAwarded).toBe(25);
     expect(prepared?.rewardTier).toBe('full');
 
-    const delivered = deliverCupToGuest(state, rabbit.id, prepared!);
+    const delivered = deliverCupToGuest(state, rabbit.id, prepared!, {
+      rng: () => 0.2,
+    });
     expect(delivered.beansAwarded).toBe(25);
     expect(delivered.wantsHotelStay).toBe(true);
     expect(delivered.state.cupsServed).toBe(1);
@@ -290,5 +298,91 @@ describe('cafeFlow simulation engine (v5 order-taking & cup delivery)', () => {
 
     const prepared = prepareCupForGuest(state, guestId, MOCK_PERFECT_BREW);
     expect(prepared?.beansAwarded).toBe(25);
+  });
+
+  it('rolls wantsHotelStay at 50% probability using injectable rng', () => {
+    let state = createInitialCafeFlowState('review', ['chamomile-honey'], 1);
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'capybara' });
+    state = stepShiftSimulation(state, WALK_IN_DURATION_SEC + 0.1, { paused: false });
+    const guestId = state.guests[0].id;
+    const prepared = prepareCupForGuest(state, guestId, MOCK_PERFECT_BREW)!;
+
+    const yesRoll = deliverCupToGuest(state, guestId, prepared, { rng: () => 0.2 });
+    expect(yesRoll.wantsHotelStay).toBe(true);
+
+    const noRoll = deliverCupToGuest(state, guestId, prepared, { rng: () => 0.8 });
+    expect(noRoll.wantsHotelStay).toBe(false);
+  });
+
+  it('marks every 3rd spawned guest as Scholar VIP and tracks quiz claim idempotently', () => {
+    let state = createInitialCafeFlowState('review', ['chamomile-honey'], 1);
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'hedgehog' });
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'fox' });
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'rabbit' });
+
+    expect(state.guests[0].isScholarVip).toBeUndefined();
+    expect(state.guests[1].isScholarVip).toBeUndefined();
+    expect(state.guests[2].isScholarVip).toBe(true);
+    expect(state.guests[2].scholarQuizBonusClaimed).toBe(false);
+
+    const claimed = markGuestScholarQuizClaimed(state, state.guests[2].id);
+    expect(claimed.guests[2].scholarQuizBonusClaimed).toBe(true);
+    expect(markGuestScholarQuizClaimed(claimed, state.guests[2].id)).toBe(
+      claimed
+    );
+  });
+
+  it('skips dirtyTableIndices when picking empty tables or spawning new guests', () => {
+    let state = createInitialCafeFlowState('review', ['chamomile-honey'], 1);
+    expect(pickEmptyTable(state.guests, [0])).toBe(1);
+    expect(pickEmptyTable(state.guests, [0, 1, 2])).toBeNull();
+
+    state = spawnGuestAtBottom(state, {
+      preferredVisitorId: 'hedgehog',
+      dirtyTableIndices: [0, 1],
+    });
+    expect(state.guests[0].tableIndex).toBe(2);
+
+    // Full because tables 0 & 1 are dirty and 2 is occupied
+    const blocked = spawnGuestAtBottom(state, {
+      preferredVisitorId: 'fox',
+      dirtyTableIndices: [0, 1],
+    });
+    expect(blocked.guests).toHaveLength(1);
+  });
+
+  it('transitions walking_in directly to seated_ordered when autoOrderOnSeat is true', () => {
+    let state = createInitialCafeFlowState('review', ['chamomile-honey'], 1);
+    state = spawnGuestAtBottom(state, { preferredVisitorId: 'hedgehog' });
+
+    const autoState = stepShiftSimulation(state, WALK_IN_DURATION_SEC + 0.1, {
+      paused: false,
+      autoOrderOnSeat: true,
+    });
+    expect(autoState.guests[0].phase).toBe('seated_ordered');
+    expect(autoState.guests[0].elapsedSec).toBe(0);
+
+    const defaultState = stepShiftSimulation(state, WALK_IN_DURATION_SEC + 0.1, {
+      paused: false,
+    });
+    expect(defaultState.guests[0].phase).toBe('seated_unordered');
+  });
+
+  it('supports maxTables = 5 and maxTables = 7 for simultaneous expanded café customers', () => {
+    let state = createInitialCafeFlowState('relax', ['chamomile-honey'], 1);
+    for (let i = 0; i < 5; i++) {
+      state = spawnGuestAtBottom(state, { maxTables: 5 });
+    }
+    expect(state.guests).toHaveLength(5);
+    expect(state.guests.map((g) => g.tableIndex)).toEqual([0, 1, 2, 3, 4]);
+    expect(pickEmptyTable(state.guests, undefined, 5)).toBeNull();
+    expect(pickEmptyTable(state.guests, undefined, 7)).toBe(5);
+
+    // Step simulation with maxTables=7 spawns 6th & 7th guests
+    state = stepShiftSimulation(state, 10, { paused: false, maxTables: 7 });
+    expect(state.guests.length).toBeGreaterThanOrEqual(6);
+    state = stepShiftSimulation(state, 10, { paused: false, maxTables: 7 });
+    expect(state.guests).toHaveLength(7);
+    expect(state.guests.map((g) => g.tableIndex)).toEqual([0, 1, 2, 3, 4, 5, 6]);
   });
 });

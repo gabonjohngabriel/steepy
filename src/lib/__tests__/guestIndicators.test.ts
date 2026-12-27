@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { patienceColor } from '../three/guestIndicators';
+import { patienceColor, resolveIndicatorState } from '../three/guestIndicators';
 
 describe('patienceColor', () => {
   it('returns sage green when ratio is strictly above 0.5', () => {
@@ -16,5 +16,53 @@ describe('patienceColor', () => {
     expect(patienceColor(0.2)).toBe('#D96B52');
     expect(patienceColor(0)).toBe('#D96B52');
     expect(patienceColor(-0.1)).toBe('#D96B52');
+  });
+});
+
+describe('resolveIndicatorState', () => {
+  it('replaces order indicator with interact prompt', () => {
+    expect(resolveIndicatorState({ kind: 'order' }, 'Order')).toEqual({
+      kind: 'interact',
+      label: 'Order',
+    });
+  });
+
+  it('replaces drink indicator with interact prompt', () => {
+    expect(
+      resolveIndicatorState({ kind: 'drink', base: 'matcha', ratio: 0.7 }, 'Deliver')
+    ).toEqual({
+      kind: 'interact',
+      label: 'Deliver',
+    });
+  });
+
+  it('preserves desk_wait when interactLabel is null', () => {
+    expect(resolveIndicatorState({ kind: 'desk_wait' }, null)).toEqual({
+      kind: 'desk_wait',
+    });
+  });
+
+  it('shows interact prompt when baseState is null', () => {
+    expect(resolveIndicatorState(null, 'Brew')).toEqual({
+      kind: 'interact',
+      label: 'Brew',
+    });
+  });
+
+  it('preserves order indicator when interactLabel is null', () => {
+    expect(resolveIndicatorState({ kind: 'order' }, null)).toEqual({
+      kind: 'order',
+    });
+  });
+
+  it('trims interactLabel and ignores empty/whitespace labels', () => {
+    expect(resolveIndicatorState({ kind: 'order' }, '  Check In  ')).toEqual({
+      kind: 'interact',
+      label: 'Check In',
+    });
+    expect(resolveIndicatorState({ kind: 'order' }, '   ')).toEqual({
+      kind: 'order',
+    });
+    expect(resolveIndicatorState(null, null)).toBeNull();
   });
 });

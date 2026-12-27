@@ -27,6 +27,7 @@ import {
   MIN_SIP_MINUTES,
   NOTE_READ_BEANS,
   NOTE_READ_CALM_BOOST,
+  getLocalDateKey,
   useSteepStore,
 } from '../../store/useSteepStore';
 import {
@@ -77,6 +78,8 @@ export interface NotesShelfModalProps {
   onSipStarted: () => void;
 }
 
+const EMPTY_READ_REWARD_DATES: Record<string, string> = {};
+
 const SIP_CHOICES = [MIN_SIP_MINUTES, 15, MAX_SIP_MINUTES] as const;
 
 const CATEGORY_META: Record<
@@ -113,6 +116,13 @@ const QA_FORMAT_META: Record<
     text: '#344575',
     hint: 'Ask a direct recall question with a concise answer.',
   },
+  matching: {
+    label: 'Matching Type',
+    shortLabel: 'Match',
+    bg: '#F2E4FA',
+    text: '#4E2C6E',
+    hint: 'Pairs terms with definitions (auto-generated from PDFs).',
+  },
 };
 
 function newModuleId(): string {
@@ -139,6 +149,11 @@ export function NotesShelfModal({
   // Study notes, pinning & Q&A slice
   const studyNotes = useSteepStore((s) => s.studyNotes);
   const readNoteIds = useSteepStore((s) => s.readNoteIds);
+  const readRewardDates = useSteepStore(
+    (s) =>
+      (s as unknown as { readRewardDates?: Record<string, string> })
+        .readRewardDates ?? EMPTY_READ_REWARD_DATES
+  );
   const pinnedNoteId = useSteepStore((s) => s.pinnedNoteId);
   const setPinnedNoteId = useSteepStore((s) => s.setPinnedNoteId);
   const addStudyNote = useSteepStore((s) => s.addStudyNote);
@@ -276,6 +291,9 @@ export function NotesShelfModal({
   );
 
   const readSet = useMemo(() => new Set(readNoteIds), [readNoteIds]);
+  const todayKey = getLocalDateKey(new Date());
+  const isRewardedToday = (noteId: string) =>
+    readRewardDates[noteId] === todayKey;
 
   // ── Study Note handlers ─────────────────────────────────────────────
   const openCreateEditor = () => {
@@ -394,9 +412,29 @@ export function NotesShelfModal({
   };
 
   const handleMarkNoteRead = (noteId: string, source: 'study' | 'calm') => {
-    const res = markNoteRead(noteId);
-    playCareChime(soundEnabled);
-    const msg = `Marked read! +${res.calmDelta} Calm · +${res.beansAwarded} Beans`;
+    if (isRewardedToday(noteId)) {
+      const msg =
+        "Already claimed today's read reward — feel free to re-read anytime!";
+      if (source === 'study') {
+        setNoteToast(msg);
+      } else {
+        setCalmToast(msg);
+      }
+      return;
+    }
+    const res = markNoteRead(noteId) as {
+      beansAwarded: number;
+      calmDelta: number;
+      alreadyRewardedToday?: boolean;
+    };
+    const claimedAlready =
+      Boolean(res.alreadyRewardedToday) || res.beansAwarded === 0;
+    const msg = claimedAlready
+      ? "Already claimed today's read reward — feel free to re-read anytime!"
+      : `Marked read! +${res.calmDelta} Calm · +${res.beansAwarded} Beans`;
+    if (!claimedAlready) {
+      playCareChime(soundEnabled);
+    }
     if (source === 'study') {
       setNoteToast(msg);
     } else {
@@ -1009,17 +1047,27 @@ export function NotesShelfModal({
                   Updated{' '}
                   {new Date(selectedNote.updatedAt).toLocaleDateString()}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleMarkNoteRead(selectedNote.id, 'study')}
-                  className="ac-pill-btn inline-flex cursor-pointer items-center gap-2 bg-[#F6C453] px-4 py-2 text-xs font-extrabold text-[#4A3525]"
-                >
-                  <CalmLeafIcon size={16} />
-                  <span>
-                    Mark Read (+{NOTE_READ_CALM_BOOST} Calm, +{NOTE_READ_BEANS}{' '}
-                    Beans)
-                  </span>
-                </button>
+                {isRewardedToday(selectedNote.id) ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="ac-pill-btn inline-flex cursor-not-allowed items-center gap-1.5 border-[#4A3525]/35 bg-[#DCE9DE] px-4 py-2 text-xs font-extrabold text-[#496950] opacity-90"
+                  >
+                    <span>✓ Read Today (Reward Claimed)</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleMarkNoteRead(selectedNote.id, 'study')}
+                    className="ac-pill-btn inline-flex cursor-pointer items-center gap-2 bg-[#F6C453] px-4 py-2 text-xs font-extrabold text-[#4A3525]"
+                  >
+                    <CalmLeafIcon size={16} />
+                    <span>
+                      Mark Read (+{NOTE_READ_CALM_BOOST} Calm, +{NOTE_READ_BEANS}{' '}
+                      Beans)
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
           ) : (
@@ -1430,19 +1478,29 @@ export function NotesShelfModal({
                 </details>
 
                 <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleMarkNoteRead(selectedCurated.id, 'calm')
-                    }
-                    className="ac-pill-btn inline-flex cursor-pointer items-center gap-2 bg-[#F6C453] px-4 py-2 text-xs font-extrabold text-[#4A3525]"
-                  >
-                    <CalmLeafIcon size={16} />
-                    <span>
-                      Read (+{NOTE_READ_CALM_BOOST} Calm, +{NOTE_READ_BEANS}{' '}
-                      Beans)
-                    </span>
-                  </button>
+                  {isRewardedToday(selectedCurated.id) ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="ac-pill-btn inline-flex cursor-not-allowed items-center gap-1.5 border-[#4A3525]/35 bg-[#DCE9DE] px-4 py-2 text-xs font-extrabold text-[#496950] opacity-90"
+                    >
+                      <span>✓ Read Today (Reward Claimed)</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleMarkNoteRead(selectedCurated.id, 'calm')
+                      }
+                      className="ac-pill-btn inline-flex cursor-pointer items-center gap-2 bg-[#F6C453] px-4 py-2 text-xs font-extrabold text-[#4A3525]"
+                    >
+                      <CalmLeafIcon size={16} />
+                      <span>
+                        Read (+{NOTE_READ_CALM_BOOST} Calm, +{NOTE_READ_BEANS}{' '}
+                        Beans)
+                      </span>
+                    </button>
+                  )}
                 </div>
               </div>
             ) : (
@@ -1493,17 +1551,27 @@ export function NotesShelfModal({
                           </ul>
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => handleMarkNoteRead(guide.id, 'calm')}
-                          className="ac-pill-btn inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 bg-[#F6C453] px-3 py-1.5 text-[11px] font-extrabold text-[#4A3525]"
-                        >
-                          <BeanIcon size={14} />
-                          <span>
-                            Read (+{NOTE_READ_CALM_BOOST} Calm, +
-                            {NOTE_READ_BEANS} Beans)
-                          </span>
-                        </button>
+                        {isRewardedToday(guide.id) ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="ac-pill-btn inline-flex shrink-0 cursor-not-allowed items-center justify-center gap-1.5 border-[#4A3525]/35 bg-[#DCE9DE] px-3 py-1.5 text-[11px] font-extrabold text-[#496950] opacity-90"
+                          >
+                            <span>✓ Read Today (Reward Claimed)</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleMarkNoteRead(guide.id, 'calm')}
+                            className="ac-pill-btn inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 bg-[#F6C453] px-3 py-1.5 text-[11px] font-extrabold text-[#4A3525]"
+                          >
+                            <BeanIcon size={14} />
+                            <span>
+                              Read (+{NOTE_READ_CALM_BOOST} Calm, +
+                              {NOTE_READ_BEANS} Beans)
+                            </span>
+                          </button>
+                        )}
                       </div>
 
                       <details className="mt-2 rounded-xl border border-[#4A3525]/20 bg-[#FFFBF0] px-3 py-1.5 text-xs text-[#7D6452]">

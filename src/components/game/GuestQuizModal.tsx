@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { BookOpen, Sparkles } from 'lucide-react';
+import { BookOpen, RotateCcw, Sparkles } from 'lucide-react';
 import { checkQuizAnswer } from '../../lib/noteQuizEngine';
 import { playQuizSuccess, playTapSound } from '../../lib/sound';
 import { useSteepStore } from '../../store/useSteepStore';
@@ -8,6 +8,8 @@ import type { NoteQuizQuestion, QuizFormat } from '../../types/quiz';
 import type { DrinkBaseId, VisitorId } from '../../types/wellness';
 import { AcDialogBox } from './AcDialogBox';
 import { BeanIcon, CalmLeafIcon, DrinkCupSvg } from './CafeIcons';
+import { FIGMA_ASSETS } from './figmaTokens';
+import { UiAssetImg } from './UiAssetImg';
 
 export interface GuestQuizModalProps {
   open: boolean;
@@ -26,7 +28,14 @@ const FORMAT_LABELS: Record<QuizFormat, string> = {
   multiple_choice: 'Multiple Choice',
   fill_blank: 'Fill in the Blank',
   identification: 'Identification',
+  matching: 'Matching Type',
 };
+
+const PAIR_COLORS = [
+  { bg: '#FFF1B8', border: '#D99B30', text: '#5C3D12', badge: '1' },
+  { bg: '#D5EEDB', border: '#4E8B5A', text: '#245130', badge: '2' },
+  { bg: '#E6DDF7', border: '#7A63A8', text: '#422F6B', badge: '3' },
+] as const;
 
 function formatSourceLabel(question: NoteQuizQuestion): string {
   const pageSuffix =
@@ -38,6 +47,21 @@ function formatSourceLabel(question: NoteQuizQuestion): string {
     return `Note: ${question.sourceTitle}${pageSuffix}`;
   }
   return `Schedule: ${question.sourceTitle}${pageSuffix}`;
+}
+
+/** Deterministic non-identity shuffle for the 3 definition chips */
+function shuffleDefinitions(
+  pairs: readonly { id: string; term: string; definition: string }[],
+  seedStr: string
+): { id: string; definition: string }[] {
+  const items = pairs.map((p) => ({ id: p.id, definition: p.definition }));
+  if (items.length <= 1) return items;
+  let hash = 0;
+  for (let i = 0; i < seedStr.length; i++) {
+    hash = (hash * 31 + seedStr.charCodeAt(i)) | 0;
+  }
+  const offset = (Math.abs(hash) % (items.length - 1)) + 1;
+  return [...items.slice(offset), ...items.slice(0, offset)];
 }
 
 export function GuestQuizModal({
@@ -54,18 +78,47 @@ export function GuestQuizModal({
   const soundEnabled = useSteepStore((s) => s.soundEnabled);
   const recordQuizAnswer = useSteepStore((s) => s.recordQuizAnswer);
 
-  const hasChoices = Boolean(question?.choices && question.choices.length >= 2);
+  const isMatching =
+    question?.format === 'matching' &&
+    Boolean(question.matchingPairs && question.matchingPairs.length >= 2);
+  const hasChoices =
+    !isMatching && Boolean(question?.choices && question.choices.length >= 2);
+
   const [inputMode, setInputMode] = useState<'choices' | 'text'>('choices');
+  const [hoveredChoiceIdx, setHoveredChoiceIdx] = useState<number | null>(null);
   const [typedAnswer, setTypedAnswer] = useState('');
+  const [selectedLeftTerm, setSelectedLeftTerm] = useState<string | null>(null);
+  const [selectedRightDef, setSelectedRightDef] = useState<string | null>(null);
+  /** Map of term -> definition */
+  const [pairsMap, setPairsMap] = useState<Record<string, string>>({});
   const [outcome, setOutcome] = useState<'pending' | 'correct' | 'review'>(
     'pending'
   );
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const matchingPairs = question?.matchingPairs ?? [];
+  const shuffledDefs = useMemo(
+    () =>
+      isMatching
+        ? shuffleDefinitions(matchingPairs, question?.id ?? 'match')
+        : [],
+    [isMatching, matchingPairs, question?.id]
+  );
+
+  const pairedTermsOrder = useMemo(() => Object.keys(pairsMap), [pairsMap]);
+  const allPairsComplete =
+    isMatching &&
+    matchingPairs.length > 0 &&
+    pairedTermsOrder.length === matchingPairs.length;
+
   useEffect(() => {
     if (!open) return;
     setOutcome('pending');
     setTypedAnswer('');
+    setHoveredChoiceIdx(null);
+    setSelectedLeftTerm(null);
+    setSelectedRightDef(null);
+    setPairsMap({});
     if (
       question &&
       question.format === 'multiple_choice' &&
@@ -79,12 +132,18 @@ export function GuestQuizModal({
   }, [open, question?.id]);
 
   useEffect(() => {
-    if (!open || !question || outcome !== 'pending' || inputMode !== 'text') {
+    if (
+      !open ||
+      !question ||
+      outcome !== 'pending' ||
+      isMatching ||
+      inputMode !== 'text'
+    ) {
       return;
     }
     const id = window.setTimeout(() => inputRef.current?.focus(), 60);
     return () => window.clearTimeout(id);
-  }, [open, question, outcome, inputMode]);
+  }, [open, question, outcome, inputMode, isMatching]);
 
   useEffect(() => {
     if (!open) return;
@@ -118,9 +177,74 @@ export function GuestQuizModal({
     setOutcome('review');
   };
 
+  const assignPair = (term: string, definition: string) => {
+    playTapSound(soundEnabled);
+    setPairsMap((prev) => {
+      const next: Record<string, string> = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (k !== term && v !== definition) {
+          next[k] = v;
+        }
+      }
+      next[term] = definition;
+      return next;
+    });
+    setSelectedLeftTerm(null);
+    setSelectedRightDef(null);
+  };
+
+  const handleTermClick = (term: string) => {
+    if (pairsMap[term]) {
+      playTapSound(soundEnabled);
+      setPairsMap((prev) => {
+        const next = { ...prev };
+        delete next[term];
+        return next;
+      });
+      return;
+    }
+    if (selectedRightDef) {
+      assignPair(term, selectedRightDef);
+      return;
+    }
+    playTapSound(soundEnabled);
+    setSelectedLeftTerm((prev) => (prev === term ? null : term));
+  };
+
+  const handleDefClick = (definition: string) => {
+    const existingTerm = Object.entries(pairsMap).find(
+      ([, v]) => v === definition
+    )?.[0];
+    if (existingTerm) {
+      playTapSound(soundEnabled);
+      setPairsMap((prev) => {
+        const next = { ...prev };
+        delete next[existingTerm];
+        return next;
+      });
+      return;
+    }
+    if (selectedLeftTerm) {
+      assignPair(selectedLeftTerm, definition);
+      return;
+    }
+    playTapSound(soundEnabled);
+    setSelectedRightDef((prev) => (prev === definition ? null : definition));
+  };
+
+  const getColorForTerm = (term: string) => {
+    const idx = pairedTermsOrder.indexOf(term);
+    return idx >= 0 ? PAIR_COLORS[idx % PAIR_COLORS.length] : null;
+  };
+
+  const getColorForDef = (definition: string) => {
+    const term = Object.entries(pairsMap).find(([, v]) => v === definition)?.[0];
+    return term ? getColorForTerm(term) : null;
+  };
+
   const continueLabel =
     mode === 'cafe_order'
-      ? 'Start Brewing'
+      ? 'Head to Brew Counter'
       : mode === 'hotel_fluff'
         ? 'Tidy Room'
         : 'Back to Hotel';
@@ -174,7 +298,7 @@ export function GuestQuizModal({
                     playTapSound(soundEnabled);
                     onClose();
                   }}
-                  className="ac-pill-btn cursor-pointer bg-[#FFFDF7] px-4 py-1.5 text-xs font-bold text-[#4A3525] hover:bg-[#FFF1B8]"
+                  className="ac-pill-btn cursor-pointer bg-[#FFFDF7] px-4 py-1.5 text-xs font-bold text-[#4A3525] hover:bg-[#FFCC00]"
                 >
                   Later
                 </button>
@@ -184,7 +308,7 @@ export function GuestQuizModal({
                     playTapSound(soundEnabled);
                     onFinish({ answered: false, correct: false });
                   }}
-                  className="ac-pill-btn inline-flex cursor-pointer items-center gap-2 bg-[#F6C453] px-5 py-2 text-sm font-bold text-[#4A3525] hover:bg-[#FAD06C]"
+                  className="ac-pill-btn inline-flex cursor-pointer items-center gap-2 bg-[#FFCC00] px-5 py-2 text-sm font-bold text-[#4A3525] hover:bg-[#FFD633]"
                 >
                   {drinkBase && <DrinkCupSvg base={drinkBase} size={20} />}
                   <span>{continueLabel}</span>
@@ -192,7 +316,7 @@ export function GuestQuizModal({
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {/* Source & Format badges */}
               <div className="flex flex-wrap items-center justify-center gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-full border-[1.8px] border-[#4A3525] bg-[#FFF1B8] px-2.5 py-0.5 text-[10px] font-extrabold text-[#4A3525]">
@@ -209,31 +333,192 @@ export function GuestQuizModal({
               </div>
 
               {/* Question prompt */}
-              <p className="font-display text-base font-bold text-[#4A3525] sm:text-lg">
+              <p className="font-display text-base leading-snug font-bold text-[#4A3525] sm:text-lg">
                 {question.prompt}
               </p>
 
-              {/* Multiple choice options */}
+              {/* ── 3-PAIR MATCHING UI ── */}
+              {outcome === 'pending' && isMatching && (
+                <div className="space-y-2 text-left">
+                  <p className="text-center text-[11px] font-bold text-[#7D6452]">
+                    Tap a term on the left, then its matching definition on the
+                    right. Tap any paired chip to undo.
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {/* Left: 3 Term chips */}
+                    <div className="space-y-1.5">
+                      {matchingPairs.map((pair) => {
+                        const pairColor = getColorForTerm(pair.term);
+                        const isActive = selectedLeftTerm === pair.term;
+                        return (
+                          <button
+                            key={pair.id}
+                            type="button"
+                            onClick={() => handleTermClick(pair.term)}
+                            style={
+                              pairColor
+                                ? {
+                                    backgroundColor: pairColor.bg,
+                                    borderColor: pairColor.border,
+                                    color: pairColor.text,
+                                  }
+                                : isActive
+                                  ? {
+                                      backgroundColor: '#FFCC00',
+                                      borderColor: '#4A3525',
+                                      color: '#4A3525',
+                                    }
+                                  : undefined
+                            }
+                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 text-left text-xs font-extrabold transition-colors ${
+                              pairColor || isActive
+                                ? ''
+                                : 'border-[#4A3525]/35 bg-[#FFFDF7] text-[#4A3525] hover:border-[#4A3525] hover:bg-[#FFF1B8]'
+                            }`}
+                          >
+                            <span className="line-clamp-2">{pair.term}</span>
+                            {pairColor ? (
+                              <span
+                                style={{
+                                  backgroundColor: pairColor.border,
+                                  color: '#FFFDF7',
+                                }}
+                                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-black"
+                              >
+                                {pairColor.badge}
+                              </span>
+                            ) : isActive ? (
+                              <UiAssetImg
+                                src={FIGMA_ASSETS.dialog.pointerRight}
+                                alt=""
+                                fallback={<span className="text-xs">▸</span>}
+                                className="h-4 w-4 shrink-0 object-contain"
+                              />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Right: 3 Shuffled Definition chips */}
+                    <div className="space-y-1.5">
+                      {shuffledDefs.map((defItem) => {
+                        const pairColor = getColorForDef(defItem.definition);
+                        const isActive = selectedRightDef === defItem.definition;
+                        return (
+                          <button
+                            key={`def-${defItem.id}`}
+                            type="button"
+                            onClick={() => handleDefClick(defItem.definition)}
+                            style={
+                              pairColor
+                                ? {
+                                    backgroundColor: pairColor.bg,
+                                    borderColor: pairColor.border,
+                                    color: pairColor.text,
+                                  }
+                                : isActive
+                                  ? {
+                                      backgroundColor: '#FFCC00',
+                                      borderColor: '#4A3525',
+                                      color: '#4A3525',
+                                    }
+                                  : undefined
+                            }
+                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 text-left text-[11px] leading-snug font-bold transition-colors ${
+                              pairColor || isActive
+                                ? ''
+                                : 'border-[#4A3525]/35 bg-[#FFFDF7] text-[#4A3525] hover:border-[#4A3525] hover:bg-[#FFF1B8]'
+                            }`}
+                          >
+                            <span className="line-clamp-2">
+                              {defItem.definition}
+                            </span>
+                            {pairColor && (
+                              <span
+                                style={{
+                                  backgroundColor: pairColor.border,
+                                  color: '#FFFDF7',
+                                }}
+                                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-black"
+                              >
+                                {pairColor.badge}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-center gap-2 pt-1">
+                    {pairedTermsOrder.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTapSound(soundEnabled);
+                          setPairsMap({});
+                          setSelectedLeftTerm(null);
+                          setSelectedRightDef(null);
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border-2 border-[#4A3525]/30 bg-[#FFFDF7] px-3 py-1 text-[11px] font-extrabold text-[#7D6452] hover:border-[#4A3525] hover:text-[#4A3525]"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        <span>Clear</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={!allPairsComplete}
+                      onClick={() => submitAnswer(JSON.stringify(pairsMap))}
+                      className="ac-pill-btn cursor-pointer bg-[#6FB07B] px-5 py-1.5 text-xs font-extrabold text-[#FFFBF0] hover:bg-[#7BC088] disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      Check ({pairedTermsOrder.length}/{matchingPairs.length})
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* ── MULTIPLE CHOICE (Figma #FFCC00 highlight + pointer-right.png) ── */}
               {outcome === 'pending' &&
+                !isMatching &&
                 inputMode === 'choices' &&
                 question.choices &&
                 question.choices.length >= 2 && (
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {question.choices.map((choiceText, idx) => (
-                      <button
-                        key={`${question.id}-choice-${idx}`}
-                        type="button"
-                        onClick={() => submitAnswer(choiceText)}
-                        className="ac-pill-btn cursor-pointer bg-[#FFFDF7] px-3.5 py-2 text-center text-xs font-extrabold text-[#4A3525] transition-colors hover:bg-[#FFF1B8] sm:text-sm"
-                      >
-                        {choiceText}
-                      </button>
-                    ))}
+                    {question.choices.map((choiceText, idx) => {
+                      const isActive = hoveredChoiceIdx === idx;
+                      return (
+                        <button
+                          key={`${question.id}-choice-${idx}`}
+                          type="button"
+                          onMouseEnter={() => setHoveredChoiceIdx(idx)}
+                          onMouseLeave={() => setHoveredChoiceIdx(null)}
+                          onFocus={() => setHoveredChoiceIdx(idx)}
+                          onBlur={() => setHoveredChoiceIdx(null)}
+                          onClick={() => submitAnswer(choiceText)}
+                          style={{
+                            backgroundColor: isActive ? '#FFCC00' : '#FFFDF7',
+                          }}
+                          className="ac-pill-btn relative flex cursor-pointer items-center justify-center gap-2 px-3.5 py-2 text-center text-xs font-extrabold text-[#4A3525] transition-colors sm:text-sm"
+                        >
+                          {isActive && (
+                            <UiAssetImg
+                              src={FIGMA_ASSETS.dialog.pointerRight}
+                              alt=""
+                              fallback={<span aria-hidden="true">▸</span>}
+                              className="h-4 w-4 shrink-0 object-contain"
+                            />
+                          )}
+                          <span className="line-clamp-2">{choiceText}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
 
-              {/* Text input mode */}
-              {outcome === 'pending' && inputMode === 'text' && (
+              {/* ── TEXT INPUT (Identification / Fill Blank) ── */}
+              {outcome === 'pending' && !isMatching && inputMode === 'text' && (
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -249,7 +534,7 @@ export function GuestQuizModal({
                     value={typedAnswer}
                     onChange={(e) => setTypedAnswer(e.target.value)}
                     placeholder="Type your answer..."
-                    className="flex-1 rounded-2xl border-2 border-[#4A3525] bg-[#FFFDF7] px-3.5 py-2 text-sm font-bold text-[#4A3525] placeholder:text-[#7D6452]/70 focus:ring-2 focus:ring-[#F6C453] focus:outline-none"
+                    className="flex-1 rounded-2xl border-2 border-[#4A3525] bg-[#FFFDF7] px-3.5 py-2 text-sm font-bold text-[#4A3525] placeholder:text-[#7D6452]/70 focus:ring-2 focus:ring-[#FFCC00] focus:outline-none"
                   />
                   <button
                     type="submit"
@@ -261,7 +546,7 @@ export function GuestQuizModal({
                 </form>
               )}
 
-              {/* Pending controls */}
+              {/* Pending utility controls */}
               {outcome === 'pending' && (
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
                   {hasChoices && (
@@ -318,9 +603,23 @@ export function GuestQuizModal({
                         +Calm
                       </span>
                     </div>
-                    <p className="mt-1 text-xs font-semibold text-[#285433]">
-                      Answer: <strong>{question.answer}</strong>
-                    </p>
+                    {isMatching ? (
+                      <div className="mt-1.5 flex flex-wrap justify-center gap-1.5 text-[11px] font-semibold text-[#285433]">
+                        {matchingPairs.map((p) => (
+                          <span
+                            key={p.id}
+                            className="rounded-full border border-[#4E8B5A]/40 bg-[#FFFDF7] px-2.5 py-0.5"
+                          >
+                            <strong>{p.term}</strong> → {p.definition.slice(0, 36)}
+                            {p.definition.length > 36 ? '…' : ''}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-xs font-semibold text-[#285433]">
+                        Answer: <strong>{question.answer}</strong>
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex justify-center">
@@ -330,7 +629,7 @@ export function GuestQuizModal({
                         playTapSound(soundEnabled);
                         onFinish({ answered: true, correct: true });
                       }}
-                      className="ac-pill-btn inline-flex cursor-pointer items-center gap-2 bg-[#F6C453] px-5 py-2 text-sm font-bold text-[#4A3525] hover:bg-[#FAD06C]"
+                      className="ac-pill-btn inline-flex cursor-pointer items-center gap-2 bg-[#FFCC00] px-5 py-2 text-sm font-bold text-[#4A3525] hover:bg-[#FFD633]"
                     >
                       {mode === 'cafe_order' && drinkBase && (
                         <DrinkCupSvg base={drinkBase} size={20} />
@@ -345,13 +644,37 @@ export function GuestQuizModal({
               {outcome === 'review' && (
                 <div className="space-y-2.5">
                   <div className="rounded-2xl border-2 border-[#4A3525] bg-[#FFF5E1] px-4 py-2.5 text-center">
-                    <p className="font-display text-sm font-bold text-[#4A3525]">
-                      Good refresh! Correct answer:{' '}
-                      <span className="text-[#C87B3C]">{question.answer}</span>
-                    </p>
-                    <p className="mt-1 rounded-xl border border-dashed border-[#4A3525]/30 bg-[#FFFDF7] px-3 py-1.5 text-xs leading-relaxed font-semibold text-[#7D6452]">
-                      &ldquo;{question.sourceExcerpt}&rdquo;
-                    </p>
+                    {isMatching ? (
+                      <div className="space-y-1">
+                        <p className="font-display text-sm font-bold text-[#4A3525]">
+                          Good refresh! Correct matches:
+                        </p>
+                        <ul className="mx-auto max-w-xl space-y-1 text-left text-[11px] font-semibold text-[#5E4738]">
+                          {matchingPairs.map((p, idx) => (
+                            <li
+                              key={p.id}
+                              style={{ backgroundColor: PAIR_COLORS[idx % PAIR_COLORS.length].bg }}
+                              className="rounded-xl border border-[#4A3525]/25 px-2.5 py-1"
+                            >
+                              <strong className="text-[#4A3525]">{p.term}</strong>:{' '}
+                              {p.definition}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : (
+                      <>
+                        <p className="font-display text-sm font-bold text-[#4A3525]">
+                          Good refresh! Correct answer:{' '}
+                          <span className="text-[#C87B3C]">
+                            {question.answer}
+                          </span>
+                        </p>
+                        <p className="mt-1 rounded-xl border border-dashed border-[#4A3525]/30 bg-[#FFFDF7] px-3 py-1.5 text-xs leading-relaxed font-semibold text-[#7D6452]">
+                          &ldquo;{question.sourceExcerpt}&rdquo;
+                        </p>
+                      </>
+                    )}
                     <p className="mt-1 text-[11px] font-bold text-[#7D6452]">
                       Source: {question.sourceTitle}
                       {question.sourcePage !== undefined
@@ -367,7 +690,7 @@ export function GuestQuizModal({
                         playTapSound(soundEnabled);
                         onFinish({ answered: true, correct: false });
                       }}
-                      className="ac-pill-btn inline-flex cursor-pointer items-center gap-2 bg-[#F6C453] px-5 py-2 text-sm font-bold text-[#4A3525] hover:bg-[#FAD06C]"
+                      className="ac-pill-btn inline-flex cursor-pointer items-center gap-2 bg-[#FFCC00] px-5 py-2 text-sm font-bold text-[#4A3525] hover:bg-[#FFD633]"
                     >
                       {mode === 'cafe_order' && drinkBase && (
                         <DrinkCupSvg base={drinkBase} size={20} />

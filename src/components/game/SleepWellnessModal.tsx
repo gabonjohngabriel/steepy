@@ -184,7 +184,7 @@ export function SleepWellnessModal({
   const relaxShiftsCompleted = useSteepStore((s) => s.relaxShiftsCompleted);
   const totalBreathsCompleted = useSteepStore((s) => s.totalBreathsCompleted);
   const totalNotesRead = useSteepStore((s) => s.totalNotesRead);
-  const placedDecor = useSteepStore((s) => s.placedDecor);
+  const placedGridDecor = useSteepStore((s) => s.placedGridDecor);
   const totalCupsServed = useSteepStore((s) => s.totalCupsServed);
   const claimedMilestones = useSteepStore((s) => s.claimedMilestones);
   const claimMilestone = useSteepStore((s) => s.claimMilestone);
@@ -297,7 +297,7 @@ export function SleepWellnessModal({
         notesRead: totalNotesRead,
         sleepCheckInsCount: sleepCheckIns.length,
         bedtimeCurfewEnabled: sleepSettings.curfewEnabled,
-        decorPlacedCount: Object.values(placedDecor).filter(Boolean).length,
+        decorPlacedCount: placedGridDecor.length,
         totalCupsServed,
         claimedMilestones,
         unlockedFloors: hotel.unlockedFloors,
@@ -312,7 +312,7 @@ export function SleepWellnessModal({
       totalNotesRead,
       sleepCheckIns.length,
       sleepSettings.curfewEnabled,
-      placedDecor,
+      placedGridDecor.length,
       totalCupsServed,
       claimedMilestones,
       hotel.unlockedFloors,

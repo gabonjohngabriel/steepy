@@ -58,13 +58,121 @@ export function normalizeQuizAnswer(raw: string): string {
 }
 
 export function checkQuizAnswer(
-  question: Pick<NoteQuizQuestion, 'answer'>,
+  question: Pick<NoteQuizQuestion, 'answer'> &
+    Partial<Pick<NoteQuizQuestion, 'format' | 'choices' | 'matchingPairs'>>,
   userInput: string
 ): boolean {
+  if (question.format === 'matching') {
+    const submitted = parseMatchingMapping(userInput);
+    if (!submitted || submitted.size === 0) return false;
+
+    const expected = new Map<string, string>();
+    if (question.matchingPairs && question.matchingPairs.length > 0) {
+      for (const pair of question.matchingPairs) {
+        expected.set(normalizeQuizAnswer(pair.term), normalizeQuizAnswer(pair.definition));
+      }
+    } else {
+      const parsedAnswer = parseMatchingMapping(question.answer);
+      if (!parsedAnswer || parsedAnswer.size === 0) return false;
+      for (const [k, v] of parsedAnswer) {
+        expected.set(k, v);
+      }
+    }
+
+    if (expected.size === 0 || submitted.size !== expected.size) return false;
+    for (const [termKey, defKey] of expected) {
+      if (submitted.get(termKey) !== defKey) return false;
+    }
+    return true;
+  }
+
   const expected = normalizeQuizAnswer(question.answer);
   const actual = normalizeQuizAnswer(userInput);
   if (!expected || !actual) return false;
-  return actual === expected;
+  if (actual === expected) return true;
+
+  if (question.format === 'multiple_choice') {
+    if (question.choices && question.choices.length > 0) {
+      const idx = /^[1-4]$/.test(actual)
+        ? Number(actual) - 1
+        : /^[a-d]$/.test(actual)
+          ? actual.charCodeAt(0) - 97
+          : -1;
+      if (idx >= 0 && idx < question.choices.length) {
+        return normalizeQuizAnswer(question.choices[idx]) === expected;
+      }
+    }
+    return false;
+  }
+
+  // Forgiving article-stripping and small typo tolerance for identification / fill_blank
+  const stripArticle = (s: string) => s.replace(/^(?:a|an|the)\s+/, '');
+  const expectedBare = stripArticle(expected);
+  const actualBare = stripArticle(actual);
+  if (actualBare === expectedBare) return true;
+
+  if (expectedBare.length >= 6 && actualBare.length >= 5) {
+    const maxDist = expectedBare.length >= 12 ? 2 : 1;
+    return levenshteinDistance(actualBare, expectedBare) <= maxDist;
+  }
+
+  return false;
+}
+
+function parseMatchingMapping(raw: string): Map<string, string> | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const map = new Map<string, string>();
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed) as unknown;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+        if (typeof v !== 'string') return null;
+        const nk = normalizeQuizAnswer(k);
+        const nv = normalizeQuizAnswer(v);
+        if (!nk || !nv) return null;
+        map.set(nk, nv);
+      }
+      return map.size > 0 ? map : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Pipe-delimited "term=def|term=def" format
+  const segments = trimmed.split('|').map((s) => s.trim()).filter(Boolean);
+  if (segments.length === 0) return null;
+  for (const segment of segments) {
+    const eqIdx = segment.indexOf('=');
+    if (eqIdx <= 0 || eqIdx >= segment.length - 1) return null;
+    const nk = normalizeQuizAnswer(segment.slice(0, eqIdx));
+    const nv = normalizeQuizAnswer(segment.slice(eqIdx + 1));
+    if (!nk || !nv) return null;
+    map.set(nk, nv);
+  }
+  return map.size > 0 ? map : null;
+}
+
+function levenshteinDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+
+  const prev = new Array<number>(b.length + 1);
+  const curr = new Array<number>(b.length + 1);
+  for (let j = 0; j <= b.length; j++) prev[j] = j;
+
+  for (let i = 1; i <= a.length; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= b.length; j++) prev[j] = curr[j];
+  }
+  return prev[b.length];
 }
 
 function uniqueStrings(values: readonly string[]): string[] {
@@ -396,7 +504,15 @@ export function pickRandomQuizQuestion(
 
   const recentSet = new Set(recentIds);
   const fresh = all.filter((q) => !recentSet.has(q.id));
-  const pool = fresh.length > 0 ? fresh : all;
+  const basePool = fresh.length > 0 ? fresh : all;
+
+  // Preserve variety across all 4 formats by avoiding consecutive identical formats
+  const lastRecentId = recentIds.length > 0 ? recentIds[recentIds.length - 1] : undefined;
+  const lastQuestion = lastRecentId ? all.find((q) => q.id === lastRecentId) : undefined;
+  const varied = lastQuestion
+    ? basePool.filter((q) => q.format !== lastQuestion.format)
+    : basePool;
+  const pool = varied.length > 0 ? varied : basePool;
 
   const raw = rng();
   const safeRng = Number.isFinite(raw) ? Math.max(0, Math.min(0.999999, raw)) : 0;

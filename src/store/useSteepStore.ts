@@ -7,12 +7,15 @@ import type {
   CareHabitId,
   CheckInSlot,
   DailyCheckIn,
+  DayCycleMode,
   DecorItemId,
   DrinkBaseId,
   DrinkModifierId,
   GratitudeNote,
+  GridRotation,
   LightingMode,
   MoodWeather,
+  PlacedGridDecor,
   PlayerProfile,
   ShiftSummary,
   SleepCheckIn,
@@ -25,17 +28,41 @@ import type {
 } from '../types/wellness';
 import type {
   BuildableHotelRoomType,
+  HotelColorTheme,
   HotelStaffId,
+  HotelStaffMember,
+  HotelStaffRole,
   HotelState,
 } from '../types/hotel';
+import type {
+  KitchenServeOutcome,
+  KitchenState,
+} from '../types/kitchen';
 import type {
   CarryingCupState,
   DailyPlanState,
   DailySleepHoursBucket,
   NoteQuizQuestion,
+  PdfStudyCard,
   StudyQaCard,
 } from '../types/quiz';
+import type {
+  AppNotificationItem,
+  CareAlertState,
+  ClinicalLanguage,
+  ClinicalVitalLog,
+  CycleCheckIn,
+  HealthTrackerId,
+  MedicationLog,
+  NotificationPreferences,
+  RecoveryCheckIn,
+  RecoveryComfortLevel,
+  RecoveryDifficultyTag,
+  WearableDailyReading,
+  WearableProviderId,
+} from '../types/clinical';
 import { computeCafeLevel, evaluateBrewCraft } from '../lib/cafeEngine';
+import { getInitialCycleHour } from '../lib/dayNightCycle';
 import {
   type CafeFlowState,
   type GuestRewardTier,
@@ -44,28 +71,62 @@ import {
   buildShiftSummary,
   createInitialCafeFlowState,
   deliverCupToGuest,
+  markGuestScholarQuizClaimed,
   prepareCupForGuest,
   spawnGuestAtBottom,
   stepShiftSimulation,
   takeGuestOrder as takeGuestOrderInFlow,
 } from '../lib/cafeFlow';
 import {
+  type KettleInteractionResult,
+  type KitchenActionResult,
+  addDirtyTableDish,
+  busTableDish,
+  createInitialKitchenState,
+  ensureKitchenKettlesForWing,
+  evaluateKitchenServe,
+  getWingCafeUpgrades,
+  interactDishSink,
+  interactGarnishCounter,
+  interactKettle as interactKettleInEngine,
+  interactTrashBin,
+  pickBaseFromPantry,
+  stepKitchenSimulation,
+} from '../lib/kitchenEngine';
+import {
   HOTEL_QUIZ_BASE_BEANS,
   HOTEL_QUIZ_CALM_BOOST,
+  borrowHotelLoan as borrowHotelLoanInEngine,
   buildHotelRoom as buildHotelRoomInEngine,
+  certifyHotelStar as certifyHotelStarInEngine,
   checkInHotelGuest as checkInHotelGuestInEngine,
   computeHotelBuffs,
   computeHotelStars,
   computeMorningHotelBonus,
   createInitialHotelState,
+  demolishHotelRoom as demolishHotelRoomInEngine,
+  expandElevatorShaft as expandElevatorShaftInEngine,
+  expandHorizontalWing as expandHorizontalWingInEngine,
+  fireStaffMember as fireStaffMemberInEngine,
   fluffHotelRoom as fluffHotelRoomInEngine,
   hireHotelStaff as hireHotelStaffInEngine,
+  hireStaffRole as hireStaffRoleInEngine,
+  migrateHotelState,
+  recordHotelCafeSynergy,
+  repairHotelRoom as repairHotelRoomInEngine,
+  repayHotelLoan as repayHotelLoanInEngine,
   sendCafeGuestToHotel,
+  setHotelColorTheme as setHotelColorThemeInEngine,
   stepHotelSimulation,
   swapHotelRoomType as swapHotelRoomTypeInEngine,
   unlockNextFloor as unlockNextFloorInEngine,
+  upgradeElevator as upgradeElevatorInEngine,
   upgradeHotelRoom as upgradeHotelRoomInEngine,
 } from '../lib/hotelEngine';
+import {
+  getCafePlotExpansionCost,
+  getCafePlotSpec,
+} from '../lib/world25d';
 import { loadModuleBlob } from '../lib/moduleStorage';
 import { extractAllQuizQuestions } from '../lib/noteQuizEngine';
 import { extractPdfText } from '../lib/pdfText';
@@ -82,7 +143,33 @@ import {
   type AmbienceMode,
   setAmbienceMode as applyAmbienceAudio,
 } from '../lib/sound';
-import { getDecorById, isDecorAllowedAtAnchor } from '../lib/decorCatalog';
+import {
+  CHECKIN_REWARD_BEANS,
+  DEFAULT_ENABLED_HEALTH_TRACKERS,
+  DEFAULT_RECOVERY_MILESTONE_LABELS,
+  MED_REWARD_CALM,
+  VITAL_REWARD_CALM,
+  buildJudgeDemoData,
+  evaluateCriticalCareAlert,
+  getApothecaryCheckInInsight,
+} from '../lib/clinicalEngine';
+import {
+  DEFAULT_NOTIFICATION_PREFS,
+  dispatchBrowserNotification,
+} from '../lib/notificationEngine';
+import {
+  type WearableSimPreset,
+  generateSimulatedWearableWeek,
+} from '../lib/wearableSim';
+import {
+  canPlaceGridDecorDynamic,
+  degToGridRotation,
+  getDecorById,
+  getDecorRotationDeg,
+  isDecorAllowedAtAnchor,
+  migrateAllLegacyDecorToGrid,
+} from '../lib/decorCatalog';
+import { extractPdfStudyCards, sanitizeQuizQuestion } from '../lib/pdfQuizOffline';
 import { getRecipeById, getUnlockedRecipesForLevel } from '../lib/recipes';
 import { computeBurnoutSnapshot } from '../lib/burnoutEngine';
 import { generateFinalsWeekDemoSchedule } from '../lib/calendarSync';
@@ -110,7 +197,7 @@ export const LEGACY_V5_STORAGE_KEY = 'steep_and_pause_v5';
 export const LEGACY_V4_STORAGE_KEY = 'steep_and_pause_v4';
 export const LEGACY_V3_STORAGE_KEY = 'steep_and_pause_v3';
 export const LEGACY_V2_STORAGE_KEY = 'steep_and_pause_v2';
-export const STORE_VERSION = 6;
+export const STORE_VERSION = 9;
 
 export const STARTING_BEANS = 40;
 export const MIN_SIP_MINUTES = 10;
@@ -194,6 +281,63 @@ export function getActiveLoggedDaysCount(
   return uniqueDays.size;
 }
 
+export function getActiveHealthDaysCount(
+  checkIns: readonly DailyCheckIn[],
+  clinicalVitals: readonly ClinicalVitalLog[],
+  medicationLogs: readonly MedicationLog[],
+  cycleCheckIns: readonly CycleCheckIn[] = []
+): number {
+  const uniqueDays = new Set<string>();
+  for (const c of checkIns) {
+    if (c.dateKey) uniqueDays.add(c.dateKey);
+  }
+  for (const v of clinicalVitals) {
+    if (v.dateKey) uniqueDays.add(v.dateKey);
+  }
+  for (const m of medicationLogs) {
+    if (m.taken && m.dateKey) uniqueDays.add(m.dateKey);
+  }
+  for (const cy of cycleCheckIns) {
+    if (cy.dateKey) uniqueDays.add(cy.dateKey);
+  }
+  return uniqueDays.size;
+}
+
+function sanitizeEnabledHealthTrackers(raw: unknown): HealthTrackerId[] {
+  if (!Array.isArray(raw)) return [...DEFAULT_ENABLED_HEALTH_TRACKERS];
+  const valid = new Set<string>(DEFAULT_ENABLED_HEALTH_TRACKERS);
+  const filtered = Array.from(
+    new Set(
+      raw.filter(
+        (id): id is HealthTrackerId => typeof id === 'string' && valid.has(id)
+      )
+    )
+  );
+  return filtered.length > 0 ? filtered : [...DEFAULT_ENABLED_HEALTH_TRACKERS];
+}
+
+function sanitizeCareAlert(raw: unknown): CareAlertState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const candidate = raw as Partial<CareAlertState>;
+  if (
+    typeof candidate.id === 'string' &&
+    (candidate.severity === 'urgent' || candidate.severity === 'attention') &&
+    (candidate.metric === 'bp_high' ||
+      candidate.metric === 'bp_low' ||
+      candidate.metric === 'glucose_low' ||
+      candidate.metric === 'glucose_high') &&
+    typeof candidate.readingLabel === 'string' &&
+    typeof candidate.title === 'string' &&
+    typeof candidate.calmSummary === 'string' &&
+    Array.isArray(candidate.nextSteps) &&
+    typeof candidate.citationPmid === 'string' &&
+    typeof candidate.triggeredAt === 'string'
+  ) {
+    return candidate as CareAlertState;
+  }
+  return null;
+}
+
 function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -203,7 +347,26 @@ const DEFAULT_HEARTS: Record<VisitorId, number> = {
   fox: 0,
   rabbit: 0,
   bear: 0,
+  capybara: 0,
+  calico_cat: 0,
+  shiba: 0,
+  tarsier: 0,
 };
+
+function mergeVisitorHearts(raw: unknown): Record<VisitorId, number> {
+  const src =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    hedgehog: Number(src.hedgehog) || 0,
+    fox: Number(src.fox) || 0,
+    rabbit: Number(src.rabbit) || 0,
+    bear: Number(src.bear) || 0,
+    capybara: Number(src.capybara) || 0,
+    calico_cat: Number(src.calico_cat) || 0,
+    shiba: Number(src.shiba) || 0,
+    tarsier: Number(src.tarsier) || 0,
+  };
+}
 
 export interface FocusLogEntry {
   eventId: string;
@@ -225,6 +388,8 @@ export function createV5Slices(
 
     // v5 Steepy Hotel, Morning Ritual, Cup Carrying, Quiz & Ambience slices
     hotel: createInitialHotelState(),
+    kitchen: createInitialKitchenState(),
+    cafePlotTier: 0,
     dailyPlan: null as DailyPlanState | null,
     carryingCup: null as CarryingCupState | null,
     pinnedNoteId: null as string | null,
@@ -236,10 +401,33 @@ export function createV5Slices(
 
     studyNotes: [] as StudyNote[],
     readNoteIds: [] as string[],
+    readRewardDates: {} as Record<string, string>,
     totalNotesRead: 0,
     moduleQuestions: {} as Record<string, NoteQuizQuestion[]>,
     moduleTextless: {} as Record<string, boolean>,
     quizStats: {} as Record<string, QuizStat>,
+    quizSchemaVersion: 2,
+
+    // v7 PDF Study Cards, Grid Build Mode, Clinical PGD & Order Quiz slices
+    pdfStudyCards: [] as PdfStudyCard[],
+    placedGridDecor: [] as PlacedGridDecor[],
+    clinicalVitals: [] as ClinicalVitalLog[],
+    medicationLogs: [] as MedicationLog[],
+    clinicalLanguage: 'en' as ClinicalLanguage,
+    enabledHealthTrackers: [...DEFAULT_ENABLED_HEALTH_TRACKERS] as HealthTrackerId[],
+    cycleCheckIns: [] as CycleCheckIn[],
+    activeCareAlert: null as CareAlertState | null,
+    rewardedMedLogIds: [] as string[],
+    lastHealthInsight: null as string | null,
+    lastOrderQuizQuestion: null as NoteQuizQuestion | null,
+
+    // v9 Health-first Hub: Connected Health (simulated), Recovery Check-In, Notifications, Gemini key
+    wearableProvider: 'garmin' as WearableProviderId,
+    wearableReadings: generateSimulatedWearableWeek('garmin', new Date(), 'balanced') as WearableDailyReading[],
+    recoveryCheckIns: [] as RecoveryCheckIn[],
+    notifications: [] as AppNotificationItem[],
+    notificationPrefs: { ...DEFAULT_NOTIFICATION_PREFS } as NotificationPreferences,
+    geminiApiKey: '' as string,
 
     sleepSettings: { ...DEFAULT_SLEEP_SETTINGS } satisfies SleepSettings,
     sleepCheckIns: [] as SleepCheckIn[],
@@ -282,6 +470,8 @@ function createFreshDataState() {
     gratitudeNotes: [] as GratitudeNote[],
     breathingSessions: [] as BreathingSession[],
     lightingMode: 'daylight' as LightingMode,
+    dayCycleMode: 'auto' as DayCycleMode,
+    cycleHour: getInitialCycleHour(),
     soundEnabled: true,
     hasStarted: false,
     activeOrderId: null as string | null,
@@ -298,59 +488,35 @@ function normalizeLightingMode(raw: unknown): LightingMode {
   return 'daylight';
 }
 
+function normalizeDayCycleMode(raw: unknown): DayCycleMode {
+  return raw === 'realtime' ? 'realtime' : 'auto';
+}
+
 /**
  * Migrates any v5 HotelState (which had Floor 1 guest rooms & no room `level`)
  * cleanly to v6 (Floor 1 = Lobby only, Floor 2+ = guest rooms with `level: 1..3`).
  */
 function migrateHotelToV6(rawHotel: unknown): HotelState {
-  if (
-    !rawHotel ||
-    typeof rawHotel !== 'object' ||
-    !Array.isArray((rawHotel as HotelState).rooms)
-  ) {
-    return createInitialHotelState();
+  return migrateHotelState(rawHotel);
+}
+
+function sanitizeModuleQuestionsMap(
+  raw: unknown
+): Record<string, NoteQuizQuestion[]> {
+  if (!raw || typeof raw !== 'object') return {};
+  const result: Record<string, NoteQuizQuestion[]> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!Array.isArray(value)) continue;
+    const cleaned = value
+      .map((item) =>
+        item && typeof item === 'object'
+          ? sanitizeQuizQuestion(item as NoteQuizQuestion)
+          : null
+      )
+      .filter((q): q is NoteQuizQuestion => q !== null);
+    result[key] = cleaned;
   }
-
-  const prev = rawHotel as HotelState;
-  const hasFloor1Rooms = prev.rooms.some((r) => r.floor === 1);
-
-  let rooms = prev.rooms
-    .filter((r) => r.floor >= 2)
-    .map((r) => ({
-      ...r,
-      level: (r.level === 2 || r.level === 3 ? r.level : 1) as 1 | 2 | 3,
-    }));
-
-  if (rooms.length === 0) {
-    const starter = createInitialHotelState();
-    // Carry over any non-lobby rooms from legacy Floor 1 onto Floor 2
-    if (hasFloor1Rooms) {
-      const legacyBuilt = prev.rooms.filter(
-        (r) => r.floor === 1 && r.type !== null && r.type !== 'lobby'
-      );
-      rooms = starter.rooms.map((slot, idx) => {
-        const legacy = legacyBuilt[idx];
-        if (!legacy) return slot;
-        return {
-          ...slot,
-          type: legacy.type,
-          level: (legacy.level === 2 || legacy.level === 3 ? legacy.level : 1) as 1 | 2 | 3,
-        };
-      });
-    } else {
-      rooms = starter.rooms;
-    }
-  }
-
-  const unlockedFloors = Math.max(2, Math.floor(prev.unlockedFloors || 2));
-  const nextHotel: HotelState = {
-    ...prev,
-    unlockedFloors,
-    rooms,
-    guests: [],
-  };
-  nextHotel.stars = computeHotelStars(nextHotel);
-  return nextHotel;
+  return result;
 }
 
 /**
@@ -417,6 +583,49 @@ export function migrateSteepState(persisted: unknown): Record<string, unknown> {
   };
 
   const mergedHotel = migrateHotelToV6(raw.hotel);
+  const mergedHearts = mergeVisitorHearts(raw.visitorHearts);
+  const clinicalLanguage: ClinicalLanguage = 'en';
+  const rawPlacedDecor =
+    raw.placedDecor && typeof raw.placedDecor === 'object'
+      ? (raw.placedDecor as Partial<Record<AnchorSlotId, DecorItemId | null>>)
+      : {};
+  const existingGridDecor = Array.isArray(raw.placedGridDecor)
+    ? (raw.placedGridDecor as PlacedGridDecor[])
+    : [];
+  const migratedGridDecor = migrateAllLegacyDecorToGrid(
+    rawPlacedDecor,
+    existingGridDecor
+  );
+
+  const rawQuizSchemaVersion =
+    typeof raw.quizSchemaVersion === 'number' &&
+    Number.isFinite(raw.quizSchemaVersion)
+      ? raw.quizSchemaVersion
+      : 0;
+  const migratedModuleQuestions =
+    rawQuizSchemaVersion < 2
+      ? sanitizeModuleQuestionsMap(raw.moduleQuestions)
+      : raw.moduleQuestions && typeof raw.moduleQuestions === 'object'
+        ? (raw.moduleQuestions as Record<string, NoteQuizQuestion[]>)
+        : {};
+  const readRewardDates =
+    raw.readRewardDates && typeof raw.readRewardDates === 'object'
+      ? (raw.readRewardDates as Record<string, string>)
+      : {};
+  const rawKitchen: KitchenState =
+    raw.kitchen &&
+    typeof raw.kitchen === 'object' &&
+    Array.isArray((raw.kitchen as KitchenState).kettles)
+      ? (raw.kitchen as KitchenState)
+      : createInitialKitchenState();
+  const kitchen = ensureKitchenKettlesForWing(
+    rawKitchen,
+    mergedHotel.slotsPerFloor
+  );
+  const cafePlotTier =
+    typeof raw.cafePlotTier === 'number' && Number.isFinite(raw.cafePlotTier)
+      ? Math.max(0, Math.floor(raw.cafePlotTier))
+      : 0;
 
   return {
     ...fresh,
@@ -425,14 +634,59 @@ export function migrateSteepState(persisted: unknown): Record<string, unknown> {
     beans: mergedBeans,
     unlockedRecipeIds,
     dayNumber,
+    visitorHearts: mergedHearts,
     sleepSettings: mergedSleepSettings,
     lightingMode: normalizeLightingMode(raw.lightingMode),
+    dayCycleMode: normalizeDayCycleMode(raw.dayCycleMode),
+    cycleHour: getInitialCycleHour(),
     hotel: mergedHotel,
+    kitchen,
+    cafePlotTier,
+    readRewardDates,
+    moduleQuestions: migratedModuleQuestions,
+    quizSchemaVersion: 2,
     cafeStars: mergedHotel.stars,
     cafeFlow:
       raw.cafeFlow && typeof raw.cafeFlow === 'object'
         ? raw.cafeFlow
         : createInitialCafeFlowState('idle', unlockedRecipeIds, dayNumber),
+    pdfStudyCards: Array.isArray(raw.pdfStudyCards) ? raw.pdfStudyCards : [],
+    placedDecor: {},
+    placedGridDecor: migratedGridDecor,
+    clinicalVitals: Array.isArray(raw.clinicalVitals) ? raw.clinicalVitals : [],
+    medicationLogs: Array.isArray(raw.medicationLogs) ? raw.medicationLogs : [],
+    clinicalLanguage,
+    enabledHealthTrackers: sanitizeEnabledHealthTrackers(raw.enabledHealthTrackers),
+    cycleCheckIns: Array.isArray(raw.cycleCheckIns) ? raw.cycleCheckIns : [],
+    activeCareAlert: sanitizeCareAlert(raw.activeCareAlert),
+    rewardedMedLogIds: Array.isArray(raw.rewardedMedLogIds)
+      ? raw.rewardedMedLogIds.filter((id): id is string => typeof id === 'string')
+      : [],
+    lastHealthInsight:
+      typeof raw.lastHealthInsight === 'string' ? raw.lastHealthInsight : null,
+    lastOrderQuizQuestion:
+      raw.lastOrderQuizQuestion && typeof raw.lastOrderQuizQuestion === 'object'
+        ? raw.lastOrderQuizQuestion
+        : null,
+    wearableProvider:
+      raw.wearableProvider === 'apple_health' ||
+      raw.wearableProvider === 'health_connect' ||
+      raw.wearableProvider === 'garmin'
+        ? raw.wearableProvider
+        : 'garmin',
+    wearableReadings:
+      Array.isArray(raw.wearableReadings) && raw.wearableReadings.length > 0
+        ? raw.wearableReadings
+        : fresh.wearableReadings,
+    recoveryCheckIns: Array.isArray(raw.recoveryCheckIns)
+      ? raw.recoveryCheckIns
+      : [],
+    notifications: Array.isArray(raw.notifications) ? raw.notifications : [],
+    notificationPrefs:
+      raw.notificationPrefs && typeof raw.notificationPrefs === 'object'
+        ? { ...DEFAULT_NOTIFICATION_PREFS, ...(raw.notificationPrefs as Partial<NotificationPreferences>) }
+        : { ...DEFAULT_NOTIFICATION_PREFS },
+    geminiApiKey: typeof raw.geminiApiKey === 'string' ? raw.geminiApiKey : '',
   };
 }
 
@@ -509,6 +763,8 @@ export interface SteepStoreState {
   gratitudeNotes: GratitudeNote[];
   breathingSessions: BreathingSession[];
   lightingMode: LightingMode;
+  dayCycleMode: DayCycleMode;
+  cycleHour: number;
   soundEnabled: boolean;
   hasStarted: boolean;
   activeOrderId: string | null;
@@ -538,6 +794,8 @@ export interface SteepStoreState {
 
   // v5 Steepy Hotel, Morning Ritual, Cup Carrying, Quiz & Ambience state
   hotel: HotelState;
+  kitchen: KitchenState;
+  cafePlotTier: number;
   dailyPlan: DailyPlanState | null;
   carryingCup: CarryingCupState | null;
   pinnedNoteId: string | null;
@@ -550,10 +808,33 @@ export interface SteepStoreState {
   // Unified Notes state
   studyNotes: StudyNote[];
   readNoteIds: string[];
+  readRewardDates: Record<string, string>;
   totalNotesRead: number;
   moduleQuestions: Record<string, NoteQuizQuestion[]>;
   moduleTextless: Record<string, boolean>;
   quizStats: Record<string, QuizStat>;
+  quizSchemaVersion: number;
+
+  // v7 PDF Study Cards, Grid Build Mode, Clinical PGD & Order Quiz state
+  pdfStudyCards: PdfStudyCard[];
+  placedGridDecor: PlacedGridDecor[];
+  clinicalVitals: ClinicalVitalLog[];
+  medicationLogs: MedicationLog[];
+  clinicalLanguage: ClinicalLanguage;
+  enabledHealthTrackers: HealthTrackerId[];
+  cycleCheckIns: CycleCheckIn[];
+  activeCareAlert: CareAlertState | null;
+  rewardedMedLogIds: string[];
+  lastHealthInsight: string | null;
+  lastOrderQuizQuestion: NoteQuizQuestion | null;
+
+  // v9 Health-first Hub slices
+  wearableProvider: WearableProviderId;
+  wearableReadings: WearableDailyReading[];
+  recoveryCheckIns: RecoveryCheckIn[];
+  notifications: AppNotificationItem[];
+  notificationPrefs: NotificationPreferences;
+  geminiApiKey: string;
 
   // Sleep & Curfew state
   sleepSettings: SleepSettings;
@@ -621,6 +902,22 @@ export interface SteepStoreState {
   ) => Promise<{ count: number; textless: boolean }>;
   recordQuizAnswer: (qid: string, correct: boolean) => void;
 
+  // ─── Overcooked! Kitchen Actions ───────────────────────────────────
+  pickPantryBase: (base: DrinkBaseId) => void;
+  interactKettle: (kettleIndex: number) => KettleInteractionResult;
+  interactGarnish: (modifier?: DrinkModifierId) => KitchenActionResult;
+  interactTrash: () => KitchenActionResult;
+  busDirtyTable: (tableIndex: number) => KitchenActionResult;
+  interactSink: () => KitchenActionResult;
+  serveKitchenCupToGuest: (
+    guestId: string,
+    scholarQuizDoubled?: boolean,
+    options?: { tipMultiplier?: number }
+  ) => KitchenServeOutcome | null;
+  stepKitchen: (deltaSec: number, paused: boolean) => void;
+  resetKitchen: () => void;
+  claimScholarVipQuiz: (guestId: string) => void;
+
   // ─── Steepy Hotel Actions ──────────────────────────────────────────
   tickHotelSimulation: (deltaSec: number, paused: boolean) => void;
   checkInHotelGuest: (guestId: string) => { ok: boolean };
@@ -635,13 +932,76 @@ export interface SteepStoreState {
     roomId: string,
     newType: BuildableHotelRoomType
   ) => { ok: boolean; reason?: string };
+  demolishHotelRoom: (
+    roomId: string
+  ) => { ok: boolean; refund: number; reason?: string };
   unlockHotelFloor: () => { ok: boolean; floor: number };
+  expandHotelWing: () => {
+    ok: boolean;
+    cost: number;
+    slotsPerFloor: number;
+    reason?: string;
+  };
+  setHotelColorTheme: (patch: Partial<HotelColorTheme>) => void;
+  expandCafePlot: () => {
+    ok: boolean;
+    cost: number;
+    plotTier: number;
+    gridLabel: string;
+    tableCount: number;
+    reason?: string;
+  };
+  expandElevatorShaft: () => {
+    ok: boolean;
+    cost: number;
+    elevatorMaxFloor: number;
+    reason?: string;
+  };
+  upgradeHotelElevator: () => {
+    ok: boolean;
+    cost: number;
+    elevatorTier: 1 | 2;
+    reason?: string;
+  };
   hireHotelStaff: (staffId: HotelStaffId) => boolean;
+  hireHotelStaffRole: (role: HotelStaffRole) => {
+    ok: boolean;
+    cost: number;
+    member?: HotelStaffMember;
+    reason?: string;
+  };
+  fireHotelStaffMember: (
+    instanceId: string
+  ) => { ok: boolean; reason?: string };
+  borrowHotelLoan: (amount: number) => {
+    ok: boolean;
+    borrowed: number;
+    newBalance: number;
+    reason?: string;
+  };
+  repayHotelLoan: (amount: number) => {
+    ok: boolean;
+    repaid: number;
+    newBalance: number;
+    reason?: string;
+  };
+  certifyHotelStar: () => {
+    ok: boolean;
+    newStars: 1 | 2 | 3 | 4 | 5;
+    reason?: string;
+  };
+  recordCafeOrderToHotel: (cafeBeans: number, reputationDelta: number) => void;
   fluffHotelRoom: (
     roomId: string,
     options?: { wrongQuizAnswer?: boolean }
   ) => { ok: boolean; beansEarned: number };
-  setHotelSpeed: (speed: 0 | 1 | 2) => void;
+  repairHotelRoom: (roomId: string) => {
+    ok: boolean;
+    cost: number;
+    repairedDelta: number;
+    reason?: string;
+  };
+  setHotelSpeed: (speed: 0 | 1 | 2 | 4) => void;
   renameHotel: (name: string) => void;
 
   // ─── v5 Ambience & Profile Actions ─────────────────────────────────
@@ -660,7 +1020,11 @@ export interface SteepStoreState {
     patch: Partial<Pick<StudyNote, 'title' | 'content' | 'category' | 'tags'>>
   ) => void;
   deleteStudyNote: (id: string) => void;
-  markNoteRead: (noteId: string) => { beansAwarded: number; calmDelta: number };
+  markNoteRead: (noteId: string) => {
+    beansAwarded: number;
+    calmDelta: number;
+    alreadyRewardedToday: boolean;
+  };
   loadSampleNotes: () => void;
 
   // Sleep & Curfew actions
@@ -715,6 +1079,8 @@ export interface SteepStoreState {
   setHasStarted: (started: boolean) => void;
   updateProfile: (patch: Partial<PlayerProfile>) => void;
   setLightingMode: (mode: LightingMode) => void;
+  setDayCycleMode: (mode: DayCycleMode) => void;
+  setCycleHour: (hour: number) => void;
   toggleSound: () => void;
   setActiveOrderId: (orderId: string | null) => void;
 
@@ -745,6 +1111,71 @@ export interface SteepStoreState {
     anchorId: AnchorSlotId,
     decorId: DecorItemId | null
   ) => boolean;
+  placeDecor: (anchorId: AnchorSlotId, decorId: DecorItemId) => boolean;
+  removeDecor: (anchorId: AnchorSlotId) => void;
+
+  // ─── v7 PDF Study Cards, Grid Decor & Clinical PGD Actions ─────────
+  setPdfStudyCards: (cards: PdfStudyCard[]) => void;
+  setLastOrderQuizQuestion: (q: NoteQuizQuestion | null) => void;
+  placeDecorOnGrid: (
+    decorId: DecorItemId,
+    col: number,
+    row: number,
+    rotation: GridRotation,
+    rotationDeg?: number
+  ) => PlacedGridDecor;
+  placeGridDecor: (
+    decorId: DecorItemId,
+    col: number,
+    row: number,
+    rotation: GridRotation,
+    rotationDeg?: number
+  ) => { ok: boolean; entry?: PlacedGridDecor; reason?: string };
+  removeGridDecor: (id: string) => void;
+  clearGridDecor: () => void;
+  addClinicalVital: (
+    entry: Omit<ClinicalVitalLog, 'id'> | ClinicalVitalLog
+  ) => ClinicalVitalLog;
+  removeClinicalVital: (id: string) => void;
+  toggleMedicationLog: (id: string) => void;
+  addMedicationSchedule: (entry: {
+    name: string;
+    dose?: string;
+    scheduledTime: string;
+    dateKey?: string;
+    withFood?: boolean;
+    safetyNote?: string;
+  }) => MedicationLog | null;
+  setClinicalLanguage: (lang: ClinicalLanguage) => void;
+  toggleHealthTracker: (id: HealthTrackerId) => void;
+  addCycleCheckIn: (
+    entry: Omit<CycleCheckIn, 'id'> & { id?: string }
+  ) => CycleCheckIn;
+  dismissCareAlert: () => void;
+  simulateCriticalBpDemo: () => ClinicalVitalLog;
+  loadJudgeDemoPreset: () => void;
+
+  // v9 Health Hub, Wearable, Recovery, Notification & Gemini Actions
+  setWearableProvider: (provider: WearableProviderId) => void;
+  syncWearableSimulated: (preset?: WearableSimPreset) => WearableDailyReading[];
+  upsertTodayRecoveryCheckIn: (patch: {
+    comfortLevel?: RecoveryComfortLevel;
+    difficultyNote?: string;
+    difficultyTags?: RecoveryDifficultyTag[];
+  }) => RecoveryCheckIn;
+  toggleRecoveryMilestone: (milestoneId: string) => void;
+  addCustomRecoveryMilestone: (label: string) => void;
+  setRecoveryDifficulty: (
+    note: string,
+    tags: RecoveryDifficultyTag[]
+  ) => void;
+  pushNotification: (item: AppNotificationItem) => boolean;
+  markNotificationRead: (id: string) => void;
+  clearReadNotifications: () => void;
+  snoozeMedicationReminder: (notifId: string, minutes?: number) => void;
+  updateNotificationPrefs: (patch: Partial<NotificationPreferences>) => void;
+  setGeminiApiKey: (key: string) => void;
+  attachModuleFileToSchedule: (eventId: string, moduleId: string) => void;
 
   resetFresh: () => void;
   exportBackupJson: () => string;
@@ -962,6 +1393,7 @@ export const useSteepStore = create<SteepStoreState>()(
           choices: card.choices
             ?.map((c) => c.trim())
             .filter(Boolean),
+          ...(card.matchingPairs ? { matchingPairs: card.matchingPairs } : {}),
         };
 
         set((state) => ({
@@ -1016,9 +1448,16 @@ export const useSteepStore = create<SteepStoreState>()(
       tickCafeShift: (deltaSec, paused) => {
         const state = get();
         if (state.cafeFlow.mode === 'idle') return;
+        const dirtyTableIndices = state.kitchen.dirtyTables.map(
+          (d) => d.tableIndex
+        );
+        const maxTables = getCafePlotSpec(state.cafePlotTier).tableCount;
         const nextFlow = stepShiftSimulation(state.cafeFlow, deltaSec, {
           paused,
           nowMs: Date.now(),
+          autoOrderOnSeat: true,
+          dirtyTableIndices,
+          maxTables,
         });
         if (nextFlow === state.cafeFlow) return;
 
@@ -1065,8 +1504,43 @@ export const useSteepStore = create<SteepStoreState>()(
           rewardTier: prepared.rewardTier,
         };
 
+        const heldSteeped =
+          state.kitchen.held?.kind === 'cup' ? state.kitchen.held : null;
+        const prepSteeped =
+          !heldSteeped && state.kitchen.prepCounter.item?.kind === 'cup'
+            ? state.kitchen.prepCounter.item
+            : null;
+        const sourceSteeped = heldSteeped ?? prepSteeped;
+        const sweetSpot: [number, number] = recipe?.sweetSpotRange ?? [0.68, 0.86];
+        const derivedSteepStatus: 'brewing' | 'perfect' | 'oversteeped' =
+          sourceSteeped &&
+          (sourceSteeped.steepStatus === 'perfect' ||
+            sourceSteeped.steepStatus === 'oversteeped')
+            ? sourceSteeped.steepStatus
+            : steepFill01 > sweetSpot[1]
+              ? 'oversteeped'
+              : steepFill01 >= sweetSpot[0]
+                ? 'perfect'
+                : 'brewing';
+
+        const nextKitchen: KitchenState = {
+          ...state.kitchen,
+          held: {
+            kind: 'cup',
+            base: chosenBase,
+            steep01: Math.max(0, Math.min(1, steepFill01)),
+            steepStatus: derivedSteepStatus,
+            modifiers: [...chosenModifiers],
+            recipeId: guest.recipeId,
+          },
+          prepCounter: prepSteeped
+            ? { ...state.kitchen.prepCounter, item: null }
+            : state.kitchen.prepCounter,
+        };
+
         set({
           carryingCup: cup,
+          kitchen: nextKitchen,
           activeOrderId: null,
         });
 
@@ -1080,7 +1554,13 @@ export const useSteepStore = create<SteepStoreState>()(
 
         const guest = state.cafeFlow.guests.find((g) => g.id === guestId);
         if (!guest) {
-          set({ carryingCup: null });
+          set({
+            carryingCup: null,
+            kitchen:
+              state.kitchen.held?.kind === 'cup'
+                ? { ...state.kitchen, held: null }
+                : state.kitchen,
+          });
           return null;
         }
 
@@ -1129,6 +1609,10 @@ export const useSteepStore = create<SteepStoreState>()(
           },
           hotel: nextHotel,
           carryingCup: null,
+          kitchen:
+            state.kitchen.held !== null
+              ? { ...state.kitchen, held: null }
+              : state.kitchen,
           beans: state.beans + outcome.beansAwarded,
           calm: Math.min(100, state.calm + 2),
           totalCupsServed: nextTotalCups,
@@ -1251,8 +1735,23 @@ export const useSteepStore = create<SteepStoreState>()(
             }));
             return { count: 0, textless: true };
           }
-          const buffer = await blob.arrayBuffer();
-          const pages = await extractPdfText(buffer);
+          const lowerName = mod.name.toLowerCase();
+          let pages: Array<{ page: number; text: string }> = [];
+          if (lowerName.endsWith('.txt') || lowerName.endsWith('.md')) {
+            const rawText = (await blob.text()).trim();
+            if (rawText) {
+              for (let i = 0; i < rawText.length; i += 2400) {
+                pages.push({
+                  page: pages.length + 1,
+                  text: rawText.slice(i, i + 2400).trim(),
+                });
+              }
+              pages = pages.filter((p) => p.text.length > 0);
+            }
+          } else {
+            const buffer = await blob.arrayBuffer();
+            pages = await extractPdfText(buffer);
+          }
           if (pages.length === 0) {
             set((state) => ({
               moduleQuestions: { ...state.moduleQuestions, [moduleId]: [] },
@@ -1260,17 +1759,29 @@ export const useSteepStore = create<SteepStoreState>()(
             }));
             return { count: 0, textless: true };
           }
-          const questions = await buildModuleQuestions(mod.name, pages);
-          set((state) => ({
-            moduleQuestions: {
-              ...state.moduleQuestions,
-              [moduleId]: questions,
-            },
-            moduleTextless: {
-              ...state.moduleTextless,
-              [moduleId]: false,
-            },
-          }));
+          const questions = await buildModuleQuestions(
+            mod.name,
+            pages,
+            10,
+            get().geminiApiKey
+          );
+          const extractedCards = extractPdfStudyCards(pages, mod.name);
+          set((state) => {
+            const retainedCards = state.pdfStudyCards.filter(
+              (c) => c.sourceTitle !== mod.name
+            );
+            return {
+              moduleQuestions: {
+                ...state.moduleQuestions,
+                [moduleId]: questions,
+              },
+              moduleTextless: {
+                ...state.moduleTextless,
+                [moduleId]: false,
+              },
+              pdfStudyCards: [...extractedCards, ...retainedCards],
+            };
+          });
           return { count: questions.length, textless: false };
         } catch {
           set((state) => ({
@@ -1284,6 +1795,233 @@ export const useSteepStore = create<SteepStoreState>()(
       recordQuizAnswer: (qid, correct) =>
         set((state) => ({
           quizStats: recordAnswer(state.quizStats, qid, correct),
+        })),
+
+      // ─── Overcooked! Kitchen Actions ─────────────────────────────────
+      pickPantryBase: (base) => {
+        const state = get();
+        const res = pickBaseFromPantry(state.kitchen, base);
+        if (res.ok) {
+          set({ kitchen: res.kitchen });
+        }
+      },
+
+      interactKettle: (kettleIndex) => {
+        const state = get();
+        const syncedKitchen = ensureKitchenKettlesForWing(
+          state.kitchen,
+          state.hotel.slotsPerFloor
+        );
+        const res = interactKettleInEngine(syncedKitchen, kettleIndex);
+        if (res.ok || syncedKitchen !== state.kitchen) {
+          set({ kitchen: res.kitchen });
+        }
+        return res;
+      },
+
+      interactGarnish: (modifier) => {
+        const state = get();
+        const res = interactGarnishCounter(state.kitchen, modifier);
+        if (res.ok) {
+          set({ kitchen: res.kitchen });
+        }
+        return res;
+      },
+
+      interactTrash: () => {
+        const state = get();
+        const res = interactTrashBin(state.kitchen);
+        if (res.ok || state.carryingCup !== null) {
+          set({ kitchen: res.kitchen, carryingCup: null });
+        }
+        return res;
+      },
+
+      busDirtyTable: (tableIndex) => {
+        const state = get();
+        const res = busTableDish(state.kitchen, tableIndex);
+        if (res.ok) {
+          set({ kitchen: res.kitchen });
+        }
+        return res;
+      },
+
+      interactSink: () => {
+        const state = get();
+        const res = interactDishSink(state.kitchen);
+        if (res.ok) {
+          set({ kitchen: res.kitchen });
+        }
+        return res;
+      },
+
+      serveKitchenCupToGuest: (guestId, scholarQuizDoubled, options) => {
+        const state = get();
+        const held = state.kitchen.held;
+        if (!held || held.kind !== 'cup') return null;
+
+        const guestIdx = state.cafeFlow.guests.findIndex(
+          (g) => g.id === guestId
+        );
+        if (guestIdx === -1) return null;
+        const guest = state.cafeFlow.guests[guestIdx];
+        if (
+          guest.phase !== 'seated_ordered' &&
+          guest.phase !== 'seated_unordered'
+        ) {
+          return null;
+        }
+
+        const doubled = Boolean(
+          scholarQuizDoubled || guest.scholarQuizBonusClaimed
+        );
+        const wingUpgrades = getWingCafeUpgrades(state.hotel.slotsPerFloor);
+        const tipMultiplier =
+          options?.tipMultiplier ?? wingUpgrades.tipMultiplier;
+        const outcome = evaluateKitchenServe(
+          held,
+          guest,
+          state.kitchen.comboStreak,
+          state.cafeFlow.mode,
+          doubled,
+          { tipMultiplier }
+        );
+
+        const nextGuests = state.cafeFlow.guests.map((g, i) =>
+          i === guestIdx
+            ? {
+                ...g,
+                phase: 'leaving_happy' as const,
+                phaseElapsedSec: 0,
+              }
+            : g
+        );
+
+        const nextFlow: CafeFlowState = {
+          ...state.cafeFlow,
+          guests: nextGuests,
+          cupsServed: state.cafeFlow.cupsServed + 1,
+          fullBeanCups:
+            state.cafeFlow.fullBeanCups +
+            (outcome.rewardTier === 'full' || outcome.rewardTier === 'relax'
+              ? 1
+              : 0),
+          lateBeanCups:
+            state.cafeFlow.lateBeanCups + (outcome.rewardTier === 'late' ? 1 : 0),
+          beansEarned: state.cafeFlow.beansEarned + outcome.beansAwarded,
+        };
+
+        const baseKitchen =
+          typeof guest.tableIndex === 'number' && guest.tableIndex >= 0
+            ? addDirtyTableDish(state.kitchen, guest.tableIndex)
+            : state.kitchen;
+        const clearedKitchen: KitchenState = {
+          ...baseKitchen,
+          held: null,
+          comboStreak: outcome.nextComboStreak,
+          maxCombo: Math.max(state.kitchen.maxCombo, outcome.nextComboStreak),
+        };
+
+        const nextTotalCups = state.totalCupsServed + 1;
+        const nextLevel = computeCafeLevel(nextTotalCups);
+        const levelRecipes = getUnlockedRecipesForLevel(nextLevel).map(
+          (r) => r.id
+        );
+        const nextUnlocked = Array.from(
+          new Set([...state.unlockedRecipeIds, ...levelRecipes])
+        );
+        const prevHeart = state.visitorHearts[guest.visitorId] ?? 0;
+        const nextHeart = Math.min(
+          5,
+          Math.round((prevHeart + outcome.brewResult.heartDelta) * 10) / 10
+        );
+
+        let nextHotel = recordHotelCafeSynergy(
+          state.hotel,
+          outcome.beansAwarded,
+          outcome.reputationDelta
+        );
+        // ~50% chance delighted regular heads straight to Hotel Reception!
+        if (
+          (outcome.brewResult.quality === 'cozy_perfect' ||
+            outcome.brewResult.quality === 'warm_good') &&
+          Math.random() < 0.5
+        ) {
+          const sent = sendCafeGuestToHotel(
+            nextHotel,
+            guest.visitorId,
+            guest.visitorName
+          );
+          if (sent.ok) {
+            nextHotel = sent.hotel;
+          }
+        }
+        nextHotel.stars = computeHotelStars(nextHotel);
+
+        set({
+          kitchen: clearedKitchen,
+          carryingCup: null,
+          cafeFlow: {
+            ...nextFlow,
+            unlockedRecipeIds: nextUnlocked,
+          },
+          hotel: nextHotel,
+          cafeStars: nextHotel.stars,
+          beans: state.beans + outcome.beansAwarded,
+          calm: Math.min(100, state.calm + 2),
+          totalCupsServed: nextTotalCups,
+          cafeLevel: nextLevel,
+          unlockedRecipeIds: nextUnlocked,
+          visitorHearts: {
+            ...state.visitorHearts,
+            [guest.visitorId]: nextHeart,
+          },
+          customerEventId:
+            state.customerEventId ?? pickCustomer(state.taskOrders, new Date()),
+          customerServed:
+            (state.customerEventId ??
+              pickCustomer(state.taskOrders, new Date())) !== null,
+        });
+
+        return outcome;
+      },
+
+      stepKitchen: (deltaSec, paused) => {
+        const state = get();
+        const syncedKitchen = ensureKitchenKettlesForWing(
+          state.kitchen,
+          state.hotel.slotsPerFloor
+        );
+        const { brewSpeedMultiplier } = getWingCafeUpgrades(
+          state.hotel.slotsPerFloor
+        );
+        const step = stepKitchenSimulation(
+          syncedKitchen,
+          deltaSec,
+          paused,
+          brewSpeedMultiplier
+        );
+        if (step.kitchen === state.kitchen && step.rinseBeansEarned === 0) {
+          return;
+        }
+        set({
+          kitchen: step.kitchen,
+          beans: state.beans + step.rinseBeansEarned,
+        });
+      },
+
+      resetKitchen: () =>
+        set((state) => ({
+          carryingCup: null,
+          kitchen: ensureKitchenKettlesForWing(
+            createInitialKitchenState(),
+            state.hotel.slotsPerFloor
+          ),
+        })),
+
+      claimScholarVipQuiz: (guestId) =>
+        set((state) => ({
+          cafeFlow: markGuestScholarQuizClaimed(state.cafeFlow, guestId),
         })),
 
       // ─── Steepy Hotel Actions ────────────────────────────────────────
@@ -1303,6 +2041,7 @@ export const useSteepStore = create<SteepStoreState>()(
         if (
           outcome.hotel === state.hotel &&
           outcome.beansEarned === 0 &&
+          outcome.cycleBeanDelta === 0 &&
           outcome.calmDelta === 0
         ) {
           return;
@@ -1310,7 +2049,10 @@ export const useSteepStore = create<SteepStoreState>()(
         set({
           hotel: outcome.hotel,
           cafeStars: outcome.hotel.stars,
-          beans: state.beans + outcome.beansEarned,
+          beans: Math.max(
+            0,
+            state.beans + outcome.beansEarned + outcome.cycleBeanDelta
+          ),
           calm: Math.min(100, state.calm + outcome.calmDelta),
         });
       },
@@ -1371,6 +2113,18 @@ export const useSteepStore = create<SteepStoreState>()(
         return { ok: true };
       },
 
+      demolishHotelRoom: (roomId) => {
+        const state = get();
+        const res = demolishHotelRoomInEngine(state.hotel, roomId);
+        if (!res.ok) return { ok: false, refund: 0, reason: res.reason };
+        set({
+          hotel: res.hotel,
+          cafeStars: res.hotel.stars,
+          beans: state.beans + res.refund,
+        });
+        return { ok: true, refund: res.refund };
+      },
+
       unlockHotelFloor: () => {
         const state = get();
         const res = unlockNextFloorInEngine(state.hotel);
@@ -1385,6 +2139,136 @@ export const useSteepStore = create<SteepStoreState>()(
         return { ok: true, floor: res.floor };
       },
 
+      expandHotelWing: () => {
+        const state = get();
+        const res = expandHorizontalWingInEngine(state.hotel);
+        if (!res.ok) {
+          return {
+            ok: false,
+            cost: res.cost,
+            slotsPerFloor: state.hotel.slotsPerFloor,
+            reason: res.reason,
+          };
+        }
+        if (state.beans < res.cost) {
+          return {
+            ok: false,
+            cost: res.cost,
+            slotsPerFloor: state.hotel.slotsPerFloor,
+            reason: `Need ${res.cost} Beans`,
+          };
+        }
+        set({
+          hotel: res.hotel,
+          kitchen: ensureKitchenKettlesForWing(
+            state.kitchen,
+            res.slotsPerFloor
+          ),
+          cafeStars: res.hotel.stars,
+          beans: state.beans - res.cost,
+        });
+        return {
+          ok: true,
+          cost: res.cost,
+          slotsPerFloor: res.slotsPerFloor,
+        };
+      },
+
+      setHotelColorTheme: (patch) =>
+        set((state) => ({
+          hotel: setHotelColorThemeInEngine(state.hotel, patch),
+        })),
+
+      expandCafePlot: () => {
+        const state = get();
+        const nextTier = Math.max(0, Math.floor(state.cafePlotTier)) + 1;
+        const cost = getCafePlotExpansionCost(nextTier);
+        const spec = getCafePlotSpec(nextTier);
+        if (state.beans < cost) {
+          return {
+            ok: false,
+            cost,
+            plotTier: state.cafePlotTier,
+            gridLabel: getCafePlotSpec(state.cafePlotTier).label,
+            tableCount: getCafePlotSpec(state.cafePlotTier).tableCount,
+            reason: `Need ${cost} Beans`,
+          };
+        }
+        set({
+          cafePlotTier: nextTier,
+          beans: state.beans - cost,
+        });
+        return {
+          ok: true,
+          cost,
+          plotTier: nextTier,
+          gridLabel: spec.label,
+          tableCount: spec.tableCount,
+        };
+      },
+
+      expandElevatorShaft: () => {
+        const state = get();
+        const res = expandElevatorShaftInEngine(state.hotel);
+        if (!res.ok) {
+          return {
+            ok: false,
+            cost: res.cost,
+            elevatorMaxFloor: state.hotel.elevatorMaxFloor,
+            reason: res.reason,
+          };
+        }
+        if (state.beans < res.cost) {
+          return {
+            ok: false,
+            cost: res.cost,
+            elevatorMaxFloor: state.hotel.elevatorMaxFloor,
+            reason: `Need ${res.cost} Beans`,
+          };
+        }
+        set({
+          hotel: res.hotel,
+          cafeStars: res.hotel.stars,
+          beans: state.beans - res.cost,
+        });
+        return {
+          ok: true,
+          cost: res.cost,
+          elevatorMaxFloor: res.elevatorMaxFloor,
+        };
+      },
+
+      upgradeHotelElevator: () => {
+        const state = get();
+        const res = upgradeElevatorInEngine(state.hotel);
+        if (!res.ok) {
+          return {
+            ok: false,
+            cost: res.cost,
+            elevatorTier: state.hotel.elevatorTier,
+            reason: res.reason,
+          };
+        }
+        if (state.beans < res.cost) {
+          return {
+            ok: false,
+            cost: res.cost,
+            elevatorTier: state.hotel.elevatorTier,
+            reason: `Need ${res.cost} Beans`,
+          };
+        }
+        set({
+          hotel: res.hotel,
+          cafeStars: res.hotel.stars,
+          beans: state.beans - res.cost,
+        });
+        return {
+          ok: true,
+          cost: res.cost,
+          elevatorTier: res.elevatorTier,
+        };
+      },
+
       hireHotelStaff: (staffId) => {
         const state = get();
         const res = hireHotelStaffInEngine(state.hotel, staffId);
@@ -1396,6 +2280,101 @@ export const useSteepStore = create<SteepStoreState>()(
         });
         return true;
       },
+
+      hireHotelStaffRole: (role) => {
+        const state = get();
+        const res = hireStaffRoleInEngine(state.hotel, role, Date.now());
+        if (state.beans < res.cost) {
+          return {
+            ok: false,
+            cost: res.cost,
+            reason: `Need ${res.cost} Beans`,
+          };
+        }
+        set({
+          hotel: res.hotel,
+          cafeStars: res.hotel.stars,
+          beans: state.beans - res.cost,
+        });
+        return { ok: true, cost: res.cost, member: res.member };
+      },
+
+      fireHotelStaffMember: (instanceId) => {
+        const state = get();
+        const res = fireStaffMemberInEngine(state.hotel, instanceId);
+        if (!res.ok) return { ok: false, reason: res.reason };
+        set({
+          hotel: res.hotel,
+          cafeStars: res.hotel.stars,
+        });
+        return { ok: true };
+      },
+
+      borrowHotelLoan: (amount) => {
+        const state = get();
+        const res = borrowHotelLoanInEngine(state.hotel, amount, state.beans);
+        if (!res.ok) {
+          return {
+            ok: false,
+            borrowed: 0,
+            newBalance: state.hotel.loanBalance,
+            reason: res.reason,
+          };
+        }
+        set({
+          hotel: res.hotel,
+          beans: state.beans + res.borrowed,
+        });
+        return {
+          ok: true,
+          borrowed: res.borrowed,
+          newBalance: res.newBalance,
+        };
+      },
+
+      repayHotelLoan: (amount) => {
+        const state = get();
+        const res = repayHotelLoanInEngine(state.hotel, amount, state.beans);
+        if (!res.ok) {
+          return {
+            ok: false,
+            repaid: 0,
+            newBalance: state.hotel.loanBalance,
+            reason: res.reason,
+          };
+        }
+        set({
+          hotel: res.hotel,
+          beans: Math.max(0, state.beans - res.repaid),
+        });
+        return {
+          ok: true,
+          repaid: res.repaid,
+          newBalance: res.newBalance,
+        };
+      },
+
+      certifyHotelStar: () => {
+        const state = get();
+        const res = certifyHotelStarInEngine(state.hotel, state.beans);
+        if (!res.ok) {
+          return {
+            ok: false,
+            newStars: state.hotel.certifiedStars,
+            reason: res.reason,
+          };
+        }
+        set({
+          hotel: res.hotel,
+          cafeStars: res.hotel.stars,
+        });
+        return { ok: true, newStars: res.newStars };
+      },
+
+      recordCafeOrderToHotel: (cafeBeans, reputationDelta) =>
+        set((state) => ({
+          hotel: recordHotelCafeSynergy(state.hotel, cafeBeans, reputationDelta),
+        })),
 
       fluffHotelRoom: (roomId, options) => {
         const state = get();
@@ -1410,6 +2389,33 @@ export const useSteepStore = create<SteepStoreState>()(
           beans: state.beans + beansEarned,
         });
         return { ok: true, beansEarned };
+      },
+
+      repairHotelRoom: (roomId) => {
+        const state = get();
+        const res = repairHotelRoomInEngine(
+          state.hotel,
+          roomId,
+          Date.now(),
+          state.beans
+        );
+        if (!res.ok) {
+          return {
+            ok: false,
+            cost: res.cost,
+            repairedDelta: 0,
+            reason: res.reason,
+          };
+        }
+        set({
+          hotel: res.hotel,
+          beans: Math.max(0, state.beans - res.cost),
+        });
+        return {
+          ok: true,
+          cost: res.cost,
+          repairedDelta: res.repairedDelta,
+        };
       },
 
       setHotelSpeed: (speed) =>
@@ -1496,6 +2502,9 @@ export const useSteepStore = create<SteepStoreState>()(
 
       markNoteRead: (noteId) => {
         const state = get();
+        const todayKey = getLocalDateKey(new Date());
+        const alreadyRewardedToday = state.readRewardDates[noteId] === todayKey;
+
         const nextNotes = state.studyNotes.map((n) =>
           n.id === noteId ? { ...n, readCount: n.readCount + 1 } : n
         );
@@ -1508,16 +2517,23 @@ export const useSteepStore = create<SteepStoreState>()(
             ? { ...state.cafeFlow, notesRead: state.cafeFlow.notesRead + 1 }
             : state.cafeFlow;
 
+        const beansAwarded = alreadyRewardedToday ? 0 : NOTE_READ_BEANS;
+        const calmDelta = alreadyRewardedToday ? 0 : NOTE_READ_CALM_BOOST;
+        const nextReadRewardDates = alreadyRewardedToday
+          ? state.readRewardDates
+          : { ...state.readRewardDates, [noteId]: todayKey };
+
         set({
           studyNotes: nextNotes,
           readNoteIds: nextReadIds,
+          readRewardDates: nextReadRewardDates,
           totalNotesRead: state.totalNotesRead + 1,
           cafeFlow: nextFlow,
-          calm: Math.min(100, state.calm + NOTE_READ_CALM_BOOST),
-          beans: state.beans + NOTE_READ_BEANS,
+          calm: Math.min(100, state.calm + calmDelta),
+          beans: state.beans + beansAwarded,
         });
 
-        return { beansAwarded: NOTE_READ_BEANS, calmDelta: NOTE_READ_CALM_BOOST };
+        return { beansAwarded, calmDelta, alreadyRewardedToday };
       },
 
       loadSampleNotes: () =>
@@ -1606,7 +2622,7 @@ export const useSteepStore = create<SteepStoreState>()(
           notesRead: state.totalNotesRead,
           sleepCheckInsCount: state.sleepCheckIns.length,
           bedtimeCurfewEnabled: state.sleepSettings.curfewEnabled,
-          decorPlacedCount: Object.keys(state.placedDecor).length,
+          decorPlacedCount: state.placedGridDecor.length,
           totalCupsServed: state.totalCupsServed,
           claimedMilestones: state.claimedMilestones,
           unlockedFloors: state.hotel.unlockedFloors,
@@ -1640,6 +2656,31 @@ export const useSteepStore = create<SteepStoreState>()(
         })),
 
       setLightingMode: (mode) => set({ lightingMode: mode }),
+
+      setDayCycleMode: (mode) =>
+        set(
+          mode === 'realtime'
+            ? {
+                dayCycleMode: 'realtime',
+                cycleHour: (() => {
+                  const now = new Date();
+                  return (
+                    now.getHours() +
+                    now.getMinutes() / 60 +
+                    now.getSeconds() / 3600
+                  );
+                })(),
+              }
+            : { dayCycleMode: 'auto' }
+        ),
+
+      setCycleHour: (hour) => {
+        if (!Number.isFinite(hour)) return;
+        const wrapped = ((hour % 24) + 24) % 24;
+        set((state) =>
+          state.cycleHour === wrapped ? state : { cycleHour: wrapped }
+        );
+      },
 
       toggleSound: () =>
         set((state) => {
@@ -1856,6 +2897,7 @@ export const useSteepStore = create<SteepStoreState>()(
       loadFinalsWeekDemo: () => {
         const now = new Date();
         const fresh = createFreshDataState();
+        const demoHotel = buildJudgeDemoData(now).hotel;
         const notes = SAMPLE_STUDY_NOTES.map((n) => ({
           ...n,
           tags: [...n.tags],
@@ -1869,6 +2911,9 @@ export const useSteepStore = create<SteepStoreState>()(
           studyNotes: notes,
           pinnedNoteId: notes[0]?.id ?? null,
           sleepCheckIns: SAMPLE_SLEEP_HISTORY.map((entry) => ({ ...entry })),
+          hotel: demoHotel,
+          cafeStars: demoHotel.stars,
+          kitchen: createInitialKitchenState(),
         });
         get().setCalendarSync(generateFinalsWeekDemoSchedule(now), 'demo');
       },
@@ -2199,6 +3244,517 @@ export const useSteepStore = create<SteepStoreState>()(
         return true;
       },
 
+      placeDecor: (anchorId, decorId) => {
+        const state = get();
+        if (!isDecorAllowedAtAnchor(decorId, anchorId)) return false;
+        set({
+          placedDecor: {
+            ...state.placedDecor,
+            [anchorId]: decorId,
+          },
+        });
+        return true;
+      },
+
+      removeDecor: (anchorId) =>
+        set((state) => {
+          const nextPlaced = { ...state.placedDecor };
+          delete nextPlaced[anchorId];
+          return { placedDecor: nextPlaced };
+        }),
+
+      // ─── v7 PDF Study Cards, Grid Decor & Clinical PGD Actions ───────
+      setPdfStudyCards: (cards) => set({ pdfStudyCards: [...cards] }),
+
+      setLastOrderQuizQuestion: (q) => set({ lastOrderQuizQuestion: q }),
+
+      placeDecorOnGrid: (decorId, col, row, rotation, rotationDeg) => {
+        const resolvedDeg = getDecorRotationDeg(rotation, rotationDeg);
+        const resolvedRot = degToGridRotation(resolvedDeg);
+        const entry: PlacedGridDecor = {
+          id: makeId('gdec'),
+          decorId,
+          col,
+          row,
+          rotation: resolvedRot,
+          rotationDeg: resolvedDeg,
+        };
+        set((state) => ({
+          placedGridDecor: [...state.placedGridDecor, entry],
+        }));
+        return entry;
+      },
+
+      placeGridDecor: (decorId, col, row, rotation, rotationDeg) => {
+        const state = get();
+        const check = canPlaceGridDecorDynamic(
+          decorId,
+          { col, row },
+          rotation,
+          state.placedGridDecor,
+          state.cafePlotTier,
+          rotationDeg
+        );
+        if (!check.ok) {
+          return { ok: false, reason: check.reason };
+        }
+        const entry = get().placeDecorOnGrid(
+          decorId,
+          col,
+          row,
+          rotation,
+          rotationDeg
+        );
+        return { ok: true, entry };
+      },
+
+      removeGridDecor: (id) =>
+        set((state) => ({
+          placedGridDecor: state.placedGridDecor.filter((d) => d.id !== id),
+        })),
+
+      clearGridDecor: () =>
+        set({
+          placedGridDecor: [],
+          placedDecor: {},
+        }),
+
+      addClinicalVital: (entry) => {
+        const created: ClinicalVitalLog =
+          'id' in entry && entry.id
+            ? { ...entry }
+            : { ...entry, id: makeId('vital') };
+        const alert = evaluateCriticalCareAlert(created);
+        const insightKind =
+          typeof created.systolic === 'number' ||
+          typeof created.diastolic === 'number'
+            ? 'bp'
+            : typeof created.glucoseMgDl === 'number'
+              ? 'glucose'
+              : 'weight';
+        const insight = getApothecaryCheckInInsight(insightKind);
+        set((state) => ({
+          clinicalVitals: [created, ...state.clinicalVitals],
+          beans: state.beans + CHECKIN_REWARD_BEANS,
+          calm: Math.max(0, Math.min(100, state.calm + VITAL_REWARD_CALM)),
+          activeCareAlert: alert ?? state.activeCareAlert,
+          lastHealthInsight: insight,
+        }));
+        return created;
+      },
+
+      removeClinicalVital: (id) =>
+        set((state) => ({
+          clinicalVitals: state.clinicalVitals.filter((v) => v.id !== id),
+        })),
+
+      toggleMedicationLog: (id) =>
+        set((state) => {
+          const target = state.medicationLogs.find((m) => m.id === id);
+          if (!target) return state;
+          const nextTaken = !target.taken;
+          const shouldReward =
+            nextTaken && !state.rewardedMedLogIds.includes(id);
+
+          return {
+            medicationLogs: state.medicationLogs.map((m) =>
+              m.id !== id
+                ? m
+                : {
+                    ...m,
+                    taken: nextTaken,
+                    takenAt: nextTaken ? new Date().toISOString() : undefined,
+                  }
+            ),
+            ...(shouldReward
+              ? {
+                  beans: state.beans + CHECKIN_REWARD_BEANS,
+                  calm: Math.max(0, Math.min(100, state.calm + MED_REWARD_CALM)),
+                  rewardedMedLogIds: [...state.rewardedMedLogIds, id],
+                  lastHealthInsight: getApothecaryCheckInInsight('medication'),
+                }
+              : {}),
+          };
+        }),
+
+      addMedicationSchedule: (entry) => {
+        const cleanName = entry.name.trim();
+        const cleanTime = entry.scheduledTime.trim();
+        if (!cleanName || !cleanTime) return null;
+        const created: MedicationLog = {
+          id: makeId('med'),
+          dateKey: entry.dateKey?.trim() || getLocalDateKey(),
+          name: cleanName,
+          ...(entry.dose?.trim() ? { dose: entry.dose.trim() } : {}),
+          scheduledTime: cleanTime,
+          taken: false,
+          ...(typeof entry.withFood === 'boolean'
+            ? { withFood: entry.withFood }
+            : {}),
+          ...(entry.safetyNote?.trim()
+            ? { safetyNote: entry.safetyNote.trim() }
+            : {}),
+        };
+        set((state) => ({
+          medicationLogs: [created, ...state.medicationLogs],
+        }));
+        return created;
+      },
+
+      setClinicalLanguage: (_lang) => {
+        void _lang;
+        set({ clinicalLanguage: 'en' });
+      },
+
+      toggleHealthTracker: (id) =>
+        set((state) => {
+          const current = state.enabledHealthTrackers;
+          if (current.includes(id)) {
+            if (current.length <= 1) return state;
+            return {
+              enabledHealthTrackers: current.filter((t) => t !== id),
+            };
+          }
+          return {
+            enabledHealthTrackers: [...current, id],
+          };
+        }),
+
+      addCycleCheckIn: (entry) => {
+        const created: CycleCheckIn = {
+          ...entry,
+          id: entry.id || makeId('cycle'),
+          ...(entry.symptomNote?.trim()
+            ? { symptomNote: entry.symptomNote.trim() }
+            : {}),
+        };
+        set((state) => ({
+          cycleCheckIns: [created, ...state.cycleCheckIns],
+          beans: state.beans + CHECKIN_REWARD_BEANS,
+          calm: Math.max(0, Math.min(100, state.calm + VITAL_REWARD_CALM)),
+          lastHealthInsight: getApothecaryCheckInInsight('cycle'),
+        }));
+        return created;
+      },
+
+      dismissCareAlert: () => set({ activeCareAlert: null }),
+
+      simulateCriticalBpDemo: () => {
+        const now = new Date();
+        return get().addClinicalVital({
+          timestamp: now.toISOString(),
+          dateKey: getLocalDateKey(now),
+          slot: 'am',
+          systolic: 186,
+          diastolic: 122,
+          pulse: 88,
+          source: 'demo',
+          note: 'Simulated critical BP demo reading',
+        });
+      },
+
+      loadJudgeDemoPreset: () => {
+        const now = new Date();
+        const demo = buildJudgeDemoData(now);
+        const state = get();
+        const nextOrders = reconcileOrders(
+          [],
+          demo.calendarEvents,
+          state.typeOverrides,
+          now
+        );
+        const firstCustomer = pickCustomer(nextOrders, now);
+        const snapshot = computeBurnoutSnapshot({
+          events: demo.calendarEvents,
+          breathingSessions: demo.breathingSessions,
+          gratitudeNotes: demo.gratitudeNotes,
+          totalCupsServed: state.totalCupsServed,
+          calibration: null,
+          now,
+        });
+        const target = computeCalmTarget(
+          snapshot.score,
+          countDeadlinesSoon(nextOrders, now)
+        );
+        const demoFlowBase = createInitialCafeFlowState(
+          'relax',
+          state.unlockedRecipeIds,
+          state.dayNumber
+        );
+        const demoFlowWithFirst = spawnGuestAtBottom(demoFlowBase, {
+          nowMs: now.getTime(),
+          linkedTaskEventId: firstCustomer ?? undefined,
+          preferredVisitorId: 'hedgehog',
+          preferredRecipeId: state.unlockedRecipeIds[0] ?? 'honey_chamomile',
+        });
+        const demoFlowWithSecond = spawnGuestAtBottom(demoFlowWithFirst, {
+          nowMs: now.getTime() + 100,
+          preferredVisitorId: 'fox',
+          preferredRecipeId: state.unlockedRecipeIds[1] ?? 'mint_breeze',
+        });
+        const seededDemoFlow: CafeFlowState = {
+          ...demoFlowWithSecond,
+          guests: demoFlowWithSecond.guests.map((g, idx) => ({
+            ...g,
+            phase: idx === 0 ? ('seated_ordered' as const) : ('walking_in' as const),
+            isScholarVip: idx === 0 ? true : g.isScholarVip,
+          })),
+        };
+        set({
+          hasStarted: true,
+          profile: demo.profile,
+          beans: demo.beans,
+          clinicalLanguage: 'en',
+          clinicalVitals: demo.clinicalVitals,
+          medicationLogs: demo.medicationLogs,
+          activeCareAlert: null,
+          lastHealthInsight: null,
+          sleepCheckIns: demo.sleepCheckIns,
+          sleepSettings: demo.sleepSettings,
+          breathingSessions: demo.breathingSessions,
+          gratitudeNotes: demo.gratitudeNotes,
+          calendarEvents: demo.calendarEvents,
+          calendarSource: 'demo',
+          lastSyncedAt: now.toISOString(),
+          taskOrders: nextOrders,
+          customerEventId: firstCustomer,
+          customerServed: false,
+          pdfStudyCards: demo.pdfStudyCards,
+          studyNotes: demo.studyNotes,
+          pinnedNoteId: demo.studyNotes[0]?.id ?? null,
+          quizStats: demo.quizStats,
+          placedDecor: {},
+          placedGridDecor: demo.placedGridDecor,
+          hotel: demo.hotel,
+          kitchen: ensureKitchenKettlesForWing(
+            createInitialKitchenState(),
+            demo.hotel.slotsPerFloor
+          ),
+          cafeFlow: seededDemoFlow,
+          cafeStars: demo.hotel.stars,
+          calm: Math.max(state.calm, target),
+          calmUpdatedMs: now.getTime(),
+          wearableReadings: generateSimulatedWearableWeek(
+            state.wearableProvider,
+            now,
+            'balanced'
+          ),
+          recoveryCheckIns: [
+            {
+              dateKey: getLocalDateKey(now),
+              updatedAt: now.toISOString(),
+              comfortLevel: 'steady',
+              milestones: DEFAULT_RECOVERY_MILESTONE_LABELS.map((label, idx) => ({
+                id: `m-${idx}`,
+                label,
+                done: idx < 2,
+              })),
+              difficultyNote:
+                'Afternoon fatigue after long study sessions; stairs still feel slightly tiring.',
+              difficultyTags: ['fatigue', 'sleep'],
+            },
+          ],
+        });
+      },
+
+      setWearableProvider: (provider) => {
+        const readings = generateSimulatedWearableWeek(
+          provider,
+          new Date(),
+          'balanced'
+        );
+        set({ wearableProvider: provider, wearableReadings: readings });
+      },
+
+      syncWearableSimulated: (preset = 'balanced') => {
+        const state = get();
+        const readings = generateSimulatedWearableWeek(
+          state.wearableProvider,
+          new Date(),
+          preset
+        );
+        set({ wearableReadings: readings });
+        return readings;
+      },
+
+      upsertTodayRecoveryCheckIn: (patch) => {
+        const state = get();
+        const todayKey = getLocalDateKey(new Date());
+        const nowIso = new Date().toISOString();
+        const existing = state.recoveryCheckIns.find(
+          (r) => r.dateKey === todayKey
+        );
+        const base: RecoveryCheckIn = existing ?? {
+          dateKey: todayKey,
+          updatedAt: nowIso,
+          comfortLevel: 'steady',
+          milestones: DEFAULT_RECOVERY_MILESTONE_LABELS.map((label, idx) => ({
+            id: `m-${idx}`,
+            label,
+            done: false,
+          })),
+          difficultyNote: '',
+          difficultyTags: [],
+        };
+        const updated: RecoveryCheckIn = {
+          ...base,
+          ...(patch.comfortLevel !== undefined
+            ? { comfortLevel: patch.comfortLevel }
+            : {}),
+          ...(patch.difficultyNote !== undefined
+            ? { difficultyNote: patch.difficultyNote }
+            : {}),
+          ...(patch.difficultyTags !== undefined
+            ? { difficultyTags: patch.difficultyTags }
+            : {}),
+          updatedAt: nowIso,
+        };
+        const others = state.recoveryCheckIns.filter(
+          (r) => r.dateKey !== todayKey
+        );
+        set({ recoveryCheckIns: [updated, ...others].slice(0, 30) });
+        return updated;
+      },
+
+      toggleRecoveryMilestone: (milestoneId) => {
+        const state = get();
+        const todayKey = getLocalDateKey(new Date());
+        const nowIso = new Date().toISOString();
+        const existing = state.recoveryCheckIns.find(
+          (r) => r.dateKey === todayKey
+        ) ?? {
+          dateKey: todayKey,
+          updatedAt: nowIso,
+          comfortLevel: 'steady' as RecoveryComfortLevel,
+          milestones: DEFAULT_RECOVERY_MILESTONE_LABELS.map((label, idx) => ({
+            id: `m-${idx}`,
+            label,
+            done: false,
+          })),
+          difficultyNote: '',
+          difficultyTags: [] as RecoveryDifficultyTag[],
+        };
+        let earnedBonus = false;
+        const milestones = existing.milestones.map((m) => {
+          if (m.id !== milestoneId) return m;
+          const nextDone = !m.done;
+          if (nextDone) earnedBonus = true;
+          return { ...m, done: nextDone };
+        });
+        const updated: RecoveryCheckIn = {
+          ...existing,
+          milestones,
+          updatedAt: nowIso,
+        };
+        const others = state.recoveryCheckIns.filter(
+          (r) => r.dateKey !== todayKey
+        );
+        set({
+          recoveryCheckIns: [updated, ...others].slice(0, 30),
+          beans: earnedBonus ? state.beans + 5 : state.beans,
+          calm: earnedBonus ? Math.min(100, state.calm + 3) : state.calm,
+        });
+      },
+
+      addCustomRecoveryMilestone: (label) => {
+        const trimmed = label.trim();
+        if (!trimmed) return;
+        const state = get();
+        const todayKey = getLocalDateKey(new Date());
+        const nowIso = new Date().toISOString();
+        const existing = state.recoveryCheckIns.find(
+          (r) => r.dateKey === todayKey
+        ) ?? {
+          dateKey: todayKey,
+          updatedAt: nowIso,
+          comfortLevel: 'steady' as RecoveryComfortLevel,
+          milestones: DEFAULT_RECOVERY_MILESTONE_LABELS.map((l, idx) => ({
+            id: `m-${idx}`,
+            label: l,
+            done: false,
+          })),
+          difficultyNote: '',
+          difficultyTags: [] as RecoveryDifficultyTag[],
+        };
+        const updated: RecoveryCheckIn = {
+          ...existing,
+          milestones: [
+            ...existing.milestones,
+            {
+              id: `custom-${Date.now()}`,
+              label: trimmed,
+              done: false,
+              isCustom: true,
+            },
+          ],
+          updatedAt: nowIso,
+        };
+        const others = state.recoveryCheckIns.filter(
+          (r) => r.dateKey !== todayKey
+        );
+        set({ recoveryCheckIns: [updated, ...others].slice(0, 30) });
+      },
+
+      setRecoveryDifficulty: (note, tags) => {
+        get().upsertTodayRecoveryCheckIn({
+          difficultyNote: note,
+          difficultyTags: tags,
+        });
+      },
+
+      pushNotification: (item) => {
+        const state = get();
+        if (state.notifications.some((n) => n.id === item.id)) {
+          return false;
+        }
+        set({
+          notifications: [item, ...state.notifications].slice(0, 40),
+        });
+        dispatchBrowserNotification(item, state.notificationPrefs);
+        return true;
+      },
+
+      markNotificationRead: (id) => {
+        set((state) => ({
+          notifications: state.notifications.map((n) =>
+            n.id === id ? { ...n, read: true } : n
+          ),
+        }));
+      },
+
+      clearReadNotifications: () => {
+        set((state) => ({
+          notifications: state.notifications.filter((n) => !n.read),
+        }));
+      },
+
+      snoozeMedicationReminder: (notifId, minutes = 15) => {
+        const until = Date.now() + Math.max(1, minutes) * 60_000;
+        set((state) => ({
+          notifications: state.notifications.map((n) =>
+            n.id === notifId ? { ...n, snoozedUntil: until, read: true } : n
+          ),
+        }));
+      },
+
+      updateNotificationPrefs: (patch) => {
+        set((state) => ({
+          notificationPrefs: { ...state.notificationPrefs, ...patch },
+        }));
+      },
+
+      setGeminiApiKey: (key) => {
+        set({ geminiApiKey: key.trim() });
+      },
+
+      attachModuleFileToSchedule: (eventId, moduleId) => {
+        set((state) => ({
+          taskOrders: state.taskOrders.map((o) =>
+            o.eventId === eventId ? { ...o, moduleId } : o
+          ),
+        }));
+      },
+
       resetFresh: () => {
         applyAmbienceAudio('off', false);
         set(createFreshDataState());
@@ -2218,6 +3774,14 @@ export const useSteepStore = create<SteepStoreState>()(
             unlockedRecipeIds: s.unlockedRecipeIds,
             ownedDecorIds: s.ownedDecorIds,
             placedDecor: s.placedDecor,
+            placedGridDecor: s.placedGridDecor,
+            pdfStudyCards: s.pdfStudyCards,
+            clinicalVitals: s.clinicalVitals,
+            medicationLogs: s.medicationLogs,
+            clinicalLanguage: 'en',
+            enabledHealthTrackers: s.enabledHealthTrackers,
+            cycleCheckIns: s.cycleCheckIns,
+            rewardedMedLogIds: s.rewardedMedLogIds,
             visitorHearts: s.visitorHearts,
             checkIns: s.checkIns,
             gratitudeNotes: s.gratitudeNotes,
@@ -2233,10 +3797,12 @@ export const useSteepStore = create<SteepStoreState>()(
             relaxShiftsCompleted: s.relaxShiftsCompleted,
             dayNumber: s.dayNumber,
             hotel: s.hotel,
+            cafePlotTier: s.cafePlotTier,
             dailyPlan: s.dailyPlan,
             pinnedNoteId: s.pinnedNoteId,
             bestShiftBeans: s.bestShiftBeans,
             lightingMode: s.lightingMode,
+            dayCycleMode: s.dayCycleMode,
             calendarEvents: s.calendarEvents,
             calendarSource: s.calendarSource,
             lastSyncedAt: s.lastSyncedAt,
@@ -2257,12 +3823,7 @@ export const useSteepStore = create<SteepStoreState>()(
             ? parsed.unlockedRecipeIds.filter((x: unknown) => typeof x === 'string')
             : getUnlockedRecipesForLevel(level).map((r) => r.id);
 
-          const hearts: Record<VisitorId, number> = {
-            hedgehog: Number(parsed.visitorHearts?.hedgehog) || 0,
-            fox: Number(parsed.visitorHearts?.fox) || 0,
-            rabbit: Number(parsed.visitorHearts?.rabbit) || 0,
-            bear: Number(parsed.visitorHearts?.bear) || 0,
-          };
+          const hearts = mergeVisitorHearts(parsed.visitorHearts);
 
           const legacyLeaves = Number.isFinite(Number(parsed.teaLeaves))
             ? Math.max(0, Number(parsed.teaLeaves))
@@ -2297,6 +3858,32 @@ export const useSteepStore = create<SteepStoreState>()(
               parsed.placedDecor && typeof parsed.placedDecor === 'object'
                 ? parsed.placedDecor
                 : {},
+            placedGridDecor: Array.isArray(parsed.placedGridDecor)
+              ? parsed.placedGridDecor
+              : [],
+            pdfStudyCards: Array.isArray(parsed.pdfStudyCards)
+              ? parsed.pdfStudyCards
+              : [],
+            clinicalVitals: Array.isArray(parsed.clinicalVitals)
+              ? parsed.clinicalVitals
+              : [],
+            medicationLogs: Array.isArray(parsed.medicationLogs)
+              ? parsed.medicationLogs
+              : [],
+            clinicalLanguage: 'en',
+            enabledHealthTrackers: sanitizeEnabledHealthTrackers(
+              parsed.enabledHealthTrackers
+            ),
+            cycleCheckIns: Array.isArray(parsed.cycleCheckIns)
+              ? parsed.cycleCheckIns
+              : [],
+            activeCareAlert: null,
+            rewardedMedLogIds: Array.isArray(parsed.rewardedMedLogIds)
+              ? parsed.rewardedMedLogIds.filter(
+                  (id: unknown): id is string => typeof id === 'string'
+                )
+              : [],
+            lastHealthInsight: null,
             visitorHearts: hearts,
             checkIns: Array.isArray(parsed.checkIns) ? parsed.checkIns : [],
             gratitudeNotes: Array.isArray(parsed.gratitudeNotes)
@@ -2331,6 +3918,11 @@ export const useSteepStore = create<SteepStoreState>()(
             ),
             dayNumber: Math.max(1, Number(parsed.dayNumber) || 1),
             hotel: importedHotel,
+            cafePlotTier:
+              typeof parsed.cafePlotTier === 'number' &&
+              Number.isFinite(parsed.cafePlotTier)
+                ? Math.max(0, Math.floor(parsed.cafePlotTier))
+                : 0,
             dailyPlan:
               parsed.dailyPlan && typeof parsed.dailyPlan === 'object'
                 ? parsed.dailyPlan
@@ -2339,6 +3931,9 @@ export const useSteepStore = create<SteepStoreState>()(
               typeof parsed.pinnedNoteId === 'string' ? parsed.pinnedNoteId : null,
             bestShiftBeans: Math.max(0, Number(parsed.bestShiftBeans) || 0),
             lightingMode: normalizeLightingMode(parsed.lightingMode),
+            dayCycleMode: normalizeDayCycleMode(
+              parsed.dayCycleMode ?? current.dayCycleMode
+            ),
             calendarEvents: Array.isArray(parsed.calendarEvents)
               ? parsed.calendarEvents
               : [],
@@ -2370,8 +3965,95 @@ export const useSteepStore = create<SteepStoreState>()(
       name: STEEP_STORAGE_KEY,
       version: STORE_VERSION,
       storage: createJSONStorage(() => safeStorage),
+      partialize: (state) => {
+        const { cycleHour: _cycleHour, ...persisted } = state;
+        void _cycleHour;
+        return persisted as SteepStoreState;
+      },
       migrate: (persisted) =>
         migrateSteepState(persisted) as unknown as SteepStoreState,
+      merge: (persisted, current) => {
+        if (!persisted || typeof persisted !== 'object') return current;
+        const p = persisted as Partial<SteepStoreState> & {
+          quizSchemaVersion?: number;
+        };
+        const mergedHotel = migrateHotelState(p.hotel ?? current.hotel);
+        const rawMergedKitchen =
+          p.kitchen &&
+          typeof p.kitchen === 'object' &&
+          Array.isArray(p.kitchen.kettles)
+            ? p.kitchen
+            : createInitialKitchenState();
+        const mergedKitchen = ensureKitchenKettlesForWing(
+          rawMergedKitchen,
+          mergedHotel.slotsPerFloor
+        );
+        const needsQuizSanitize = (p.quizSchemaVersion ?? 0) < 2;
+        const mergedModuleQuestions = needsQuizSanitize
+          ? sanitizeModuleQuestionsMap(p.moduleQuestions)
+          : p.moduleQuestions ?? current.moduleQuestions;
+        return {
+          ...current,
+          ...p,
+          hotel: mergedHotel,
+          kitchen: mergedKitchen,
+          cafePlotTier:
+            typeof p.cafePlotTier === 'number' &&
+            Number.isFinite(p.cafePlotTier)
+              ? Math.max(0, Math.floor(p.cafePlotTier))
+              : current.cafePlotTier,
+          cafeStars: mergedHotel.stars,
+          dayCycleMode: normalizeDayCycleMode(
+            p.dayCycleMode ?? current.dayCycleMode
+          ),
+          cycleHour: current.cycleHour,
+          readRewardDates:
+            p.readRewardDates && typeof p.readRewardDates === 'object'
+              ? p.readRewardDates
+              : {},
+          clinicalLanguage: 'en',
+          enabledHealthTrackers: sanitizeEnabledHealthTrackers(
+            p.enabledHealthTrackers
+          ),
+          cycleCheckIns: Array.isArray(p.cycleCheckIns) ? p.cycleCheckIns : [],
+          activeCareAlert: sanitizeCareAlert(p.activeCareAlert),
+          rewardedMedLogIds: Array.isArray(p.rewardedMedLogIds)
+            ? p.rewardedMedLogIds.filter(
+                (id): id is string => typeof id === 'string'
+              )
+            : [],
+          lastHealthInsight:
+            typeof p.lastHealthInsight === 'string'
+              ? p.lastHealthInsight
+              : null,
+          moduleQuestions: mergedModuleQuestions,
+          quizSchemaVersion: 2,
+          wearableProvider:
+            p.wearableProvider === 'apple_health' ||
+            p.wearableProvider === 'health_connect' ||
+            p.wearableProvider === 'garmin'
+              ? p.wearableProvider
+              : current.wearableProvider,
+          wearableReadings:
+            Array.isArray(p.wearableReadings) && p.wearableReadings.length > 0
+              ? p.wearableReadings
+              : current.wearableReadings,
+          recoveryCheckIns: Array.isArray(p.recoveryCheckIns)
+            ? p.recoveryCheckIns
+            : current.recoveryCheckIns,
+          notifications: Array.isArray(p.notifications)
+            ? p.notifications
+            : current.notifications,
+          notificationPrefs:
+            p.notificationPrefs && typeof p.notificationPrefs === 'object'
+              ? { ...DEFAULT_NOTIFICATION_PREFS, ...p.notificationPrefs }
+              : current.notificationPrefs,
+          geminiApiKey:
+            typeof p.geminiApiKey === 'string'
+              ? p.geminiApiKey
+              : current.geminiApiKey,
+        };
+      },
     }
   )
 );

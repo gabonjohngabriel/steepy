@@ -71,6 +71,60 @@ describe('quizClient', () => {
     expect(fallback.every((q) => q.id.startsWith('pdf-HTML_CSS-'))).toBe(true);
   });
 
+  it('falls back to direct Gemini API key when /api/quiz fails', async () => {
+    const directPayload = {
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: JSON.stringify({
+                  questions: [
+                    {
+                      format: 'multiple_choice',
+                      prompt: 'What does CSS stand for?',
+                      answer: 'Cascading Style Sheets',
+                      choices: [
+                        'Cascading Style Sheets',
+                        'Computer Style Syntax',
+                        'Central Sheet Store',
+                        'Color Script System',
+                      ],
+                      sourceExcerpt:
+                        'CSS refers to cascading style sheets used to style web documents.',
+                      sourcePage: 1,
+                    },
+                  ],
+                }),
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('Not found', { status: 404 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(directPayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await buildModuleQuestions(
+      'HTML_CSS',
+      SAMPLE_PAGES,
+      5,
+      'AIzaFakeLocalTestKey'
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(res).toHaveLength(1);
+    expect(res[0].answer).toBe('Cascading Style Sheets');
+  });
+
   it('falls back on timeout', async () => {
     vi.useFakeTimers();
 

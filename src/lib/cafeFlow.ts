@@ -18,7 +18,7 @@ export const FULL_REWARD_CUTOFF_PATIENT = 120;
 
 export const WALK_IN_DURATION_SEC = 2.6;
 export const WALK_OUT_DURATION_SEC = 2.6;
-export const SIP_DELIGHT_SEC = 1.8;
+export const SIP_DELIGHT_SEC = 4.5;
 
 export const SPAWN_INITIAL_DELAY_SEC = 0.5;
 export const SPAWN_CADENCE_MIN_SEC = 4.0;
@@ -31,6 +31,8 @@ export type OrderQuizResult = 'correct' | 'wrong' | 'skipped';
 
 export type CafeFlowGuest = ActiveGuestOrder & {
   orderQuizResult?: OrderQuizResult;
+  isScholarVip?: boolean;
+  scholarQuizBonusClaimed?: boolean;
 };
 
 export interface CafeFlowState {
@@ -56,6 +58,16 @@ export interface CafeFlowState {
 export interface StepShiftOptions {
   paused: boolean;
   nowMs?: number;
+  /** Optional list of table indices with unbussed dirty mugs to skip when seating new guests. */
+  dirtyTableIndices?: readonly number[];
+  /** Maximum simultaneous café tables available for seating (defaults to 3). */
+  maxTables?: number;
+  /**
+   * When true, guests arriving from 'walking_in' transition directly to 'seated_ordered'
+   * so visual Overcooked!-style tickets appear immediately without modal freeze.
+   * Defaults to false to preserve existing 'seated_unordered' behavior.
+   */
+  autoOrderOnSeat?: boolean;
 }
 
 export interface SpawnGuestOptions {
@@ -63,6 +75,10 @@ export interface SpawnGuestOptions {
   linkedTaskEventId?: string;
   preferredVisitorId?: VisitorId;
   preferredRecipeId?: string;
+  /** Optional list of table indices with unbussed dirty mugs to skip when assigning a seat. */
+  dirtyTableIndices?: readonly number[];
+  /** Maximum simultaneous café tables available for seating (defaults to 3). */
+  maxTables?: number;
 }
 
 export type GuestRewardTier = 'full' | 'late' | 'timeout';
@@ -93,7 +109,12 @@ export interface ServeGuestOutcome {
 }
 
 export function getPatienceTier(visitorId: VisitorId): PatienceTier {
-  if (visitorId === 'rabbit' || visitorId === 'bear') {
+  if (
+    visitorId === 'rabbit' ||
+    visitorId === 'bear' ||
+    visitorId === 'capybara' ||
+    visitorId === 'tarsier'
+  ) {
     return 'patient';
   }
   return 'regular';
@@ -116,16 +137,28 @@ export function getPatienceConfig(tier: PatienceTier): {
 }
 
 /**
- * Returns the first unoccupied cafe table index (0, 1, or 2), or null if all 3 are busy.
+ * Returns the first unoccupied (and non-dirty, when provided) cafe table index (0..maxTables-1),
+ * or null if all tables are busy or awaiting bussing.
  */
 export function pickEmptyTable(
-  guests: readonly ActiveGuestOrder[]
-): 0 | 1 | 2 | null {
+  guests: readonly ActiveGuestOrder[],
+  dirtyTableIndices?: readonly number[],
+  maxTables = 3
+): number | null {
+  const safeMax = Math.max(
+    1,
+    Math.floor(Number.isFinite(maxTables) ? maxTables : 3)
+  );
   const occupied = new Set<number>();
   for (const guest of guests) {
     occupied.add(guest.tableIndex);
   }
-  for (const idx of TABLE_INDICES) {
+  if (dirtyTableIndices) {
+    for (const idx of dirtyTableIndices) {
+      occupied.add(idx);
+    }
+  }
+  for (let idx = 0; idx < safeMax; idx += 1) {
     if (!occupied.has(idx)) {
       return idx;
     }
@@ -207,19 +240,25 @@ function chooseVisitorId(
 
 /**
  * Spawns a woodland guest at the bottom courtyard entrance heading to an empty table.
- * Returns the original state unchanged if all 3 tables are currently occupied.
+ * Returns the original state unchanged if all tables are currently occupied.
  */
 export function spawnGuestAtBottom(
   state: CafeFlowState,
   options: SpawnGuestOptions = {}
 ): CafeFlowState {
-  const tableIndex = pickEmptyTable(state.guests);
+  const maxTables = options.maxTables ?? 3;
+  const tableIndex = pickEmptyTable(
+    state.guests,
+    options.dirtyTableIndices,
+    maxTables
+  );
   if (tableIndex === null) {
     return state;
   }
 
   const nextCounter = state.spawnCounter + 1;
   const seed = state.dayNumber * 17 + nextCounter * 7 + tableIndex;
+  const isScholarVip = nextCounter % 3 === 0;
 
   const visitorId = chooseVisitorId(
     state.guests,
@@ -237,7 +276,7 @@ export function spawnGuestAtBottom(
 
   const storyLine = visitor.stories[seed % visitor.stories.length];
 
-  const guest: ActiveGuestOrder = {
+  const guest: CafeFlowGuest = {
     id: `guest-d${state.dayNumber}-s${nextCounter}-${visitorId}`,
     visitorId,
     visitorName: visitor.name,
@@ -253,6 +292,9 @@ export function spawnGuestAtBottom(
     beansAwarded: 0,
     linkedTaskEventId: options.linkedTaskEventId,
     spawnedAtMs: options.nowMs,
+    ...(isScholarVip
+      ? { isScholarVip: true, scholarQuizBonusClaimed: false }
+      : {}),
   };
 
   const cadenceSpan = SPAWN_CADENCE_MAX_SEC - SPAWN_CADENCE_MIN_SEC;
@@ -341,9 +383,33 @@ export function computeGuestBeans(
 }
 
 /**
+ * Marks a Scholar VIP guest's optional 2× bonus quiz as claimed.
+ */
+export function markGuestScholarQuizClaimed(
+  state: CafeFlowState,
+  guestId: string
+): CafeFlowState {
+  const idx = state.guests.findIndex((g) => g.id === guestId);
+  if (idx === -1) return state;
+  const guest = state.guests[idx];
+  if (guest.scholarQuizBonusClaimed) return state;
+
+  const nextGuests = [...state.guests];
+  nextGuests[idx] = {
+    ...guest,
+    scholarQuizBonusClaimed: true,
+  };
+
+  return {
+    ...state,
+    guests: nextGuests,
+  };
+}
+
+/**
  * Advances the pure café shift simulation by deltaSec.
  * - When paused (reading notes, breathing, quiz), timers and guests do NOT advance.
- * - Guests arrive in 'seated_unordered' (patience timer stays at 0 until order is taken!).
+ * - Guests arrive in 'seated_unordered' by default (or 'seated_ordered' when `autoOrderOnSeat` is true).
  * - Once 'seated_ordered', patience ticks down in 'review' mode (never in 'relax' mode).
  */
 export function stepShiftSimulation(
@@ -364,7 +430,7 @@ export function stepShiftSimulation(
   const nextShiftElapsedSec = state.shiftElapsedSec + deltaSec;
   let walkOuts = state.walkOuts;
 
-  const updatedGuests: ActiveGuestOrder[] = [];
+  const updatedGuests: CafeFlowGuest[] = [];
 
   for (const guest of state.guests) {
     if (guest.phase === 'walking_in') {
@@ -372,7 +438,7 @@ export function stepShiftSimulation(
       if (nextPhaseElapsed >= WALK_IN_DURATION_SEC) {
         updatedGuests.push({
           ...guest,
-          phase: 'seated_unordered',
+          phase: options.autoOrderOnSeat ? 'seated_ordered' : 'seated_unordered',
           phaseElapsedSec: 0,
           elapsedSec: 0,
         });
@@ -456,10 +522,19 @@ export function stepShiftSimulation(
       nextState.shiftElapsedSec <
         state.shiftDurationSec - REVIEW_NO_SPAWN_TAIL_SEC);
 
-  if (canSpawn && pickEmptyTable(nextState.guests) !== null) {
+  const maxTables = options.maxTables ?? 3;
+  if (
+    canSpawn &&
+    pickEmptyTable(nextState.guests, options.dirtyTableIndices, maxTables) !==
+      null
+  ) {
     const remainingSpawn = nextState.nextSpawnInSec - deltaSec;
     if (remainingSpawn <= 0) {
-      nextState = spawnGuestAtBottom(nextState, { nowMs: options.nowMs });
+      nextState = spawnGuestAtBottom(nextState, {
+        nowMs: options.nowMs,
+        dirtyTableIndices: options.dirtyTableIndices,
+        maxTables,
+      });
     } else {
       nextState = {
         ...nextState,
@@ -511,7 +586,8 @@ export function prepareCupForGuest(
 export function deliverCupToGuest(
   state: CafeFlowState,
   guestId: string,
-  outcome: PreparedCupOutcome
+  outcome: PreparedCupOutcome,
+  options?: { rng?: () => number }
 ): DeliverCupOutcome {
   const idx = state.guests.findIndex((g) => g.id === guestId);
   if (idx === -1) {
@@ -539,9 +615,9 @@ export function deliverCupToGuest(
   nextGuests[idx] = updatedGuest;
 
   const nextCupsServed = state.cupsServed + 1;
-  // Delighted guests with Cozy Perfect (or every 2nd served guest) love staying upstairs in Steepy Hotel
-  const wantsHotelStay =
-    outcome.brewResult.quality === 'cozy_perfect' || nextCupsServed % 2 === 0;
+  // 50% of delighted café guests choose to head over to Steepy Hotel's Front Desk
+  const rng = options?.rng ?? Math.random;
+  const wantsHotelStay = rng() < 0.5;
 
   const nextState: CafeFlowState = {
     ...state,
@@ -566,13 +642,14 @@ export function deliverCupToGuest(
 export function serveGuestInFlow(
   state: CafeFlowState,
   guestId: string,
-  brewResult: BrewResult
+  brewResult: BrewResult,
+  options?: { rng?: () => number }
 ): ServeGuestOutcome {
   const prepared = prepareCupForGuest(state, guestId, brewResult);
   if (!prepared) {
     return { state, beansAwarded: 0, rewardTier: 'timeout', wantsHotelStay: false };
   }
-  return deliverCupToGuest(state, guestId, prepared);
+  return deliverCupToGuest(state, guestId, prepared, options);
 }
 
 /**

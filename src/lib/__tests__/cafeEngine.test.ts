@@ -8,10 +8,21 @@ import {
 } from '../cafeEngine';
 import { DRINK_RECIPES, getRecipeById } from '../recipes';
 
+const EMPTY_HEARTS = {
+  hedgehog: 0,
+  fox: 0,
+  rabbit: 0,
+  bear: 0,
+  capybara: 0,
+  calico_cat: 0,
+  shiba: 0,
+  tarsier: 0,
+};
+
 describe('cafeEngine & recipes', () => {
-  it('defines 10 unlockable recipes across Cafe Levels 1..5 and 4 woodland visitors with patience tiers', () => {
+  it('defines 10 unlockable recipes across Cafe Levels 1..5 and 8 woodland visitors with patience tiers', () => {
     expect(DRINK_RECIPES.length).toBe(10);
-    expect(WOODLAND_VISITORS.length).toBe(4);
+    expect(WOODLAND_VISITORS.length).toBe(8);
     expect(DRINK_RECIPES.some((r) => r.unlockLevel === 1)).toBe(true);
     expect(DRINK_RECIPES.some((r) => r.unlockLevel === 5)).toBe(true);
 
@@ -19,13 +30,52 @@ describe('cafeEngine & recipes', () => {
     expect(getVisitorInfo('fox').patienceTier).toBe('regular');
     expect(getVisitorInfo('rabbit').patienceTier).toBe('patient');
     expect(getVisitorInfo('bear').patienceTier).toBe('patient');
+
+    const capybara = getVisitorInfo('capybara');
+    expect(capybara.name).toBe('Bibo the Capybara');
+    expect(capybara.species).toBe('Capybara');
+    expect(capybara.modelFile).toBe('visitor_capybara.glb');
+    expect(capybara.accentHex).toBe('#8E9E6E');
+    expect(capybara.patienceTier).toBe('patient');
+    expect(capybara.favoriteBase).toBe('matcha');
+    expect(capybara.stories.length).toBe(4);
+    expect(capybara.delightQuotes.length).toBe(3);
+
+    const calico = getVisitorInfo('calico_cat');
+    expect(calico.name).toBe('Mochi the Calico Cat');
+    expect(calico.species).toBe('Calico Cat');
+    expect(calico.modelFile).toBe('visitor_calico_cat.glb');
+    expect(calico.accentHex).toBe('#D88C51');
+    expect(calico.patienceTier).toBe('regular');
+    expect(calico.favoriteBase).toBe('hojicha');
+    expect(calico.stories.length).toBe(4);
+    expect(calico.delightQuotes.length).toBe(3);
+
+    const shiba = getVisitorInfo('shiba');
+    expect(shiba.name).toBe('Toby the Shiba');
+    expect(shiba.species).toBe('Shiba Inu');
+    expect(shiba.modelFile).toBe('visitor_shiba.glb');
+    expect(shiba.accentHex).toBe('#CF6A4E');
+    expect(shiba.patienceTier).toBe('regular');
+    expect(shiba.favoriteBase).toBe('espresso');
+    expect(shiba.stories.length).toBe(4);
+    expect(shiba.delightQuotes.length).toBe(3);
+
+    const tarsier = getVisitorInfo('tarsier');
+    expect(tarsier.name).toBe('Tala the Tarsier');
+    expect(tarsier.species).toBe('Philippine Tarsier');
+    expect(tarsier.modelFile).toBe('visitor_tarsier.glb');
+    expect(tarsier.accentHex).toBe('#9C836B');
+    expect(tarsier.patienceTier).toBe('patient');
+    expect(tarsier.favoriteBase).toBe('ginger');
+    expect(tarsier.stories.length).toBe(4);
+    expect(tarsier.delightQuotes.length).toBe(3);
   });
 
   it('generates 3 orders on Day 1 and 4 orders on Day 2+ using only unlocked recipes', () => {
     const unlocked = ['chamomile-honey', 'matcha-oat', 'iced-hibiscus'];
-    const hearts = { hedgehog: 0, fox: 0, rabbit: 0, bear: 0 };
 
-    const day1 = generateShiftOrders(1, unlocked, hearts);
+    const day1 = generateShiftOrders(1, unlocked, EMPTY_HEARTS);
     expect(day1.length).toBe(3);
     for (const order of day1) {
       expect(unlocked).toContain(order.recipeId);
@@ -33,7 +83,7 @@ describe('cafeEngine & recipes', () => {
       expect([0, 1, 2, -1]).toContain(order.tableIndex);
     }
 
-    const day2 = generateShiftOrders(2, unlocked, hearts);
+    const day2 = generateShiftOrders(2, unlocked, EMPTY_HEARTS);
     expect(day2.length).toBe(4);
     expect(day2.map((o) => o.tableIndex)).toEqual([0, 1, 2, -1]);
   });
@@ -42,7 +92,7 @@ describe('cafeEngine & recipes', () => {
     const [order] = generateShiftOrders(
       1,
       ['chamomile-honey'],
-      { hedgehog: 0, fox: 0, rabbit: 0, bear: 0 }
+      EMPTY_HEARTS
     );
     const recipe = getRecipeById(order.recipeId)!;
     const midSweetSpot = (recipe.sweetSpotRange[0] + recipe.sweetSpotRange[1]) / 2;

@@ -1,6 +1,16 @@
 import type { BrewResult, VisitorId } from './wellness';
 
-export type QuizFormat = 'multiple_choice' | 'fill_blank' | 'identification';
+export type QuizFormat =
+  | 'multiple_choice'
+  | 'identification'
+  | 'fill_blank'
+  | 'matching';
+
+export interface MatchingPair {
+  id: string;
+  term: string;
+  definition: string;
+}
 
 export interface StudyQaCard {
   id: string;
@@ -8,6 +18,7 @@ export interface StudyQaCard {
   prompt: string;
   answer: string;
   choices?: string[];
+  matchingPairs?: MatchingPair[];
 }
 
 export interface NoteQuizQuestion {
@@ -16,10 +27,20 @@ export interface NoteQuizQuestion {
   prompt: string;
   answer: string;
   choices?: string[];
+  matchingPairs?: MatchingPair[];
   sourceTitle: string;
   sourceExcerpt: string;
   sourceKind: 'note' | 'schedule' | 'pdf';
   sourcePage?: number;
+}
+
+export interface PdfStudyCard {
+  id: string;
+  term: string;
+  summary: string;
+  sourceTitle: string;
+  sourcePage?: number;
+  linkedQuestionId?: string;
 }
 
 export type DailySleepHoursBucket = '<5h' | '5-6h' | '7-8h' | '8h+';

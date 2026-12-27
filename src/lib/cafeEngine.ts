@@ -94,6 +94,90 @@ export const WOODLAND_VISITORS: readonly VisitorProfileInfo[] = [
       'You always know how to make a weary bear feel right at home.',
     ],
   },
+  {
+    id: 'capybara',
+    name: 'Bibo the Capybara',
+    species: 'Capybara',
+    modelFile: 'visitor_capybara.glb',
+    accentHex: '#8E9E6E',
+    patienceTier: 'patient',
+    bio: 'A mellow neighborhood gardener who reminds everyone to breathe slowly and soak up quiet afternoons.',
+    favoriteBase: 'matcha',
+    stories: [
+      'I spent the morning watching rainwater drip off the fern leaves. Something gentle and green sounds lovely.',
+      'No big rush today — I just wanted to sit near the porch chimes and give my shoulders a break.',
+      'Friends say I am the calmest one in the forest, though even I love a warm mug to recharge.',
+      'Took the scenic trail by the pond instead of hurrying straight home. Mind if I linger with a quiet cup?',
+    ],
+    delightQuotes: [
+      'Ahh… silky, calm, and completely unhurried. Just like a warm afternoon soak.',
+      'Every sip feels like a slow exhale. Thank you for brewing with such peace.',
+      'The courtyard feels twice as cozy with this mug in my paws.',
+    ],
+  },
+  {
+    id: 'calico_cat',
+    name: 'Mochi the Calico Cat',
+    species: 'Calico Cat',
+    modelFile: 'visitor_calico_cat.glb',
+    accentHex: '#D88C51',
+    patienceTier: 'regular',
+    bio: 'A thoughtful stationery maker who loves curling up in patches of sunlight with roasted tea.',
+    favoriteBase: 'hojicha',
+    stories: [
+      'Spent all afternoon sketching stickers and my wrists are feeling stiff. Could I grab something toasty?',
+      'Finally organized my desk drawer instead of letting clutter pile up! A cozy little treat feels earned.',
+      'The breeze smells like pine and toast today — it made me crave a warm roasted cup right away.',
+      'Taking a screen break before my eyes start twitching. Got a sunny corner table open for a bit?',
+    ],
+    delightQuotes: [
+      'Ooh, nutty and cozy! That hit the exact spot I was hoping for.',
+      'This cup practically purrs with warmth. You really made my afternoon.',
+      'Perfectly balanced — I am saving a little corner of my sketchbook for this recipe!',
+    ],
+  },
+  {
+    id: 'shiba',
+    name: 'Toby the Shiba',
+    species: 'Shiba Inu',
+    modelFile: 'visitor_shiba.glb',
+    accentHex: '#CF6A4E',
+    patienceTier: 'regular',
+    bio: 'An earnest neighborhood courier learning to slow his pace between brisk morning walks.',
+    favoriteBase: 'espresso',
+    stories: [
+      'Dropped off six parcels before noon and my legs are buzzing. Something crisp to help me focus?',
+      'Caught myself jogging for no reason again, so I detoured here to practice sitting still for ten minutes.',
+      'A kind neighbor thanked me for my smile today — trying to pass that warm energy forward!',
+      'Afternoon clouds rolled in right as I finished my route. Ready for a cozy little reset cup.',
+    ],
+    delightQuotes: [
+      'Bright, smooth, and super steady! Ready to tackle the rest of the day calmly.',
+      'Now that is the kind of energy boost without the frantic jitters. Thanks a bunch!',
+      'Best pit stop in the whole woodland neighborhood, paws down!',
+    ],
+  },
+  {
+    id: 'tarsier',
+    name: 'Tala the Tarsier',
+    species: 'Philippine Tarsier',
+    modelFile: 'visitor_tarsier.glb',
+    accentHex: '#9C836B',
+    patienceTier: 'patient',
+    bio: 'A soft-spoken Filipino nocturnal scholar who relies on warm salabat and gentle pauses during late-night review.',
+    favoriteBase: 'ginger',
+    stories: [
+      'Doing a late-night review of my notes under the lamp — something like warm salabat would keep my throat cozy.',
+      'My eyes get wide staring at flashcards after sunset, so I am pausing here for a steady breath and warm tea.',
+      'Back home we always brew ginger when the evening air turns cool. Mind making a comforting cup for my study break?',
+      'I reminded myself that rest helps memory stick better than cramming past midnight. A quiet sip will help me wind down.',
+    ],
+    delightQuotes: [
+      'Salamat! Warm, soothing, and just like fresh salabat on a quiet rainy night.',
+      'My mind feels clear and unhurried again — ready to pace my review gently.',
+      'You brought a little piece of home into this cozy woodland courtyard.',
+    ],
+  },
 ] as const;
 
 export function getVisitorInfo(id: VisitorId): VisitorProfileInfo {
@@ -124,11 +208,10 @@ export function generateShiftOrders(
   const validUnlocked = unlockedRecipeIds.filter((id) => Boolean(getRecipeById(id)));
   const recipePool = validUnlocked.length > 0 ? validUnlocked : fallbackPool;
 
-  const heartSum =
-    (visitorHearts.hedgehog ?? 0) +
-    (visitorHearts.fox ?? 0) +
-    (visitorHearts.rabbit ?? 0) +
-    (visitorHearts.bear ?? 0);
+  const heartSum = WOODLAND_VISITORS.reduce(
+    (sum, visitor) => sum + (visitorHearts[visitor.id] ?? 0),
+    0
+  );
 
   const seed = safeDay * 13 + Math.floor(heartSum * 3);
   const orderCount = safeDay === 1 ? 3 : 4;

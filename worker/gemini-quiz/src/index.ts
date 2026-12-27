@@ -4,6 +4,18 @@ export interface Env {
   GEMINI_MODEL?: string;
 }
 
+type WorkerQuizFormat =
+  | 'multiple_choice'
+  | 'identification'
+  | 'fill_blank'
+  | 'matching';
+
+interface WorkerMatchingPair {
+  id: string;
+  term: string;
+  definition: string;
+}
+
 interface QuizRequestBody {
   moduleName?: unknown;
   text?: unknown;
@@ -11,19 +23,22 @@ interface QuizRequestBody {
 }
 
 interface GeminiQuestionItem {
+  format?: unknown;
   prompt?: unknown;
   answer?: unknown;
   choices?: unknown;
+  matchingPairs?: unknown;
   sourceExcerpt?: unknown;
   sourcePage?: unknown;
 }
 
 export interface WorkerQuizQuestion {
   id: string;
-  format: 'multiple_choice';
+  format: WorkerQuizFormat;
   prompt: string;
   answer: string;
-  choices: string[];
+  choices?: string[];
+  matchingPairs?: WorkerMatchingPair[];
   sourceTitle: string;
   sourceExcerpt: string;
   sourceKind: 'pdf';
@@ -34,6 +49,13 @@ const DEFAULT_MODEL = 'gemini-2.5-flash';
 const MAX_TEXT_LENGTH = 30_000;
 const MIN_COUNT = 1;
 const MAX_COUNT = 15;
+
+const VALID_FORMATS = new Set<WorkerQuizFormat>([
+  'multiple_choice',
+  'identification',
+  'fill_blank',
+  'matching',
+]);
 
 function parseAllowedOrigins(raw: string | undefined): string[] {
   if (!raw) return [];
@@ -77,6 +99,36 @@ function slugify(value: string): string {
   );
 }
 
+function parseMatchingPairs(raw: unknown): WorkerMatchingPair[] | null {
+  if (!Array.isArray(raw) || raw.length !== 3) return null;
+  const pairs: WorkerMatchingPair[] = [];
+  const seenTerms = new Set<string>();
+  const seenDefs = new Set<string>();
+
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i] as Record<string, unknown> | null | undefined;
+    if (!item || typeof item !== 'object') return null;
+
+    const term = typeof item.term === 'string' ? item.term.trim() : '';
+    const definition =
+      typeof item.definition === 'string' ? item.definition.trim() : '';
+    const id =
+      typeof item.id === 'string' && item.id.trim()
+        ? item.id.trim()
+        : `pair-${i}`;
+
+    if (!term || !definition) return null;
+    const tKey = term.toLowerCase();
+    const dKey = definition.toLowerCase();
+    if (seenTerms.has(tKey) || seenDefs.has(dKey)) return null;
+    seenTerms.add(tKey);
+    seenDefs.add(dKey);
+    pairs.push({ id, term, definition });
+  }
+
+  return pairs;
+}
+
 function mapGeminiQuestions(
   rawItems: unknown[],
   moduleName: string
@@ -92,23 +144,14 @@ function mapGeminiQuestions(
     const answer = typeof item.answer === 'string' ? item.answer.trim() : '';
     const sourceExcerpt =
       typeof item.sourceExcerpt === 'string' ? item.sourceExcerpt.trim() : '';
-    const rawChoices = Array.isArray(item.choices)
-      ? item.choices
-          .filter((c): c is string => typeof c === 'string')
-          .map((c) => c.trim())
-          .filter(Boolean)
-      : [];
 
-    const uniqueChoices = Array.from(new Set(rawChoices));
-    if (
-      !prompt ||
-      !answer ||
-      !sourceExcerpt ||
-      uniqueChoices.length !== 4 ||
-      !uniqueChoices.includes(answer)
-    ) {
-      continue;
-    }
+    if (!prompt || !sourceExcerpt) continue;
+
+    const format: WorkerQuizFormat =
+      typeof item.format === 'string' &&
+      VALID_FORMATS.has(item.format as WorkerQuizFormat)
+        ? (item.format as WorkerQuizFormat)
+        : 'multiple_choice';
 
     const pageNum =
       typeof item.sourcePage === 'number' &&
@@ -117,12 +160,70 @@ function mapGeminiQuestions(
         ? item.sourcePage
         : undefined;
 
+    if (format === 'multiple_choice') {
+      const rawChoices = Array.isArray(item.choices)
+        ? item.choices
+            .filter((c): c is string => typeof c === 'string')
+            .map((c) => c.trim())
+            .filter(Boolean)
+        : [];
+      const uniqueChoices = Array.from(new Set(rawChoices));
+      if (
+        !answer ||
+        uniqueChoices.length !== 4 ||
+        !uniqueChoices.includes(answer)
+      ) {
+        continue;
+      }
+
+      out.push({
+        id: `ai-${slug}-${out.length}`,
+        format: 'multiple_choice',
+        prompt,
+        answer,
+        choices: uniqueChoices,
+        sourceTitle: moduleName,
+        sourceExcerpt,
+        sourceKind: 'pdf',
+        ...(pageNum !== undefined ? { sourcePage: pageNum } : {}),
+      });
+      continue;
+    }
+
+    if (format === 'matching') {
+      const pairs = parseMatchingPairs(item.matchingPairs);
+      if (!pairs) continue;
+      const canonicalAnswer = JSON.stringify(
+        Object.fromEntries(pairs.map((p) => [p.term, p.definition]))
+      );
+
+      out.push({
+        id: `ai-${slug}-${out.length}`,
+        format: 'matching',
+        prompt,
+        answer: canonicalAnswer,
+        matchingPairs: pairs,
+        sourceTitle: moduleName,
+        sourceExcerpt,
+        sourceKind: 'pdf',
+        ...(pageNum !== undefined ? { sourcePage: pageNum } : {}),
+      });
+      continue;
+    }
+
+    if (!answer) continue;
+
+    if (format === 'fill_blank') {
+      if (!prompt.includes('_____')) continue;
+      const escaped = answer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp(`\\b${escaped}\\b`, 'i').test(prompt)) continue;
+    }
+
     out.push({
       id: `ai-${slug}-${out.length}`,
-      format: 'multiple_choice',
+      format,
       prompt,
       answer,
-      choices: uniqueChoices,
       sourceTitle: moduleName,
       sourceExcerpt,
       sourceKind: 'pdf',
@@ -187,9 +288,13 @@ export default {
     )}:generateContent`;
 
     const instruction = [
-      `Generate ${count} grounded multiple-choice study questions from the provided study module "${moduleName}".`,
-      'Every question MUST be strictly based on the provided text.',
-      'Each question must have exactly 4 distinct choices, one of which matches `answer` verbatim.',
+      `Generate ${count} grounded study questions from the provided study module "${moduleName}".`,
+      'Every question MUST be strictly based on the provided text. Ignore university headers, page numbers, handout banners, and raw code snippets.',
+      'Use a balanced mix of formats (~35% "multiple_choice", ~25% "identification", ~25% "fill_blank", ~15% "matching").',
+      'For "multiple_choice": provide exactly 4 distinct choices, one of which matches `answer` verbatim.',
+      'For "identification": use prompt "Identify the concept: <clean definition>" with `answer` set to the concise term.',
+      'For "fill_blank": replace the key term with "_____" and NEVER leave the answer word verbatim elsewhere in `prompt`.',
+      'For "matching": set `prompt` to "Match each concept to its description.", provide `matchingPairs` with exactly 3 distinct { id, term, definition } pairs, and set `answer` to the JSON object mapping each term to its definition.',
       'Include a short verbatim `sourceExcerpt` from the text and optional `sourcePage` if page markers like [Page N] appear.',
     ].join(' ');
 
@@ -218,16 +323,37 @@ export default {
                   items: {
                     type: 'OBJECT',
                     properties: {
+                      format: {
+                        type: 'STRING',
+                        enum: [
+                          'multiple_choice',
+                          'identification',
+                          'fill_blank',
+                          'matching',
+                        ],
+                      },
                       prompt: { type: 'STRING' },
                       answer: { type: 'STRING' },
                       choices: {
                         type: 'ARRAY',
                         items: { type: 'STRING' },
                       },
+                      matchingPairs: {
+                        type: 'ARRAY',
+                        items: {
+                          type: 'OBJECT',
+                          properties: {
+                            id: { type: 'STRING' },
+                            term: { type: 'STRING' },
+                            definition: { type: 'STRING' },
+                          },
+                          required: ['id', 'term', 'definition'],
+                        },
+                      },
                       sourceExcerpt: { type: 'STRING' },
                       sourcePage: { type: 'INTEGER' },
                     },
-                    required: ['prompt', 'answer', 'choices', 'sourceExcerpt'],
+                    required: ['format', 'prompt', 'answer', 'sourceExcerpt'],
                   },
                 },
               },

@@ -162,4 +162,138 @@ describe('noteQuizEngine (strict user-grounded study & schedule quizzes)', () =>
     expect(picked?.id).toBe('pdf-mod-1-0');
     expect(picked?.sourceKind).toBe('pdf');
   });
+
+  it('grades matching questions from JSON object or term=def|term=def mappings', () => {
+    const matchingQ = {
+      format: 'matching' as const,
+      matchingPairs: [
+        {
+          id: 'p1',
+          term: 'Encapsulation',
+          definition: 'bundling data and methods into one unit.',
+        },
+        {
+          id: 'p2',
+          term: 'Inheritance',
+          definition: 'acquiring properties from a parent class.',
+        },
+        {
+          id: 'p3',
+          term: 'Polymorphism',
+          definition: 'one method performing different actions.',
+        },
+      ],
+      answer: JSON.stringify({
+        Encapsulation: 'bundling data and methods into one unit.',
+        Inheritance: 'acquiring properties from a parent class.',
+        Polymorphism: 'one method performing different actions.',
+      }),
+    };
+
+    // Exact JSON match (forgiving case/punctuation)
+    expect(
+      checkQuizAnswer(
+        matchingQ,
+        JSON.stringify({
+          encapsulation: 'Bundling data and methods into one unit',
+          Inheritance: 'acquiring properties from a parent class.',
+          POLYMORPHISM: 'one method performing different actions!',
+        })
+      )
+    ).toBe(true);
+
+    // Pipe-delimited format
+    expect(
+      checkQuizAnswer(
+        matchingQ,
+        'Encapsulation=bundling data and methods into one unit.|Inheritance=acquiring properties from a parent class.|Polymorphism=one method performing different actions.'
+      )
+    ).toBe(true);
+
+    // Swapped pair must fail
+    expect(
+      checkQuizAnswer(
+        matchingQ,
+        JSON.stringify({
+          Encapsulation: 'acquiring properties from a parent class.',
+          Inheritance: 'bundling data and methods into one unit.',
+          Polymorphism: 'one method performing different actions.',
+        })
+      )
+    ).toBe(false);
+
+    // Incomplete mapping must fail
+    expect(
+      checkQuizAnswer(
+        matchingQ,
+        'Encapsulation=bundling data and methods into one unit.|Inheritance=acquiring properties from a parent class.'
+      )
+    ).toBe(false);
+
+    // Invalid payload must fail
+    expect(checkQuizAnswer(matchingQ, 'not a mapping')).toBe(false);
+    expect(checkQuizAnswer(matchingQ, '')).toBe(false);
+  });
+
+  it('supports multiple_choice index/letter grading and small typo tolerance for identification', () => {
+    const mcQ = {
+      format: 'multiple_choice' as const,
+      answer: 'BFS',
+      choices: ['DFS', 'BFS', 'Dijkstra', 'A*'],
+    };
+    expect(checkQuizAnswer(mcQ, '2')).toBe(true);
+    expect(checkQuizAnswer(mcQ, 'b')).toBe(true);
+    expect(checkQuizAnswer(mcQ, '1')).toBe(false);
+
+    const idQ = {
+      format: 'identification' as const,
+      answer: 'Polymorphism',
+    };
+    expect(checkQuizAnswer(idQ, 'polymorphsm')).toBe(true);
+    expect(checkQuizAnswer(idQ, 'Encapsulation')).toBe(false);
+  });
+
+  it('avoids repeating the exact same format twice in a row in pickRandomQuizQuestion when other formats exist', () => {
+    const moduleQuestions = [
+      {
+        id: 'q-mc-1',
+        format: 'multiple_choice' as const,
+        prompt: 'MC 1?',
+        answer: 'A',
+        choices: ['A', 'B', 'C', 'D'],
+        sourceTitle: 'Mod',
+        sourceExcerpt: 'E1',
+        sourceKind: 'pdf' as const,
+      },
+      {
+        id: 'q-mc-2',
+        format: 'multiple_choice' as const,
+        prompt: 'MC 2?',
+        answer: 'A',
+        choices: ['A', 'B', 'C', 'D'],
+        sourceTitle: 'Mod',
+        sourceExcerpt: 'E2',
+        sourceKind: 'pdf' as const,
+      },
+      {
+        id: 'q-id-1',
+        format: 'identification' as const,
+        prompt: 'ID 1?',
+        answer: 'Term',
+        sourceTitle: 'Mod',
+        sourceExcerpt: 'E3',
+        sourceKind: 'pdf' as const,
+      },
+    ];
+
+    const picked = pickRandomQuizQuestion(
+      [],
+      [],
+      () => 0,
+      ['q-mc-1'],
+      moduleQuestions
+    );
+    expect(picked?.id).toBe('q-id-1');
+    expect(picked?.format).toBe('identification');
+  });
 });

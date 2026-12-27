@@ -1,13 +1,18 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Plus, Sparkles, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, HeartPulse, Sparkles } from 'lucide-react';
+import { DEFAULT_RECOVERY_MILESTONE_LABELS } from '../../lib/clinicalEngine';
 import { playTapSound } from '../../lib/sound';
-import { TASK_TYPE_LABEL, friendlyDue } from '../../lib/taskOrders';
 import { useSteepStore } from '../../store/useSteepStore';
 import type { TaskOrder } from '../../types/brew';
+import type {
+  MedicationLog,
+  RecoveryComfortLevel,
+  RecoveryDifficultyTag,
+} from '../../types/clinical';
 import type { DailySleepHoursBucket } from '../../types/quiz';
 import type { SleepQuality, StudyNote } from '../../types/wellness';
-import { BeanIcon, CalmLeafIcon, NotesBookIcon, SleepMoonIcon } from './CafeIcons';
+import { BeanIcon, SleepMoonIcon } from './CafeIcons';
 import { AcDialogueBox } from './UiPrimitives';
 
 export interface MorningRitualPayload {
@@ -16,6 +21,14 @@ export interface MorningRitualPayload {
   focusTaskIds: string[];
   customFocusItems: string[];
   justRestToday: boolean;
+  morningVital?: { systolic?: number; diastolic?: number } | null;
+  takenMedIds?: string[];
+  recoveryCheckIn?: {
+    comfortLevel: RecoveryComfortLevel;
+    doneMilestoneIndices: number[];
+    difficultyNote: string;
+    difficultyTags: RecoveryDifficultyTag[];
+  };
 }
 
 export interface MorningRitualModalProps {
@@ -24,6 +37,7 @@ export interface MorningRitualModalProps {
   openScheduleTasks: readonly TaskOrder[];
   studyNotes: readonly StudyNote[];
   estimatedHotelBonus: { rested: number; okay: number; tired: number };
+  todayMorningMeds?: readonly MedicationLog[];
   onComplete: (payload: MorningRitualPayload) => void;
 }
 
@@ -76,88 +90,118 @@ function OwlPortrait() {
   );
 }
 
+const RECOVERY_DIFFICULTY_TAGS: readonly {
+  id: RecoveryDifficultyTag;
+  label: string;
+}[] = [
+  { id: 'fatigue', label: 'Fatigue' },
+  { id: 'sleep', label: 'Sleep' },
+  { id: 'brain_fog', label: 'Brain fog' },
+  { id: 'mobility', label: 'Mobility' },
+  { id: 'stress', label: 'Stress' },
+  { id: 'pain', label: 'Pain' },
+];
+
 export function MorningRitualModal({
   open,
   playerName,
-  openScheduleTasks,
-  studyNotes,
+  openScheduleTasks: _openScheduleTasks,
+  studyNotes: _studyNotes,
   estimatedHotelBonus,
+  todayMorningMeds = [],
   onComplete,
 }: MorningRitualModalProps) {
   const soundEnabled = useSteepStore((s) => s.soundEnabled);
   const [step, setStep] = useState<1 | 2>(1);
   const [hoursBucket, setHoursBucket] = useState<DailySleepHoursBucket>('7-8h');
   const [quality, setQuality] = useState<SleepQuality>('rested');
-  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
-  const [customItems, setCustomItems] = useState<string[]>([]);
-  const [customInput, setCustomInput] = useState('');
   const [justRestToday, setJustRestToday] = useState(false);
+  const [healthExpanded, setHealthExpanded] = useState(false);
+  const [amSystolic, setAmSystolic] = useState('');
+  const [amDiastolic, setAmDiastolic] = useState('');
+  const [takenMedIds, setTakenMedIds] = useState<string[]>([]);
+  const [doneMilestoneIndices, setDoneMilestoneIndices] = useState<number[]>([]);
+  const [difficultyNote, setDifficultyNote] = useState('');
+  const [difficultyTags, setDifficultyTags] = useState<RecoveryDifficultyTag[]>([]);
 
   useEffect(() => {
     if (!open) return;
     setStep(1);
     setHoursBucket('7-8h');
     setQuality('rested');
-    setSelectedTaskIds([]);
-    setCustomItems([]);
-    setCustomInput('');
     setJustRestToday(false);
+    setHealthExpanded(false);
+    setAmSystolic('');
+    setAmDiastolic('');
+    setTakenMedIds([]);
+    setDoneMilestoneIndices([]);
+    setDifficultyNote('');
+    setDifficultyTags([]);
   }, [open]);
 
   const isLowSleep =
     hoursBucket === '<5h' || hoursBucket === '5-6h' || quality === 'tired';
-  const maxFocusCap = isLowSleep ? 2 : 3;
-  const totalSelected = selectedTaskIds.length + customItems.length;
   const hotelBonusPreview = estimatedHotelBonus[quality];
 
-  const toggleTask = (eventId: string) => {
+  const toggleMilestoneIdx = (idx: number) => {
     playTapSound(soundEnabled);
-    setJustRestToday(false);
-    setSelectedTaskIds((prev) => {
-      if (prev.includes(eventId)) {
-        return prev.filter((id) => id !== eventId);
-      }
-      if (prev.length + customItems.length >= maxFocusCap) {
-        return prev;
-      }
-      return [...prev, eventId];
-    });
+    setDoneMilestoneIndices((prev) =>
+      prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
+    );
   };
 
-  const handleAddCustom = () => {
-    const trimmed = customInput.trim();
-    if (!trimmed || totalSelected >= maxFocusCap) return;
+  const toggleDiffTag = (tag: RecoveryDifficultyTag) => {
     playTapSound(soundEnabled);
-    setJustRestToday(false);
-    setCustomItems((prev) => [...prev, trimmed]);
-    setCustomInput('');
+    setDifficultyTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
   };
 
-  const handleRemoveCustom = (idx: number) => {
+  const handleToggleMorningMed = (medId: string) => {
     playTapSound(soundEnabled);
-    setCustomItems((prev) => prev.filter((_, i) => i !== idx));
-  };
-
-  const handleToggleJustRest = () => {
-    playTapSound(soundEnabled);
-    setJustRestToday((prev) => {
-      const next = !prev;
-      if (next) {
-        setSelectedTaskIds([]);
-        setCustomItems([]);
-      }
-      return next;
-    });
+    setTakenMedIds((prev) =>
+      prev.includes(medId)
+        ? prev.filter((id) => id !== medId)
+        : [...prev, medId]
+    );
   };
 
   const handleFinish = () => {
     playTapSound(soundEnabled);
+    const parsedSys = amSystolic.trim() ? Number(amSystolic) : undefined;
+    const parsedDia = amDiastolic.trim() ? Number(amDiastolic) : undefined;
+    const hasValidSys =
+      parsedSys !== undefined && Number.isFinite(parsedSys) && parsedSys > 0;
+    const hasValidDia =
+      parsedDia !== undefined && Number.isFinite(parsedDia) && parsedDia > 0;
+    const morningVital =
+      hasValidSys || hasValidDia
+        ? {
+            ...(hasValidSys ? { systolic: parsedSys } : {}),
+            ...(hasValidDia ? { diastolic: parsedDia } : {}),
+          }
+        : null;
+    const comfortLevel: RecoveryComfortLevel =
+      quality === 'rested'
+        ? 'rested'
+        : quality === 'tired'
+          ? 'low_energy'
+          : 'steady';
+
     onComplete({
       sleepHoursBucket: hoursBucket,
       sleepQuality: quality,
-      focusTaskIds: justRestToday ? [] : selectedTaskIds,
-      customFocusItems: justRestToday ? [] : customItems,
+      focusTaskIds: [],
+      customFocusItems: [],
       justRestToday,
+      ...(morningVital ? { morningVital } : {}),
+      ...(takenMedIds.length > 0 ? { takenMedIds } : {}),
+      recoveryCheckIn: {
+        comfortLevel,
+        doneMilestoneIndices,
+        difficultyNote,
+        difficultyTags,
+      },
     });
   };
 
@@ -166,7 +210,14 @@ export function MorningRitualModal({
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 sm:p-6">
+        <motion.div
+          key="morning-ritual-root"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 sm:p-6"
+        >
           <motion.div
             aria-hidden="true"
             initial={{ opacity: 0 }}
@@ -302,6 +353,110 @@ export function MorningRitualModal({
                     </span>
                   )}
                 </div>
+
+                {/* Lightweight Optional Morning Health Check (+15 Beans) */}
+                <div className="mt-3 rounded-2xl border-2 border-[#4A3525]/25 bg-[#F4FBF5] px-3.5 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapSound(soundEnabled);
+                      setHealthExpanded((prev) => !prev);
+                    }}
+                    aria-expanded={healthExpanded}
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 text-left text-xs font-extrabold text-[#245130]"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <HeartPulse className="h-3.5 w-3.5 shrink-0 text-[#3F8A52]" />
+                      <span>Optional Morning Health Check (+15 Beans)</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#4A7A56]">
+                      <span>{healthExpanded ? 'Hide' : 'Quick Log'}</span>
+                      {healthExpanded ? (
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      )}
+                    </span>
+                  </button>
+
+                  {healthExpanded && (
+                    <div className="mt-2.5 space-y-2.5 border-t border-[#4A3525]/15 pt-2.5">
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="text-[11px] font-extrabold text-[#4A3525]">
+                          AM Systolic (mm Hg)
+                          <input
+                            type="number"
+                            min={60}
+                            max={260}
+                            value={amSystolic}
+                            onChange={(e) => setAmSystolic(e.target.value)}
+                            placeholder="122"
+                            className="mt-1 w-full rounded-xl border-2 border-[#4A3525]/30 bg-[#FFFDF7] px-2.5 py-1.5 text-xs font-bold text-[#4A3525] placeholder:text-[#7D6452]/60 focus:border-[#4A3525] focus:outline-none"
+                          />
+                        </label>
+                        <label className="text-[11px] font-extrabold text-[#4A3525]">
+                          AM Diastolic (mm Hg)
+                          <input
+                            type="number"
+                            min={30}
+                            max={160}
+                            value={amDiastolic}
+                            onChange={(e) => setAmDiastolic(e.target.value)}
+                            placeholder="78"
+                            className="mt-1 w-full rounded-xl border-2 border-[#4A3525]/30 bg-[#FFFDF7] px-2.5 py-1.5 text-xs font-bold text-[#4A3525] placeholder:text-[#7D6452]/60 focus:border-[#4A3525] focus:outline-none"
+                          />
+                        </label>
+                      </div>
+
+                      {todayMorningMeds.length > 0 && (
+                        <div>
+                          <p className="text-[10.5px] font-extrabold tracking-wide text-[#4A3525] uppercase">
+                            Morning Medications
+                          </p>
+                          <div className="mt-1.5 space-y-1">
+                            {todayMorningMeds.map((med) => {
+                              const checked = takenMedIds.includes(med.id);
+                              return (
+                                <button
+                                  key={med.id}
+                                  type="button"
+                                  onClick={() => handleToggleMorningMed(med.id)}
+                                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#4A3525]/25 bg-[#FFFDF7] px-2.5 py-1.5 text-left text-xs font-bold text-[#4A3525] hover:border-[#4A3525]/50"
+                                >
+                                  <span className="inline-flex items-center gap-2">
+                                    <span
+                                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 ${
+                                        checked
+                                          ? 'border-[#4A3525] bg-[#6FB07B] text-[#FFFBF0]'
+                                          : 'border-[#4A3525]/45 bg-[#FFFBF0]'
+                                      }`}
+                                    >
+                                      {checked && (
+                                        <Check className="h-2.5 w-2.5 stroke-[3]" />
+                                      )}
+                                    </span>
+                                    <span>
+                                      {med.name}
+                                      {med.dose ? ` (${med.dose})` : ''}
+                                    </span>
+                                  </span>
+                                  <span className="text-[10px] font-bold text-[#7D6452] tabular-nums">
+                                    {med.scheduledTime}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      <p className="text-[10.5px] font-semibold text-[#4A7A56]">
+                        100% optional — logs honestly with zero penalty, earning
+                        +15 Beans &amp; +6 Calm per reading.
+                      </p>
+                    </div>
+                  )}
+                </div>
               </AcDialogueBox>
             ) : (
               <AcDialogueBox
@@ -333,142 +488,84 @@ export function MorningRitualModal({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-display text-lg font-bold text-[#4A3525]">
-                    What should we gently focus on today?
+                    Morning Recovery Check-In
                   </p>
-                  <span className="rounded-full border-2 border-[#4A3525]/30 bg-[#FFF1B8] px-2.5 py-0.5 text-[11px] font-extrabold text-[#4A3525] tabular-nums">
-                    {justRestToday
-                      ? 'Rest Day'
-                      : `${totalSelected} / ${maxFocusCap} max`}
+                  <span className="rounded-full border-2 border-[#4A3525]/30 bg-[#E8F6EA] px-2.5 py-0.5 text-[11px] font-extrabold text-[#245130]">
+                    Syncs to Health Hub
                   </span>
                 </div>
 
-                {/* Just Rest Today option */}
-                <button
-                  type="button"
-                  onClick={handleToggleJustRest}
-                  className={`mt-3 flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border-2 border-[#4A3525] px-3.5 py-2.5 text-left text-xs font-extrabold transition ${
-                    justRestToday
-                      ? 'bg-[#D5EEDB] text-[#285433] shadow-[0_3px_0_#4A3525]'
-                      : 'bg-[#FFFDF7] text-[#4A3525] hover:bg-[#EAF4EC]'
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <CalmLeafIcon size={18} />
-                    <span>Just Rest Today (Burnout Recovery)</span>
-                  </span>
-                  {justRestToday && <Check className="h-4 w-4 shrink-0" />}
-                </button>
+                <p className="mt-1 text-xs font-semibold text-[#7D6452]">
+                  Mark any small milestones you&apos;re aiming for or have done,
+                  and note what still feels difficult today.
+                </p>
 
-                {/* Schedule tasks picker */}
-                {openScheduleTasks.length > 0 && (
-                  <div className="mt-3 max-h-40 space-y-1.5 overflow-y-auto pr-1">
-                    {openScheduleTasks.slice(0, 6).map((task) => {
-                      const picked = selectedTaskIds.includes(task.eventId);
-                      const capReached =
-                        !picked && totalSelected >= maxFocusCap;
-                      return (
-                        <button
-                          key={task.eventId}
-                          type="button"
-                          disabled={capReached}
-                          onClick={() => toggleTask(task.eventId)}
-                          className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 text-left text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
-                            picked
-                              ? 'border-[#4A3525] bg-[#FFF1B8] text-[#4A3525]'
-                              : 'border-[#4A3525]/25 bg-[#FFFDF7] text-[#4A3525] hover:border-[#4A3525]'
+                {/* Small Milestones */}
+                <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
+                  {DEFAULT_RECOVERY_MILESTONE_LABELS.map((label, idx) => {
+                    const checked = doneMilestoneIndices.includes(idx);
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => toggleMilestoneIdx(idx)}
+                        className={`flex cursor-pointer items-center gap-2 rounded-xl border-2 px-3 py-2 text-left text-xs font-bold transition-colors ${
+                          checked
+                            ? 'border-[#6FB07B] bg-[#E8F6EA] text-[#245130]'
+                            : 'border-[#4A3525]/25 bg-[#FFFDF7] text-[#4A3525] hover:border-[#4A3525]'
+                        }`}
+                      >
+                        <span
+                          className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border-2 ${
+                            checked
+                              ? 'border-[#2E7D46] bg-[#6FB07B] text-white'
+                              : 'border-[#4A3525]/45 bg-[#FFFBF0]'
                           }`}
                         >
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate font-extrabold">
-                              {task.title}
-                            </p>
-                            <p className="text-[11px] font-semibold text-[#7D6452]">
-                              {TASK_TYPE_LABEL[task.type]} ·{' '}
-                              {friendlyDue(task.due, new Date())}
-                            </p>
-                          </div>
-                          <span
-                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-[#4A3525] ${
-                              picked ? 'bg-[#6FB07B] text-[#FFFBF0]' : 'bg-[#FFFBF0]'
-                            }`}
-                          >
-                            {picked && <Check className="h-3 w-3 stroke-[3]" />}
-                          </span>
+                          {checked && <Check className="h-3 w-3 stroke-[3]" />}
+                        </span>
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* What still feels difficult */}
+                <div className="mt-3">
+                  <p className="text-[10.5px] font-black tracking-wide text-[#7D6452] uppercase">
+                    What still feels difficult today?
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {RECOVERY_DIFFICULTY_TAGS.map((tag) => {
+                      const active = difficultyTags.includes(tag.id);
+                      return (
+                        <button
+                          key={tag.id}
+                          type="button"
+                          onClick={() => toggleDiffTag(tag.id)}
+                          className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+                            active
+                              ? 'border-[#4A3525] bg-[#FBE4D8] text-[#7D3A22]'
+                              : 'border-[#4A3525]/25 bg-[#FFFDF7] text-[#7D6452]'
+                          }`}
+                        >
+                          {tag.label}
                         </button>
                       );
                     })}
                   </div>
-                )}
-
-                {/* Quick inline custom task input */}
-                <div className="mt-3 flex gap-2">
-                  <input
-                    type="text"
-                    value={customInput}
-                    disabled={totalSelected >= maxFocusCap}
-                    onChange={(e) => setCustomInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAddCustom();
-                      }
-                    }}
-                    placeholder={
-                      totalSelected >= maxFocusCap
-                        ? `Gentle cap of ${maxFocusCap} reached`
-                        : 'Add a small custom goal for today...'
-                    }
-                    className="flex-1 rounded-full border-2 border-[#4A3525]/40 bg-[#FFFDF7] px-3.5 py-1.5 text-xs font-bold text-[#4A3525] placeholder:text-[#7D6452]/70 focus:border-[#4A3525] focus:outline-none disabled:opacity-55"
+                  <textarea
+                    rows={2}
+                    value={difficultyNote}
+                    onChange={(e) => setDifficultyNote(e.target.value)}
+                    placeholder="Optional note (e.g., low energy in the morning, stiff joints, anxious about tomorrow's quiz)..."
+                    className="mt-2 w-full resize-none rounded-2xl border-2 border-[#4A3525]/30 bg-[#FFFDF7] px-3 py-2 text-xs font-semibold text-[#4A3525] placeholder:text-[#7D6452]/65 focus:border-[#4A3525] focus:outline-none"
                   />
-                  <button
-                    type="button"
-                    disabled={
-                      !customInput.trim() || totalSelected >= maxFocusCap
-                    }
-                    onClick={handleAddCustom}
-                    className="ac-pill-btn inline-flex cursor-pointer items-center gap-1 bg-[#FFF1B8] px-3.5 py-1.5 text-xs font-bold text-[#4A3525] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>Add</span>
-                  </button>
                 </div>
-
-                {/* Custom item chips */}
-                {customItems.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {customItems.map((item, idx) => (
-                      <span
-                        key={`${item}-${idx}`}
-                        className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#4A3525] bg-[#FFF1B8] px-2.5 py-0.5 text-xs font-extrabold text-[#4A3525]"
-                      >
-                        <span>{item}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveCustom(idx)}
-                          aria-label={`Remove ${item}`}
-                          className="cursor-pointer rounded-full p-0.5 hover:bg-[#4A3525]/10"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                {studyNotes.length > 0 && (
-                  <p className="mt-2.5 inline-flex items-center gap-1.5 text-[11px] font-bold text-[#7D6452]">
-                    <NotesBookIcon size={14} />
-                    <span>
-                      {studyNotes.length} study note
-                      {studyNotes.length === 1 ? '' : 's'} ready for gentle
-                      café &amp; hotel recall.
-                    </span>
-                  </p>
-                )}
               </AcDialogueBox>
             )}
           </motion.div>
-        </div>
+        </motion.div>
       )}
     </AnimatePresence>
   );

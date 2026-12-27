@@ -50,9 +50,11 @@ export function OptionsModal({
   const profile = useSteepStore((s) => s.profile);
   const soundEnabled = useSteepStore((s) => s.soundEnabled);
   const ambienceMode = useSteepStore((s) => s.ambienceMode);
+  const geminiApiKey = useSteepStore((s) => s.geminiApiKey);
   const setPlayerName = useSteepStore((s) => s.setPlayerName);
   const toggleSound = useSteepStore((s) => s.toggleSound);
   const setAmbienceMode = useSteepStore((s) => s.setAmbienceMode);
+  const setGeminiApiKey = useSteepStore((s) => s.setGeminiApiKey);
   const exportBackupJson = useSteepStore((s) => s.exportBackupJson);
   const importBackupJson = useSteepStore((s) => s.importBackupJson);
 
@@ -173,6 +175,30 @@ export function OptionsModal({
           </div>
         </div>
 
+        {/* Optional Local Gemini API Key */}
+        <div className="ac-card space-y-1.5 p-3.5">
+          <label
+            htmlFor="settings-gemini-key"
+            className="block text-xs font-extrabold text-[#4A3525]"
+          >
+            Gemini API Key (Optional Local Fallback)
+          </label>
+          <input
+            id="settings-gemini-key"
+            type="password"
+            autoComplete="off"
+            value={geminiApiKey}
+            onChange={(e) => setGeminiApiKey(e.target.value)}
+            placeholder="AIza... (stored only in your browser)"
+            className="w-full rounded-xl border-2 border-[#4A3525]/35 bg-[#FFFDF7] px-3 py-1.5 text-xs font-bold text-[#4A3525] focus:border-[#4A3525] focus:outline-none"
+          />
+          <p className="text-[10.5px] font-semibold text-[#7D6452]">
+            App uses the <code>/api/quiz</code> Worker first, then this local
+            key if running offline/dev, and falls back to offline question
+            generation otherwise.
+          </p>
+        </div>
+
         {/* Local JSON Backup / Restore */}
         <div className="ac-card space-y-2.5 p-3.5">
           <div className="text-xs font-extrabold text-[#4A3525]">
@@ -245,6 +271,7 @@ export function DemoModal({ open, onClose }: DemoModalProps) {
   const simulateBedtimeLock = useSteepStore((s) => s.simulateBedtimeLock);
 
   const loadFinalsWeekDemo = useSteepStore((s) => s.loadFinalsWeekDemo);
+  const loadJudgeDemoPreset = useSteepStore((s) => s.loadJudgeDemoPreset);
   const loadSampleNotes = useSteepStore((s) => s.loadSampleNotes);
   const replayMorningRitual = useSteepStore((s) => s.replayMorningRitual);
   const setSimulateBedtimeLock = useSteepStore((s) => s.setSimulateBedtimeLock);
@@ -289,15 +316,29 @@ export function DemoModal({ open, onClose }: DemoModalProps) {
         <button
           type="button"
           onClick={run(() => {
+            loadJudgeDemoPreset();
+            setNote(
+              'Loaded 3-floor automated Hotel, Overcooked! Café shift, 7-day Clinical Report, OOP PDF cards, and 240 Beans!'
+            );
+            onClose();
+          })}
+          className={`${btn} bg-[#2F7268] py-3 text-sm text-[#FFFBF0]`}
+        >
+          <FlaskConical className="h-4.5 w-4.5" /> 1-Click Judge Demo (3F Hotel + Café + Clinical)
+        </button>
+
+        <button
+          type="button"
+          onClick={run(() => {
             loadFinalsWeekDemo();
             setNote(
               'Loaded Finals Week schedule, 7-day sleep logs, Q&A notes, and 120 Beans!'
             );
             onClose();
           })}
-          className={`${btn} bg-[#6FB07B] py-3 text-sm text-[#FFFBF0]`}
+          className={`${btn} bg-[#6FB07B] py-2.5 text-xs text-[#FFFBF0]`}
         >
-          <Sparkles className="h-4.5 w-4.5" /> Load Finals Week Demo (120 Beans + Notes)
+          <Sparkles className="h-4 w-4" /> Load Finals Week Demo (120 Beans + Notes)
         </button>
 
         <button

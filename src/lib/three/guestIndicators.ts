@@ -7,7 +7,25 @@ export type IndicatorState =
   | { kind: 'order' }
   | { kind: 'drink'; base: string; ratio: number | null }
   | { kind: 'deliver' }
-  | { kind: 'sleep' };
+  | { kind: 'sleep' }
+  | { kind: 'desk_wait' }
+  | { kind: 'interact'; label: string };
+
+/**
+ * Resolves the single floating indicator to display on an entity.
+ * When `interactLabel` is non-empty, the `[E] Action` prompt strictly replaces
+ * any status bubble (`?`, tea cup, bell, etc.) so two badges can never overlap.
+ */
+export function resolveIndicatorState(
+  baseState: IndicatorState | null,
+  interactLabel: string | null
+): IndicatorState | null {
+  const trimmed = interactLabel?.trim();
+  if (trimmed) {
+    return { kind: 'interact', label: trimmed };
+  }
+  return baseState;
+}
 
 export function patienceColor(ratio: number): PatienceHex {
   if (ratio > 0.5) return '#6A9C78';
@@ -94,6 +112,80 @@ function drawIconCanvas(canvas: HTMLCanvasElement, state: IndicatorState): void 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('Zzz', cx, cy + 3);
+    return;
+  }
+
+  if (state.kind === 'desk_wait') {
+    // Warm gold concierge bell badge
+    ctx.fillStyle = '#FFF3C4';
+    ctx.strokeStyle = '#3B261C';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#F6C453';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 9, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Subtle chime arcs
+    ctx.strokeStyle = '#C98A2B';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx - 2, cy - 8, 30, Math.PI * 1.18, Math.PI * 1.38);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + 2, cy - 8, 30, Math.PI * 1.62, Math.PI * 1.82);
+    ctx.stroke();
+
+    // Top plunger button
+    ctx.strokeStyle = '#3B261C';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 18);
+    ctx.lineTo(cx, cy - 26);
+    ctx.stroke();
+
+    drawRoundedRect(ctx, cx - 10, cy - 31, 20, 9, 4.5);
+    ctx.fillStyle = '#D47452';
+    ctx.fill();
+    ctx.strokeStyle = '#3B261C';
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
+
+    // Brass bell dome
+    ctx.beginPath();
+    ctx.arc(cx, cy + 12, 26, Math.PI, 0, false);
+    ctx.closePath();
+    ctx.fillStyle = '#F6C453';
+    ctx.fill();
+    ctx.strokeStyle = '#3B261C';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    // Cream specular highlight on dome
+    ctx.strokeStyle = '#FFF7D6';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, cy + 12, 18, Math.PI * 1.18, Math.PI * 1.48);
+    ctx.stroke();
+
+    // Bell base plate
+    drawRoundedRect(ctx, cx - 32, cy + 10, 64, 12, 6);
+    ctx.fillStyle = '#6E4730';
+    ctx.fill();
+    ctx.strokeStyle = '#3B261C';
+    ctx.lineWidth = 5.5;
+    ctx.stroke();
+    return;
+  }
+
+  if (state.kind === 'interact') {
     return;
   }
 
@@ -187,7 +279,87 @@ function drawBarCanvas(canvas: HTMLCanvasElement, ratio: number): void {
   }
 }
 
+const PILL_CANVAS_H = 96;
+const PILL_FONT = '800 38px Fredoka, Nunito, sans-serif';
+
+function buildInteractPillCanvas(label: string): {
+  canvas: HTMLCanvasElement;
+  aspect: number;
+} | null {
+  if (typeof document === 'undefined') return null;
+
+  const probe = createCanvas(32, 32);
+  const probeCtx = probe?.getContext('2d');
+  if (!probeCtx) return null;
+
+  probeCtx.font = PILL_FONT;
+  const textWidth = Math.ceil(probeCtx.measureText(label).width);
+
+  const outerPad = 8;
+  const keySize = 52;
+  const innerPadLeft = 14;
+  const innerGap = 14;
+  const innerPadRight = 22;
+
+  const pillW = innerPadLeft + keySize + innerGap + textWidth + innerPadRight;
+  const canvasW = Math.max(176, Math.min(460, pillW + outerPad * 2));
+  const canvas = createCanvas(canvasW, PILL_CANVAS_H);
+  const ctx = canvas?.getContext('2d');
+  if (!canvas || !ctx) return null;
+
+  ctx.clearRect(0, 0, canvasW, PILL_CANVAS_H);
+
+  const pillX = outerPad;
+  const pillY = 8;
+  const drawW = canvasW - outerPad * 2;
+  const drawH = PILL_CANVAS_H - 22;
+  const radius = drawH * 0.5;
+
+  // Tactile bottom espresso rim
+  drawRoundedRect(ctx, pillX, pillY + 6, drawW, drawH, radius);
+  ctx.fillStyle = '#3B261C';
+  ctx.fill();
+
+  // Warm cream pill body
+  drawRoundedRect(ctx, pillX, pillY, drawW, drawH, radius);
+  ctx.fillStyle = '#FFFBF0';
+  ctx.fill();
+  ctx.strokeStyle = '#3B261C';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  // Left [E] keycap badge
+  const keyX = pillX + innerPadLeft;
+  const keyY = pillY + (drawH - keySize) * 0.5;
+  drawRoundedRect(ctx, keyX, keyY + 2.5, keySize, keySize, 13);
+  ctx.fillStyle = '#3B261C';
+  ctx.fill();
+
+  drawRoundedRect(ctx, keyX, keyY, keySize, keySize, 13);
+  ctx.fillStyle = '#F6C453';
+  ctx.fill();
+  ctx.strokeStyle = '#3B261C';
+  ctx.lineWidth = 4.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#3B261C';
+  ctx.font = '900 30px Fredoka, Nunito, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('E', keyX + keySize * 0.5, keyY + keySize * 0.5 + 1);
+
+  // Action label text
+  ctx.fillStyle = '#3B261C';
+  ctx.font = PILL_FONT;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, keyX + keySize + innerGap, pillY + drawH * 0.5 + 1.5);
+
+  return { canvas, aspect: canvasW / PILL_CANVAS_H };
+}
+
 const ICON_SCALE = 0.54;
+const PILL_HEIGHT = 0.54;
 const BAR_WIDTH = 0.9;
 const BAR_HEIGHT = 0.12;
 const BAR_OFFSET_Y = 0.42;
@@ -199,6 +371,10 @@ export class GuestIndicator {
   private readonly iconTexture: THREE.CanvasTexture | null;
   private readonly iconMaterial: THREE.SpriteMaterial;
   private readonly iconSprite: THREE.Sprite;
+
+  private pillTexture: THREE.CanvasTexture | null = null;
+  private pillAspect = 2.4;
+  private lastPillLabel = '';
 
   private readonly barCanvas: HTMLCanvasElement | null;
   private readonly barTexture: THREE.CanvasTexture | null;
@@ -264,6 +440,29 @@ export class GuestIndicator {
   public setState(s: IndicatorState): void {
     this.state = s;
 
+    if (s.kind === 'interact') {
+      if (s.label !== this.lastPillLabel) {
+        this.lastPillLabel = s.label;
+        const built = buildInteractPillCanvas(s.label);
+        if (built) {
+          this.pillTexture?.dispose();
+          const nextTex = new THREE.CanvasTexture(built.canvas);
+          nextTex.colorSpace = THREE.SRGBColorSpace;
+          this.pillTexture = nextTex;
+          this.pillAspect = built.aspect;
+        }
+      }
+
+      if (this.iconMaterial.map !== this.pillTexture) {
+        this.iconMaterial.map = this.pillTexture;
+        this.iconMaterial.needsUpdate = true;
+      }
+      this.iconSprite.scale.set(PILL_HEIGHT * this.pillAspect, PILL_HEIGHT, 1);
+      this.iconSprite.renderOrder = 1000;
+      this.barSprite.visible = false;
+      return;
+    }
+
     const iconKey = s.kind === 'drink' ? `drink:${s.base}` : s.kind;
     if (iconKey !== this.lastIconKey) {
       this.lastIconKey = iconKey;
@@ -272,6 +471,13 @@ export class GuestIndicator {
         this.iconTexture.needsUpdate = true;
       }
     }
+
+    if (this.iconMaterial.map !== this.iconTexture) {
+      this.iconMaterial.map = this.iconTexture;
+      this.iconMaterial.needsUpdate = true;
+    }
+    this.iconSprite.scale.set(ICON_SCALE, ICON_SCALE, 1);
+    this.iconSprite.renderOrder = 999;
 
     if (s.kind === 'drink' && s.ratio !== null) {
       this.barSprite.visible = true;
@@ -293,13 +499,16 @@ export class GuestIndicator {
     const bob =
       this.state.kind === 'deliver'
         ? Math.abs(Math.sin(elapsedSec * 5)) * 0.12
-        : Math.sin(elapsedSec * 3) * 0.08;
+        : this.state.kind === 'interact'
+          ? Math.sin(elapsedSec * 4) * 0.05
+          : Math.sin(elapsedSec * 3) * 0.08;
     this.iconSprite.position.y = bob;
     this.barSprite.position.y = BAR_OFFSET_Y + bob;
   }
 
   public dispose(): void {
     this.iconTexture?.dispose();
+    this.pillTexture?.dispose();
     this.iconMaterial.dispose();
     this.barTexture?.dispose();
     this.barMaterial.dispose();

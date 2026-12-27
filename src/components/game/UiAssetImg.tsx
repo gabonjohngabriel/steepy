@@ -23,6 +23,7 @@ export const UI_ASSETS = {
   tierButter: '/ui/frames/tier-butter.png',
   tierBerry: '/ui/frames/tier-berry.png',
   phoneFrame: '/ui/phone/phone-frame.png',
+  appClinical: '/ui/phone/app-clinical.png',
   nookHillBg: '/ui/badges/nook-hill-bg.png',
   sprites: {
     crestSteepy: '/ui/sprites/crest-steepy.png',
@@ -34,6 +35,10 @@ export const UI_ASSETS = {
     fox: '/ui/sprites/guest-fox.png',
     rabbit: '/ui/sprites/guest-rabbit.png',
     bear: '/ui/sprites/guest-bear.png',
+    capybara: '/ui/sprites/guest-capybara.png',
+    calico_cat: '/ui/sprites/guest-calico_cat.png',
+    shiba: '/ui/sprites/guest-shiba.png',
+    tarsier: '/ui/sprites/guest-tarsier.png',
   } satisfies Record<VisitorId, string>,
   appIcons: {
     notes: '/ui/phone/app-notes.png',
@@ -44,6 +49,7 @@ export const UI_ASSETS = {
     shop: '/ui/phone/app-shop.png',
     build: '/ui/phone/app-build.png',
     studies: '/ui/phone/app-studies.png',
+    clinical: '/ui/phone/app-clinical.png',
     settings: '/ui/phone/app-settings.png',
   } satisfies Record<OwlAppId, string>,
 } as const;

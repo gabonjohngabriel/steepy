@@ -1,21 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getLocalDateKey, useSteepStore } from './store/useSteepStore';
 import {
-  getAnchorById,
   getDecorById,
-  isDecorAllowedAtAnchor,
+  getDecorRotationDeg,
+  normalizeRotationDeg,
+  snapRotationDeg45,
 } from './lib/decorCatalog';
 import {
   computeHotelBuffs,
   computeMorningHotelBonus,
+  getHotelRoomMeta,
 } from './lib/hotelEngine';
+import { DEFAULT_RECOVERY_MILESTONE_LABELS } from './lib/clinicalEngine';
+import { sampleDayNightLighting } from './lib/dayNightCycle';
+import { evaluateDueReminders } from './lib/notificationEngine';
+import type { AppNotificationItem } from './types/clinical';
 import { pickRandomQuizQuestion } from './lib/noteQuizEngine';
-import { getRecipeById } from './lib/recipes';
+import {
+  getDrinkBaseMeta,
+  getDrinkModifierMeta,
+  getRecipeById,
+} from './lib/recipes';
 import {
   evaluateMilestones,
   isEveningWindDown,
   isWithinBedtime,
-  minutesUntilWake,
 } from './lib/sleepEngine';
 import {
   playDecorPlace,
@@ -25,13 +34,15 @@ import {
   playTapSound,
   setAmbienceMode,
 } from './lib/sound';
+import type { BuildableHotelRoomType } from './types/hotel';
 import type { StationId } from './lib/world25d';
 import type { NoteQuizQuestion } from './types/quiz';
 import type {
-  AnchorSlotId,
+  BuildRotationMode,
   CameraFocusMode,
   DecorItemId,
   DrinkBaseId,
+  DrinkModifierId,
   VisitorId,
 } from './types/wellness';
 import type { OwlAppId } from './components/game/CafeIcons';
@@ -39,7 +50,15 @@ import { Steep3DWorld } from './components/game/Steep3DWorld';
 import { TitleScreenOverlay } from './components/game/TitleScreenOverlay';
 import { MorningRitualModal } from './components/game/MorningRitualModal';
 import { SteepHudOverlay } from './components/game/SteepHudOverlay';
-import { HotelControlBar } from './components/game/HotelControlBar';
+import {
+  HotelControlBar,
+  type HotelToolMode,
+} from './components/game/HotelControlBar';
+import {
+  GuestReviewsModal,
+  HotelCertificationModal,
+} from './components/game/HotelTycoonModals';
+import { KitchenHudOverlay } from './components/game/KitchenHudOverlay';
 import { GuestQuizModal } from './components/game/GuestQuizModal';
 import { OwlPhoneDrawer } from './components/game/OwlPhoneDrawer';
 import {
@@ -47,12 +66,23 @@ import {
   ShiftOpenSplash,
 } from './components/game/BrewStationStartModal';
 import { ShiftReceiptModal } from './components/game/ShiftReceiptModal';
-import { BedtimeLockOverlay } from './components/game/BedtimeLockOverlay';
 import { TactileBrewModal } from './components/game/TactileBrewModal';
 import { NotesShelfModal } from './components/game/NotesShelfModal';
 import { FocusSipPanel } from './components/game/FocusSipPanel';
-import { SleepWellnessModal } from './components/game/SleepWellnessModal';
-import { StudiesModal } from './components/game/StudiesModal';
+import { CareAlertModal } from './components/game/CareAlertModal';
+import {
+  HealthHubView,
+  type HealthHubTab,
+} from './components/game/HealthHubView';
+import {
+  NotificationCenter,
+  NotificationToastBanner,
+} from './components/game/NotificationCenter';
+import { ShortcutLegendModal } from './components/game/ShortcutLegendModal';
+import {
+  RadialWheelOverlay,
+  type RadialActionId,
+} from './components/game/RadialWheelOverlay';
 import { RecoveryStationsModal } from './components/game/RecoveryStationsModal';
 import { ScheduleModal } from './components/game/ScheduleModal';
 import {
@@ -78,7 +108,7 @@ function isTypingElement(target: EventTarget | null): boolean {
 }
 
 interface ActiveQuizState {
-  mode: 'cafe_order' | 'hotel_bell' | 'hotel_fluff';
+  mode: 'cafe_order' | 'hotel_bell' | 'hotel_fluff' | 'scholar_vip';
   guestId?: string;
   roomId?: string;
   visitorId: VisitorId;
@@ -91,8 +121,10 @@ interface ActiveQuizState {
 export function App() {
   const profile = useSteepStore((s) => s.profile);
   const setPlayerName = useSteepStore((s) => s.setPlayerName);
+  const beans = useSteepStore((s) => s.beans);
   const cafeFlow = useSteepStore((s) => s.cafeFlow);
   const hotel = useSteepStore((s) => s.hotel);
+  const kitchen = useSteepStore((s) => s.kitchen);
   const dailyPlan = useSteepStore((s) => s.dailyPlan);
   const carryingCup = useSteepStore((s) => s.carryingCup);
   const ambienceMode = useSteepStore((s) => s.ambienceMode);
@@ -107,7 +139,7 @@ export function App() {
   const quizStats = useSteepStore((s) => s.quizStats);
   const sleepSettings = useSteepStore((s) => s.sleepSettings);
   const simulateBedtimeLock = useSteepStore((s) => s.simulateBedtimeLock);
-  const lightingMode = useSteepStore((s) => s.lightingMode);
+  const cycleHour = useSteepStore((s) => s.cycleHour);
   const soundEnabled = useSteepStore((s) => s.soundEnabled);
   const hasStarted = useSteepStore((s) => s.hasStarted);
   const calm = useSteepStore((s) => s.calm);
@@ -116,30 +148,70 @@ export function App() {
   const lastShiftSummary = useSteepStore((s) => s.lastShiftSummary);
   const shiftOpenSplashTick = useSteepStore((s) => s.shiftOpenSplashTick);
   const ownedDecorIds = useSteepStore((s) => s.ownedDecorIds);
-  const placedDecor = useSteepStore((s) => s.placedDecor);
+  const placedGridDecor = useSteepStore((s) => s.placedGridDecor);
+  const cafePlotTier = useSteepStore((s) => s.cafePlotTier);
   const claimedMilestones = useSteepStore((s) => s.claimedMilestones);
   const totalCupsServed = useSteepStore((s) => s.totalCupsServed);
   const totalNotesRead = useSteepStore((s) => s.totalNotesRead);
   const totalBreathsCompleted = useSteepStore((s) => s.totalBreathsCompleted);
   const sleepCheckIns = useSteepStore((s) => s.sleepCheckIns);
+  const medicationLogs = useSteepStore((s) => s.medicationLogs);
+  const activeCareAlert = useSteepStore((s) => s.activeCareAlert);
   const shiftsCompleted = useSteepStore((s) => s.shiftsCompleted);
   const relaxShiftsCompleted = useSteepStore((s) => s.relaxShiftsCompleted);
 
   const completeMorningRitual = useSteepStore((s) => s.completeMorningRitual);
+  const addClinicalVital = useSteepStore((s) => s.addClinicalVital);
+  const toggleMedicationLog = useSteepStore((s) => s.toggleMedicationLog);
+  const dismissCareAlert = useSteepStore((s) => s.dismissCareAlert);
   const toggleDailyFocusItem = useSteepStore((s) => s.toggleDailyFocusItem);
   const completeTask = useSteepStore((s) => s.completeTask);
   const takeGuestOrder = useSteepStore((s) => s.takeGuestOrder);
   const deliverCarriedCup = useSteepStore((s) => s.deliverCarriedCup);
   const recordQuizResult = useSteepStore((s) => s.recordQuizResult);
   const fluffHotelRoom = useSteepStore((s) => s.fluffHotelRoom);
+  const repairHotelRoom = useSteepStore((s) => s.repairHotelRoom);
   const checkInHotelGuest = useSteepStore((s) => s.checkInHotelGuest);
+  const pickPantryBase = useSteepStore((s) => s.pickPantryBase);
+  const interactKettle = useSteepStore((s) => s.interactKettle);
+  const interactGarnish = useSteepStore((s) => s.interactGarnish);
+  const interactTrash = useSteepStore((s) => s.interactTrash);
+  const interactSink = useSteepStore((s) => s.interactSink);
+  const serveKitchenCupToGuest = useSteepStore(
+    (s) => s.serveKitchenCupToGuest
+  );
+  const claimScholarVipQuiz = useSteepStore((s) => s.claimScholarVipQuiz);
+  const buildHotelRoom = useSteepStore((s) => s.buildHotelRoom);
+  const demolishHotelRoom = useSteepStore((s) => s.demolishHotelRoom);
+  const expandHotelWing = useSteepStore((s) => s.expandHotelWing);
+  const expandElevatorShaft = useSteepStore((s) => s.expandElevatorShaft);
+  const certifyHotelStar = useSteepStore((s) => s.certifyHotelStar);
   const startCafeShift = useSteepStore((s) => s.startCafeShift);
   const dismissShiftSummary = useSteepStore((s) => s.dismissShiftSummary);
   const loadFinalsWeekDemo = useSteepStore((s) => s.loadFinalsWeekDemo);
   const refreshCalm = useSteepStore((s) => s.refreshCalm);
-  const updateSleepSettings = useSteepStore((s) => s.updateSleepSettings);
-  const placeDecorAtAnchor = useSteepStore((s) => s.placeDecorAtAnchor);
+  const placeDecor = useSteepStore((s) => s.placeDecor);
+  const removeDecor = useSteepStore((s) => s.removeDecor);
+  const placeDecorOnGrid = useSteepStore((s) => s.placeDecorOnGrid);
+  const removeGridDecor = useSteepStore((s) => s.removeGridDecor);
+  const setLastOrderQuizQuestion = useSteepStore(
+    (s) => s.setLastOrderQuizQuestion
+  );
   const setHasStarted = useSteepStore((s) => s.setHasStarted);
+  const notifications = useSteepStore((s) => s.notifications);
+  const notificationPrefs = useSteepStore((s) => s.notificationPrefs);
+  const pushNotification = useSteepStore((s) => s.pushNotification);
+  const markNotificationRead = useSteepStore((s) => s.markNotificationRead);
+  const snoozeMedicationReminder = useSteepStore(
+    (s) => s.snoozeMedicationReminder
+  );
+  const recoveryCheckIns = useSteepStore((s) => s.recoveryCheckIns);
+  const upsertTodayRecoveryCheckIn = useSteepStore(
+    (s) => s.upsertTodayRecoveryCheckIn
+  );
+  const toggleRecoveryMilestone = useSteepStore(
+    (s) => s.toggleRecoveryMilestone
+  );
 
   const [showTitleScreen, setShowTitleScreen] = useState(!hasStarted);
 
@@ -162,7 +234,6 @@ export function App() {
     simulateBedtimeLock
   );
   const eveningWindDown = isEveningWindDown(now, sleepSettings);
-  const wakeMinutes = minutesUntilWake(now, sleepSettings);
 
   const morningRitualOpen =
     !showTitleScreen && !isBedtimeLocked && dailyPlan?.dateKey !== todayKey;
@@ -187,7 +258,7 @@ export function App() {
   const hotelBuffs = useMemo(() => computeHotelBuffs(hotel), [hotel]);
 
   const claimableMilestonesCount = useMemo(() => {
-    const decorPlacedCount = Object.values(placedDecor).filter(Boolean).length;
+    const decorPlacedCount = placedGridDecor.length;
     const hasStudy = hotel.rooms.some((r) => r.type === 'study_lounge');
     const hasSpa = hotel.rooms.some((r) => r.type === 'breathing_spa');
     const milestones = evaluateMilestones({
@@ -207,7 +278,7 @@ export function App() {
     });
     return milestones.filter((m) => m.completed && !m.claimed).length;
   }, [
-    placedDecor,
+    placedGridDecor.length,
     shiftsCompleted,
     relaxShiftsCompleted,
     totalBreathsCompleted,
@@ -222,11 +293,30 @@ export function App() {
     hotel.stars,
   ]);
 
-  // Camera view & Hotel Tower selection
+  // Primary view switcher: Health Hub [1] (primary) · Café Lobby [2] · Hotel Tower [3]
+  const [activeView, setActiveView] = useState<'health' | 'cafe' | 'tower'>('health');
+  const [healthHubTab, setHealthHubTab] = useState<HealthHubTab>('today');
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [toastNotifId, setToastNotifId] = useState<string | null>(null);
+
+  // Camera view, Hotel Tower selection & Tycoon Tools
   const [cameraViewMode, setCameraViewMode] = useState<'cafe' | 'tower'>('cafe');
   const [selectedHotelRoomId, setSelectedHotelRoomId] = useState<string | null>(
     null
   );
+  const [towerZoomPreset, setTowerZoomPreset] = useState<0.5 | 1 | 1.5>(1);
+  const [hotelToolMode, setHotelToolMode] = useState<HotelToolMode>('select');
+  const [selectedBuildRoomType, setSelectedBuildRoomType] =
+    useState<BuildableHotelRoomType | null>(null);
+  const [nearestKitchenStation, setNearestKitchenStation] =
+    useState<StationId | null>(null);
+  const [pantryPickerPinned, setPantryPickerPinned] = useState(false);
+  const [walkToStationTick, setWalkToStationTick] = useState<{
+    stationId: StationId;
+    tick: number;
+  } | null>(null);
+  const [practiceRecipeId, setPracticeRecipeId] = useState<string | null>(null);
   const [walkToGuestTick, setWalkToGuestTick] = useState<{
     guestId: string;
     tick: number;
@@ -238,11 +328,35 @@ export function App() {
 
   // Build Mode state
   const [buildMode, setBuildMode] = useState(false);
+  const [buildRotationDeg, setBuildRotationDeg] = useState<number>(0);
+  const [buildRotationMode, setBuildRotationMode] =
+    useState<BuildRotationMode>('snap45');
   const [selectedBuildDecorId, setSelectedBuildDecorId] =
     useState<DecorItemId | null>(ownedDecorIds[0] ?? null);
 
+  const handleRotateBuild = useCallback(
+    (direction: 1 | -1 = 1) => {
+      setBuildRotationDeg((prev) =>
+        buildRotationMode === 'free'
+          ? normalizeRotationDeg(prev + direction * 5)
+          : snapRotationDeg45(prev + direction * 45)
+      );
+    },
+    [buildRotationMode]
+  );
+
+  const handleToggleBuildRotationMode = useCallback(() => {
+    if (buildRotationMode === 'snap45') {
+      setBuildRotationMode('free');
+    } else {
+      setBuildRotationMode('snap45');
+      setBuildRotationDeg((prevDeg) => snapRotationDeg45(prevDeg));
+    }
+  }, [buildRotationMode]);
+
   // Modal & drawer states
   const [phoneOpen, setPhoneOpen] = useState(false);
+  const [radialWheelOpen, setRadialWheelOpen] = useState(false);
   const [brewStartOpen, setBrewStartOpen] = useState(false);
   const [brewGuestId, setBrewGuestId] = useState<string | null>(null);
   const [brewOpen, setBrewOpen] = useState(false);
@@ -253,11 +367,8 @@ export function App() {
   >('study');
   const [notesPickEventId, setNotesPickEventId] = useState<string | null>(null);
   const [sipPanelOpen, setSipPanelOpen] = useState(false);
-  const [sleepOpen, setSleepOpen] = useState(false);
-  const [sleepInitialTab, setSleepInitialTab] = useState<
-    'sleep' | 'milestones'
-  >('sleep');
-  const [studiesOpen, setStudiesOpen] = useState(false);
+  const [sleepOpen] = useState(false);
+  const [clinicalOpen] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [recoveryInitialTab, setRecoveryInitialTab] = useState<
     'breathe' | 'sleep_breathe' | 'jar'
@@ -267,6 +378,18 @@ export function App() {
   const [recipesOpen, setRecipesOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
+  const [certOpen, setCertOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [reviewsOpen, setReviewsOpen] = useState(false);
+  const [loanOpen, setLoanOpen] = useState(false);
+
+  // Auto-cancel Hotel placement mode whenever leaving Hotel Tower view
+  useEffect(() => {
+    if (activeView !== 'tower') {
+      setSelectedBuildRoomType(null);
+      setHotelToolMode('select');
+    }
+  }, [activeView]);
 
   // Fleeting Owl toast
   const [owlTipIdx, setOwlTipIdx] = useState(0);
@@ -285,37 +408,163 @@ export function App() {
     return () => window.clearTimeout(id);
   }, [owlToast]);
 
-  // Keyboard shortcuts: Tab (OwlPhone), N (Notes), B (Breathe), H (Café ⇄ Hotel Tower)
+  // Keyboard shortcuts: Tab (OwlPhone), Q (Radial Wheel), N (Notes), R (Build Rotate), B (Breathe / Close Top Modal), H (Café ⇄ Hotel Tower)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (showTitleScreen || isBedtimeLocked || morningRitualOpen) return;
       if (isTypingElement(event.target)) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
+      const anyOpen =
+        Boolean(activeCareAlert) ||
+        Boolean(activeQuiz) ||
+        brewOpen ||
+        notesOpen ||
+        sipPanelOpen ||
+        recoveryOpen ||
+        phoneOpen ||
+        radialWheelOpen ||
+        sleepOpen ||
+        clinicalOpen ||
+        scheduleOpen ||
+        shopOpen ||
+        recipesOpen ||
+        optionsOpen ||
+        demoOpen ||
+        certOpen ||
+        statsOpen ||
+        reviewsOpen ||
+        loanOpen ||
+        brewStartOpen ||
+        Boolean(lastShiftSummary);
+
       if (event.key === 'Tab') {
         event.preventDefault();
         playTapSound(soundEnabled);
+        setRadialWheelOpen(false);
         setPhoneOpen((prev) => !prev);
         return;
       }
 
       const lower = event.key.toLowerCase();
-      if (lower === 'n') {
+      if (lower === 'q') {
+        event.preventDefault();
+        playTapSound(soundEnabled);
+        setPhoneOpen(false);
+        setRadialWheelOpen((prev) => !prev);
+        return;
+      }
+
+      if (lower === 'r' && buildMode && !anyOpen) {
+        if (buildRotationMode === 'free' && event.repeat) {
+          return;
+        }
+        event.preventDefault();
+        playTapSound(soundEnabled);
+        handleRotateBuild(event.shiftKey ? -1 : 1);
+        return;
+      }
+
+      if (lower === 'f' && buildMode && !anyOpen && !event.repeat) {
+        event.preventDefault();
+        playTapSound(soundEnabled);
+        handleToggleBuildRotationMode();
+        return;
+      }
+
+      if (lower === 'b') {
+        event.preventDefault();
+        // NEVER trigger Breathing Ritual while a modal/drawer/wheel/build mode is open!
+        if (activeCareAlert) {
+          dismissCareAlert();
+          return;
+        }
+        if (radialWheelOpen) {
+          setRadialWheelOpen(false);
+          return;
+        }
+        if (phoneOpen) {
+          setPhoneOpen(false);
+          return;
+        }
+        if (recipesOpen) {
+          setRecipesOpen(false);
+          return;
+        }
+        if (shopOpen) {
+          setShopOpen(false);
+          return;
+        }
+        if (notesOpen) {
+          setNotesOpen(false);
+          return;
+        }
+        if (scheduleOpen) {
+          setScheduleOpen(false);
+          return;
+        }
+        if (optionsOpen) {
+          setOptionsOpen(false);
+          return;
+        }
+        if (demoOpen) {
+          setDemoOpen(false);
+          return;
+        }
+        if (certOpen) {
+          setCertOpen(false);
+          return;
+        }
+        if (statsOpen) {
+          setStatsOpen(false);
+          return;
+        }
+        if (reviewsOpen) {
+          setReviewsOpen(false);
+          return;
+        }
+        if (loanOpen) {
+          setLoanOpen(false);
+          return;
+        }
+        if (brewStartOpen) {
+          setBrewStartOpen(false);
+          return;
+        }
+        if (brewOpen) {
+          setBrewOpen(false);
+          return;
+        }
+        if (activeQuiz) {
+          setActiveQuiz(null);
+          return;
+        }
+        if (recoveryOpen) {
+          setRecoveryOpen(false);
+          return;
+        }
+        if (anyOpen || buildMode) {
+          return;
+        }
+        playTapSound(soundEnabled);
+        setRecoveryInitialTab(eveningWindDown ? 'sleep_breathe' : 'breathe');
+        setRecoveryOpen(true);
+        return;
+      }
+
+      if (lower === 'n' && !anyOpen) {
         event.preventDefault();
         playTapSound(soundEnabled);
         setNotesPickEventId(null);
         setNotesInitialTab('study');
-        setNotesOpen((prev) => !prev);
-      } else if (lower === 'b') {
-        event.preventDefault();
-        playTapSound(soundEnabled);
-        setRecoveryInitialTab(eveningWindDown ? 'sleep_breathe' : 'breathe');
-        setRecoveryOpen((prev) => !prev);
-      } else if (lower === 'h') {
+        setNotesOpen(true);
+      } else if (lower === 'h' && !anyOpen) {
         event.preventDefault();
         playTapSound(soundEnabled);
         setBuildMode(false);
-        setCameraViewMode((prev) => (prev === 'cafe' ? 'tower' : 'cafe'));
+        const nextMode = cameraViewMode === 'cafe' ? 'tower' : 'cafe';
+        setActiveView(nextMode);
+        setCameraViewMode(nextMode);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -326,15 +575,88 @@ export function App() {
     morningRitualOpen,
     soundEnabled,
     eveningWindDown,
+    buildMode,
+    buildRotationMode,
+    cameraViewMode,
+    handleRotateBuild,
+    handleToggleBuildRotationMode,
+    activeCareAlert,
+    dismissCareAlert,
+    activeQuiz,
+    brewOpen,
+    notesOpen,
+    sipPanelOpen,
+    recoveryOpen,
+    phoneOpen,
+    radialWheelOpen,
+    sleepOpen,
+    clinicalOpen,
+    scheduleOpen,
+    shopOpen,
+    recipesOpen,
+    optionsOpen,
+    demoOpen,
+    certOpen,
+    statsOpen,
+    reviewsOpen,
+    loanOpen,
+    brewStartOpen,
+    lastShiftSummary,
   ]);
+
+  const guideToStation = useCallback((stationId: StationId) => {
+    setWalkToStationTick((prev) => ({
+      stationId,
+      tick: (prev?.tick ?? 0) + 1,
+    }));
+  }, []);
+
+  const formatOrderReminder = useCallback(
+    (guestName: string, recipeId: string) => {
+      const recipe = getRecipeById(recipeId);
+      if (!recipe) {
+        return `${guestName} is waiting — grab a base at the Pantry!`;
+      }
+      const baseLabel = getDrinkBaseMeta(recipe.base).label;
+      const modLabels = recipe.modifiers
+        .map((m) => getDrinkModifierMeta(m).label)
+        .join(', ');
+      const detail = modLabels ? `${baseLabel} + ${modLabels}` : baseLabel;
+      return `${guestName} wants ${recipe.name} (${detail}) — grab ${baseLabel} at the Pantry!`;
+    },
+    []
+  );
+
+  const openGarnishIfSteeped = useCallback(() => {
+    const { held, prepCounter } = useSteepStore.getState().kitchen;
+    if (held?.kind === 'cup' || prepCounter.item?.kind === 'cup') {
+      setNearestKitchenStation('garnish_counter');
+      setPracticeRecipeId(null);
+      setBrewOpen(true);
+      return true;
+    }
+    if (held?.kind === 'raw_base') {
+      setOwlToast(
+        'Steep your tea leaves in Kettle 1–4 first, then bring the cup to Garnish!'
+      );
+      return false;
+    }
+    setOwlToast(
+      'Pick a base at Pantry and steep it in Kettle 1–4 before garnishing!'
+    );
+    return false;
+  }, []);
 
   const openBrewForGuest = useCallback(
     (guestId: string | null) => {
       const orderedGuests = cafeFlow.guests.filter(
         (g) => g.phase === 'seated_ordered'
       );
-      const targetId = guestId ?? orderedGuests[0]?.id ?? null;
-      if (!targetId) {
+      const target =
+        (guestId ? orderedGuests.find((g) => g.id === guestId) : undefined) ??
+        orderedGuests[0] ??
+        null;
+      if (!target) {
         const unorderedCount = cafeFlow.guests.filter(
           (g) => g.phase === 'seated_unordered'
         ).length;
@@ -345,18 +667,48 @@ export function App() {
         );
         return;
       }
-      setTeleportToCounterTick((t) => t + 1);
-      setBrewGuestId(targetId);
-      setBrewOpen(true);
+
+      if (carryingCup && carryingCup.guestId === target.id) {
+        setWalkToGuestTick((prev) => ({
+          guestId: target.id,
+          tick: (prev?.tick ?? 0) + 1,
+        }));
+        setOwlToast(`Walking your cup over to ${target.visitorName}!`);
+        return;
+      }
+
+      const { held, prepCounter, kettles } = useSteepStore.getState().kitchen;
+      setBrewGuestId(target.id);
+      if (held?.kind === 'cup' || prepCounter.item?.kind === 'cup') {
+        guideToStation('garnish_counter');
+        setOwlToast(
+          `Steeped cup ready! Bring it to Garnish or click ${target.visitorName} to serve.`
+        );
+        return;
+      }
+      if (held?.kind === 'raw_base') {
+        const emptyIdx = kettles.findIndex((k) => k.status === 'empty');
+        if (emptyIdx >= 0) {
+          guideToStation(`kettle_${emptyIdx}` as StationId);
+        }
+        setOwlToast(
+          `Steep your ${getDrinkBaseMeta(held.base).label} leaves in Kettle 1–4 first, then bring the cup to Garnish!`
+        );
+        return;
+      }
+      setPantryPickerPinned(true);
+      guideToStation('pantry');
+      setOwlToast(formatOrderReminder(target.visitorName, target.recipeId));
     },
-    [cafeFlow.guests]
+    [cafeFlow.guests, carryingCup, guideToStation, formatOrderReminder]
   );
 
   const openBrewStation = useCallback(() => {
     if (isBedtimeLocked) return;
+    setActiveView('cafe');
     setCameraViewMode('cafe');
-    setTeleportToCounterTick((t) => t + 1);
     if (cafeFlow.mode === 'idle') {
+      setTeleportToCounterTick((t) => t + 1);
       setBrewStartOpen(true);
     } else if (carryingCup) {
       setWalkToGuestTick((prev) => ({
@@ -391,12 +743,120 @@ export function App() {
     }
   }, [hotel.guests, checkInHotelGuest, soundEnabled]);
 
+  const handleInteractKitchenStation = useCallback(
+    (station: StationId) => {
+      playTapSound(soundEnabled);
+      switch (station) {
+        case 'pantry': {
+          setNearestKitchenStation('pantry');
+          setPantryPickerPinned(true);
+          setOwlToast('Pantry open — pick a base (keys 1–6 or tap below)!');
+          break;
+        }
+        case 'kettle_0':
+        case 'kettle_1':
+        case 'kettle_2':
+        case 'kettle_3':
+        case 'kettle_4': {
+          const idx = Number(station.slice('kettle_'.length));
+          const res = interactKettle(idx);
+          if (res.action === 'loaded') {
+            setOwlToast(`Kettle ${idx + 1} brewing! Watch for the gold glow.`);
+          } else if (res.action === 'picked') {
+            playOrderDelight(soundEnabled);
+            setOwlToast(`Picked up cup from Kettle ${idx + 1}! Add garnish or serve.`);
+          } else if (res.action === 'hands_full') {
+            setOwlToast('Hands full — set item on Prep Counter or serve guest.');
+          } else if (res.action === 'empty') {
+            setOwlToast(`Kettle ${idx + 1} is empty — grab a base at the Pantry!`);
+          } else {
+            setOwlToast(`Kettle ${idx + 1} is still steeping — give it a moment!`);
+          }
+          break;
+        }
+        case 'garnish_counter': {
+          openGarnishIfSteeped();
+          break;
+        }
+        case 'dish_sink': {
+          const res = interactSink();
+          if (res.ok) {
+            playFluffChime(soundEnabled);
+            setOwlToast('Washing mug in sink (+2 Beans when clean)!');
+          } else {
+            setOwlToast('Pick up a dirty mug from a table first.');
+          }
+          break;
+        }
+        case 'trash_bin': {
+          const res = interactTrash();
+          if (res.ok) {
+            setOwlToast('Tossed item cleanly (zero Bean penalty).');
+          }
+          break;
+        }
+      }
+    },
+    [
+      soundEnabled,
+      interactKettle,
+      interactGarnish,
+      interactSink,
+      interactTrash,
+      openGarnishIfSteeped,
+    ]
+  );
+
+  const handleTriggerScholarQuiz = useCallback(
+    (guestId: string) => {
+      const guest = cafeFlow.guests.find((g) => g.id === guestId);
+      if (!guest) return;
+      const question = pickRandomQuizQuestion(
+        studyNotes,
+        taskOrders,
+        Math.random,
+        recentQuizIds,
+        allModuleQuestions,
+        quizStats
+      );
+      if (!question) {
+        claimScholarVipQuiz(guestId);
+        playOrderDelight(soundEnabled);
+        setOwlToast(
+          `Scholar VIP unlocked for ${guest.visitorName}! Next cup pays 2× Beans!`
+        );
+        return;
+      }
+      setRecentQuizIds((prev) => [...prev.slice(-8), question.id]);
+      const recipe = getRecipeById(guest.recipeId);
+      setActiveQuiz({
+        mode: 'scholar_vip',
+        guestId: guest.id,
+        visitorId: guest.visitorId,
+        guestName: `${guest.visitorName} (Scholar VIP ×2)`,
+        drinkRecipeName: recipe?.name,
+        drinkBase: recipe?.base,
+        question,
+      });
+    },
+    [
+      cafeFlow.guests,
+      studyNotes,
+      taskOrders,
+      recentQuizIds,
+      allModuleQuestions,
+      quizStats,
+      claimScholarVipQuiz,
+      soundEnabled,
+    ]
+  );
+
   const handleClickSeatedGuest = useCallback(
     (guestId: string) => {
       const guest = cafeFlow.guests.find((g) => g.id === guestId);
       if (!guest) return;
 
-      // 1. Delivering a carried cup physically to this guest
+      // 0. Delivering a carried cup prepared via Garnish Station to this guest
       if (carryingCup && carryingCup.guestId === guestId) {
         const res = deliverCarriedCup(guestId);
         if (res) {
@@ -416,6 +876,22 @@ export function App() {
         return;
       }
 
+      // 1. Overcooked! hands-on cup delivery directly from kitchen.held
+      if (kitchen.held?.kind === 'cup') {
+        const outcome = serveKitchenCupToGuest(guestId);
+        if (outcome) {
+          playOrderDelight(soundEnabled);
+          const comboTag =
+            outcome.nextComboStreak >= 2
+              ? ` · ×${outcome.nextComboStreak} Combo!`
+              : '';
+          setOwlToast(
+            `Served ${guest.visitorName} (+${outcome.beansAwarded} Beans${comboTag})! ${outcome.brewResult.feedbackLine}`
+          );
+          return;
+        }
+      }
+
       // 2. Taking order from a newly seated guest (Review Mode asks a quiz when pool is non-empty)
       if (guest.phase === 'seated_unordered') {
         const recipe = getRecipeById(guest.recipeId);
@@ -433,9 +909,12 @@ export function App() {
 
         // Review Focus #1: skip quiz and go straight to brewing when pool is empty (or Relax Mode)
         if (!question) {
+          setLastOrderQuizQuestion(null);
           takeGuestOrder(guest.id, 'skipped');
           setBrewGuestId(guest.id);
-          setBrewOpen(true);
+          setOwlToast(
+            `Order taken for ${guest.visitorName} — walk to the Brew Station (E)!`
+          );
           return;
         }
 
@@ -452,7 +931,7 @@ export function App() {
         return;
       }
 
-      // 3. Guest already ordered — open Brew Counter (unless holding someone else's cup)
+      // 3. Guest already ordered — strictly steep-first (never bypass Kettles 1–4)
       if (guest.phase === 'seated_ordered') {
         if (carryingCup && carryingCup.guestId !== guestId) {
           setOwlToast(
@@ -460,13 +939,14 @@ export function App() {
           );
           return;
         }
-        setBrewGuestId(guest.id);
-        setBrewOpen(true);
+        openBrewForGuest(guest.id);
       }
     },
     [
       cafeFlow.guests,
       cafeFlow.mode,
+      kitchen.held,
+      serveKitchenCupToGuest,
       carryingCup,
       deliverCarriedCup,
       soundEnabled,
@@ -476,11 +956,22 @@ export function App() {
       quizStats,
       recentQuizIds,
       takeGuestOrder,
+      setLastOrderQuizQuestion,
+      openBrewForGuest,
     ]
   );
 
   const handleClickHotelRoom = useCallback(
-    (roomId: string, action: 'quiz' | 'fluff' | 'select') => {
+    (roomId: string, action: 'quiz' | 'fluff' | 'repair' | 'select') => {
+      if (action === 'repair') {
+        const res = repairHotelRoom(roomId);
+        if (res.ok) {
+          playFluffChime(soundEnabled);
+          setOwlToast('🔧 Room repaired to 100%!');
+        }
+        return;
+      }
+
       if (action === 'fluff') {
         const question = pickRandomQuizQuestion(
           studyNotes,
@@ -539,13 +1030,22 @@ export function App() {
 
       // 'select'
       setSelectedHotelRoomId(roomId);
+      setActiveView('tower');
       setCameraViewMode('tower');
+      const room = hotel.rooms.find((r) => r.id === roomId);
+      if (room && room.floor > hotel.elevatorMaxFloor) {
+        setOwlToast(
+          `🛗 Extend the Elevator Shaft to Floor ${room.floor} so guests can reach this room!`
+        );
+      }
     },
     [
       fluffHotelRoom,
+      repairHotelRoom,
       soundEnabled,
       hotel.rooms,
       hotel.guests,
+      hotel.elevatorMaxFloor,
       studyNotes,
       taskOrders,
       allModuleQuestions,
@@ -559,30 +1059,6 @@ export function App() {
     setOwlToast(OWL_COZY_TIPS[owlTipIdx % OWL_COZY_TIPS.length]);
     setOwlTipIdx((i) => (i + 1) % OWL_COZY_TIPS.length);
   }, [owlTipIdx, soundEnabled]);
-
-  const handleSelectAnchorSlot = useCallback(
-    (anchorId: AnchorSlotId) => {
-      if (!buildMode) return;
-      if (selectedBuildDecorId === null) {
-        placeDecorAtAnchor(anchorId, null);
-        playTapSound(soundEnabled);
-        return;
-      }
-      if (!isDecorAllowedAtAnchor(selectedBuildDecorId, anchorId)) {
-        const item = getDecorById(selectedBuildDecorId);
-        const slot = getAnchorById(anchorId);
-        setOwlToast(
-          `${item?.name ?? 'That item'} prefers a ${item?.category ?? 'different'} spot rather than ${slot?.label ?? 'this slot'}.`
-        );
-        return;
-      }
-      const placed = placeDecorAtAnchor(anchorId, selectedBuildDecorId);
-      if (placed) {
-        playDecorPlace(soundEnabled);
-      }
-    },
-    [buildMode, selectedBuildDecorId, placeDecorAtAnchor, soundEnabled]
-  );
 
   const handleInteractStation = useCallback(
     (station: StationId) => {
@@ -609,9 +1085,24 @@ export function App() {
         case 'herb_garden':
           setRecipesOpen(true);
           break;
+        case 'apothecary_station':
+          setHealthHubTab('visit');
+          setActiveView('health');
+          break;
+        case 'pantry':
+        case 'kettle_0':
+        case 'kettle_1':
+        case 'kettle_2':
+        case 'kettle_3':
+        case 'kettle_4':
+        case 'garnish_counter':
+        case 'dish_sink':
+        case 'trash_bin':
+          handleInteractKitchenStation(station);
+          break;
       }
     },
-    [soundEnabled, openBrewStation]
+    [soundEnabled, openBrewStation, handleInteractKitchenStation]
   );
 
   const handleEnterBuildMode = useCallback(
@@ -632,6 +1123,7 @@ export function App() {
   const handleSelectPhoneApp = useCallback(
     (appId: OwlAppId) => {
       setPhoneOpen(false);
+      setRadialWheelOpen(false);
       switch (appId) {
         case 'notes':
           setNotesPickEventId(null);
@@ -642,10 +1134,8 @@ export function App() {
           setScheduleOpen(true);
           break;
         case 'sleep':
-          setSleepInitialTab(
-            claimableMilestonesCount > 0 ? 'milestones' : 'sleep'
-          );
-          setSleepOpen(true);
+          setHealthHubTab('visit');
+          setActiveView('health');
           break;
         case 'breathe':
           setRecoveryInitialTab(eveningWindDown ? 'sleep_breathe' : 'breathe');
@@ -658,21 +1148,162 @@ export function App() {
           setShopOpen(true);
           break;
         case 'build':
+          setActiveView('cafe');
           handleEnterBuildMode();
           break;
+        case 'clinical':
+          setHealthHubTab('today');
+          setActiveView('health');
+          break;
         case 'studies':
-          setStudiesOpen(true);
+          setHealthHubTab('visit');
+          setActiveView('health');
           break;
         case 'settings':
           setOptionsOpen(true);
           break;
       }
     },
-    [claimableMilestonesCount, eveningWindDown, handleEnterBuildMode]
+    [eveningWindDown, handleEnterBuildMode]
   );
+
+  const handleSelectRadialAction = useCallback(
+    (action: RadialActionId) => {
+      setRadialWheelOpen(false);
+      switch (action) {
+        case 'health':
+          setActiveView('health');
+          return;
+        case 'garnish':
+          setActiveView('cafe');
+          setCameraViewMode('cafe');
+          openGarnishIfSteeped();
+          return;
+        case 'phone':
+          setPhoneOpen(true);
+          return;
+        default:
+          handleSelectPhoneApp(action);
+      }
+    },
+    [handleSelectPhoneApp, openGarnishIfSteeped]
+  );
+
+  const handleTakeQuickQuizForEvent = useCallback(
+    (eventId: string) => {
+      const task = taskOrders.find((t) => t.eventId === eventId);
+      const pool = task?.moduleId ? (moduleQuestions[task.moduleId] ?? []) : [];
+      const allModuleQs = Object.values(moduleQuestions).flat();
+      const picked =
+        pool.length > 0
+          ? pool[Math.floor(Math.random() * pool.length)]
+          : pickRandomQuizQuestion(
+              studyNotes,
+              taskOrders,
+              Math.random,
+              recentQuizIds,
+              allModuleQs,
+              quizStats
+            );
+      if (!picked) {
+        setScheduleOpen(true);
+        setOwlToast('Attach a module file (PDF/TXT/MD) to unlock quizzes!');
+        return;
+      }
+      setRecentQuizIds((prev) => [...prev.slice(-8), picked.id]);
+      setActiveQuiz({
+        mode: 'hotel_bell',
+        visitorId: 'hedgehog',
+        guestName: task?.title ?? 'Quiz Buddy',
+        question: picked,
+      });
+    },
+    [taskOrders, moduleQuestions, studyNotes, recentQuizIds]
+  );
+
+  const handleNotificationAction = useCallback(
+    (item: AppNotificationItem) => {
+      setNotificationsOpen(false);
+      setToastNotifId(null);
+      if (item.kind === 'medication') {
+        const medId = item.meta?.medId;
+        if (medId) {
+          toggleMedicationLog(medId);
+          playOrderDelight(soundEnabled);
+          setOwlToast(`Logged ${item.meta?.medName ?? 'medication'} as taken (+15 Beans)!`);
+        } else {
+          setHealthHubTab('today');
+          setActiveView('health');
+        }
+      } else if (item.kind === 'exam_quiz') {
+        if (item.meta?.eventId) {
+          handleTakeQuickQuizForEvent(item.meta.eventId);
+        } else {
+          setScheduleOpen(true);
+        }
+      } else if (item.kind === 'burnout_break') {
+        setRecoveryInitialTab('breathe');
+        setRecoveryOpen(true);
+      } else if (item.kind === 'morning_checkin') {
+        setHealthHubTab('today');
+        setActiveView('health');
+      }
+    },
+    [toggleMedicationLog, soundEnabled, handleTakeQuickQuizForEvent]
+  );
+
+  const handleSendTestNotification = useCallback(() => {
+    const testItem: AppNotificationItem = {
+      id: `test-reminder-${Date.now()}`,
+      kind: 'medication',
+      title: 'Test Reminder: Vitamin D3',
+      body: 'Gentle reminder check — click Mark Taken or Snooze 15m (respects quiet hours!).',
+      createdAt: new Date().toISOString(),
+      read: false,
+      actionLabel: 'Mark Taken',
+      meta: { medName: 'Vitamin D3 (Demo)' },
+    };
+    pushNotification(testItem);
+    setToastNotifId(testItem.id);
+    playFluffChime(soundEnabled);
+  }, [pushNotification, soundEnabled]);
+
+  // Background Reminder & Upcoming-Exam Auto-Quiz Evaluator
+  useEffect(() => {
+    if (showTitleScreen || morningRitualOpen) return;
+    const due = evaluateDueReminders({
+      now,
+      todayKey,
+      medicationLogs,
+      taskOrders,
+      burnoutScore: 40,
+      calm,
+      morningCheckInDone: recoveryCheckIns.some((r) => r.dateKey === todayKey),
+      existingNotifications: notifications,
+      prefs: notificationPrefs,
+    });
+    if (due.length > 0) {
+      const first = due[0];
+      const added = pushNotification(first);
+      if (added) setToastNotifId(first.id);
+    }
+  }, [
+    now,
+    showTitleScreen,
+    morningRitualOpen,
+    todayKey,
+    medicationLogs,
+    taskOrders,
+    calm,
+    recoveryCheckIns,
+    notifications,
+    notificationPrefs,
+    pushNotification,
+  ]);
 
   // Timers pause during Morning Ritual, Quiz, Hotel Tower, Notes, Breathing, OwlPhone, and menus — NOT during active brewing!
   const isShiftTimerPaused =
+    Boolean(activeCareAlert) ||
     morningRitualOpen ||
     Boolean(activeQuiz) ||
     cameraViewMode === 'tower' ||
@@ -680,18 +1311,24 @@ export function App() {
     sipPanelOpen ||
     recoveryOpen ||
     phoneOpen ||
+    radialWheelOpen ||
     sleepOpen ||
-    studiesOpen ||
+    clinicalOpen ||
     scheduleOpen ||
     shopOpen ||
     recipesOpen ||
     optionsOpen ||
     demoOpen ||
+    certOpen ||
+    statsOpen ||
+    reviewsOpen ||
+    loanOpen ||
     brewStartOpen ||
     Boolean(lastShiftSummary) ||
     isBedtimeLocked;
 
   const anyModalOpen =
+    Boolean(activeCareAlert) ||
     morningRitualOpen ||
     Boolean(activeQuiz) ||
     brewOpen ||
@@ -699,16 +1336,92 @@ export function App() {
     sipPanelOpen ||
     recoveryOpen ||
     phoneOpen ||
+    radialWheelOpen ||
     sleepOpen ||
-    studiesOpen ||
+    clinicalOpen ||
     scheduleOpen ||
     shopOpen ||
     recipesOpen ||
     optionsOpen ||
     demoOpen ||
+    certOpen ||
+    statsOpen ||
+    reviewsOpen ||
+    loanOpen ||
     brewStartOpen ||
     Boolean(lastShiftSummary) ||
     isBedtimeLocked;
+
+  // Gentle auto-café autopilot: keep Lobby warmly alive in untimed Relax mode
+  useEffect(() => {
+    if (!showTitleScreen && !morningRitualOpen && cafeFlow.mode === 'idle') {
+      startCafeShift('relax');
+    }
+  }, [showTitleScreen, morningRitualOpen, cafeFlow.mode, startCafeShift]);
+
+  // Global Keybinds: [1][2][3] views, [T]/[V] Health tabs, [M] Notifs, [C] Schedule, [?] Help, [Esc] Cancel Hotel Placement
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if (showTitleScreen || morningRitualOpen || isTypingElement(e.target)) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+
+      if (e.key === 'Escape' && hotelToolMode === 'build' && selectedBuildRoomType) {
+        e.preventDefault();
+        setSelectedBuildRoomType(null);
+        setHotelToolMode('select');
+        setOwlToast('Exited room placement mode.');
+        return;
+      }
+      if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+        return;
+      }
+      if (anyModalOpen || notificationsOpen || shortcutsOpen) return;
+
+      if (key === '1') {
+        e.preventDefault();
+        setBuildMode(false);
+        setActiveView('health');
+      } else if (key === '2') {
+        e.preventDefault();
+        setBuildMode(false);
+        setActiveView('cafe');
+        setCameraViewMode('cafe');
+      } else if (key === '3') {
+        e.preventDefault();
+        setBuildMode(false);
+        setActiveView('tower');
+        setCameraViewMode('tower');
+      } else if (key === 't' && activeView === 'health') {
+        e.preventDefault();
+        setHealthHubTab('today');
+      } else if (key === 'v' && activeView === 'health') {
+        e.preventDefault();
+        setHealthHubTab('visit');
+      } else if (key === 'm') {
+        e.preventDefault();
+        setNotificationsOpen((v) => !v);
+      } else if (key === 'c') {
+        e.preventDefault();
+        setScheduleOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, [
+    showTitleScreen,
+    morningRitualOpen,
+    hotelToolMode,
+    selectedBuildRoomType,
+    anyModalOpen,
+    notificationsOpen,
+    shortcutsOpen,
+    activeView,
+  ]);
 
   const cameraFocus: CameraFocusMode = buildMode
     ? 'build'
@@ -721,7 +1434,7 @@ export function App() {
           : 'roam';
 
   const useTwilightTheme =
-    lightingMode === 'night' ||
+    sampleDayNightLighting(cycleHour).isNightLike ||
     isBedtimeLocked ||
     (eveningWindDown && cafeFlow.mode === 'relax');
 
@@ -733,19 +1446,31 @@ export function App() {
     !demoOpen;
 
   const showHotelControlBar =
+    activeView === 'tower' &&
     cameraViewMode === 'tower' &&
     !showTitleScreen &&
     !showBedtimeOverlay &&
     !buildMode &&
-    !anyModalOpen;
+    !anyModalOpen &&
+    !notificationsOpen &&
+    !shortcutsOpen;
 
   const openScheduleTasks = useMemo(
     () => taskOrders.filter((t) => t.status === 'open'),
     [taskOrders]
   );
 
+  const todayMorningMeds = useMemo(
+    () =>
+      medicationLogs.filter(
+        (m) => m.dateKey === todayKey && !m.taken
+      ),
+    [medicationLogs, todayKey]
+  );
+
   return (
     <main
+      data-cafe-plot-tier={cafePlotTier}
       className={`relative h-dvh w-screen overflow-hidden bg-[#F7EFE0] ${
         useTwilightTheme ? 'theme-twilight' : ''
       }`}
@@ -758,10 +1483,50 @@ export function App() {
         isShiftTimerPaused={isShiftTimerPaused}
         cameraFocus={cameraFocus}
         buildMode={buildMode}
+        buildRotationDeg={buildRotationDeg}
+        buildRotationMode={buildRotationMode}
+        onChangeBuildRotationDeg={setBuildRotationDeg}
         selectedBuildDecorId={selectedBuildDecorId}
         teleportToCounterTick={teleportToCounterTick}
         walkToGuestTick={walkToGuestTick}
-        onSelectAnchorSlot={handleSelectAnchorSlot}
+        onSelectAnchorSlot={(anchorId) => {
+          if (selectedBuildDecorId === null) {
+            removeDecor(anchorId);
+            playTapSound(soundEnabled);
+            setOwlToast('Removed decor item from anchor spot.');
+            return;
+          }
+          const ok = placeDecor(anchorId, selectedBuildDecorId);
+          const item = getDecorById(selectedBuildDecorId);
+          if (ok) {
+            playDecorPlace(soundEnabled);
+            setOwlToast(
+              item?.category === 'hanging'
+                ? `Hung ${item.name} overhead!`
+                : `Placed ${item?.name ?? 'decor'} on spot!`
+            );
+          } else {
+            playTapSound(soundEnabled);
+            setOwlToast(
+              `${item?.name ?? 'That item'} cannot be placed on that spot.`
+            );
+          }
+        }}
+        onPlaceGridDecor={(decorId, col, row, rotation, rotationDeg) => {
+          placeDecorOnGrid(decorId, col, row, rotation, rotationDeg);
+          playDecorPlace(soundEnabled);
+          const item = getDecorById(decorId);
+          const placedDeg =
+            Math.round(getDecorRotationDeg(rotation, rotationDeg)) % 360;
+          setOwlToast(
+            `Placed ${item?.name ?? 'decor'} on terrace grid (${placedDeg}°)!`
+          );
+        }}
+        onRemoveGridDecor={(id) => {
+          removeGridDecor(id);
+          playTapSound(soundEnabled);
+          setOwlToast('Removed decor item from terrace grid.');
+        }}
         onInteractStation={handleInteractStation}
         onInteractGuest={handleClickSeatedGuest}
         onInteractHotelDesk={handleInteractHotelDesk}
@@ -769,6 +1534,74 @@ export function App() {
         onClickSeatedGuest={handleClickSeatedGuest}
         onClickHotelRoom={handleClickHotelRoom}
         onClickOwl={handleClickOwl}
+        towerZoomPreset={towerZoomPreset}
+        hotelToolMode={hotelToolMode}
+        selectedBuildRoomType={selectedBuildRoomType}
+        onNearestKitchenStationChange={(station) => {
+          setNearestKitchenStation(station);
+          if (station !== 'pantry') {
+            setPantryPickerPinned(false);
+          }
+        }}
+        walkToStationTick={walkToStationTick}
+        onExpandWing={() => {
+          const res = expandHotelWing();
+          if (res.ok) {
+            playOrderDelight(soundEnabled);
+            setOwlToast(`Expanded hotel wing to ${res.slotsPerFloor} slots/floor!`);
+          } else {
+            setOwlToast(res.reason ?? 'Could not expand wing.');
+          }
+        }}
+        onExpandShaft={() => {
+          const res = expandElevatorShaft();
+          if (res.ok) {
+            playOrderDelight(soundEnabled);
+            setOwlToast(`Extended elevator shaft to Floor ${res.elevatorMaxFloor}!`);
+          } else {
+            setOwlToast(res.reason ?? 'Could not expand shaft.');
+          }
+        }}
+        onBuildHotelRoomAtSlot={(roomId: string, type: BuildableHotelRoomType) => {
+          const res = buildHotelRoom(roomId, type);
+          if (res.ok) {
+            playOrderDelight(soundEnabled);
+            setSelectedHotelRoomId(roomId);
+            const meta = getHotelRoomMeta(type);
+            const nextState = useSteepStore.getState();
+            const hasMoreEmpty = nextState.hotel.rooms.some(
+              (r) => r.floor >= 2 && r.type === null && r.id !== roomId
+            );
+            const canAffordNext =
+              meta ? nextState.beans >= meta.cost : false;
+            if (!hasMoreEmpty || !canAffordNext) {
+              setSelectedBuildRoomType(null);
+              setHotelToolMode('select');
+              setOwlToast(
+                !hasMoreEmpty
+                  ? 'Room built! Unlock another floor for more space.'
+                  : 'Room built! Exiting placement mode (need more Beans for another).'
+              );
+            } else {
+              setOwlToast(
+                `Built ${meta?.name ?? 'room'}! Click another green-bordered room or press Esc.`
+              );
+            }
+          } else {
+            setOwlToast(res.reason ?? 'Could not build room here.');
+          }
+        }}
+        onDemolishHotelRoom={(roomId: string) => {
+          const res = demolishHotelRoom(roomId);
+          if (res.ok) {
+            playTapSound(soundEnabled);
+            if (selectedHotelRoomId === roomId) setSelectedHotelRoomId(null);
+            setOwlToast(`Demolished room (+${res.refund} Beans refund).`);
+          } else {
+            setOwlToast(res.reason ?? 'Could not demolish room.');
+          }
+        }}
+        onInteractKitchenStation={handleInteractKitchenStation}
       />
 
       {/* Low Calm gently dims the café. Visual only; never removes progress. */}
@@ -778,9 +1611,13 @@ export function App() {
         style={{ opacity: calm >= 60 ? 0 : ((60 - calm) / 60) * 0.3 }}
       />
 
-      {/* Overcooked-inspired "OPEN!" / "RELAX!" shift start splash */}
+      {/* Overcooked-inspired "OPEN!" / "RELAX!" shift start splash (Café Lobby view only) */}
       <ShiftOpenSplash
-        mode={cafeFlow.mode === 'idle' ? null : cafeFlow.mode}
+        mode={
+          activeView === 'cafe' && cafeFlow.mode !== 'idle'
+            ? cafeFlow.mode
+            : null
+        }
         tick={shiftOpenSplashTick}
       />
 
@@ -800,27 +1637,14 @@ export function App() {
           }}
           onOpenOptions={() => setOptionsOpen(true)}
         />
-      ) : showBedtimeOverlay ? (
-        <BedtimeLockOverlay
-          open={showBedtimeOverlay}
-          sleepSettings={sleepSettings}
-          minutesUntilWake={wakeMinutes}
-          onOpenSleepBreathing={() => {
-            setRecoveryInitialTab('sleep_breathe');
-            setRecoveryOpen(true);
-          }}
-          onEnableJudgeOverride={() => {
-            updateSleepSettings({ judgeOverride: true });
-            setOwlToast('Demo / Judge Override enabled — Steepy reopened.');
-          }}
-          onOpenSleepSettings={() => {
-            setSleepInitialTab('sleep');
-            setSleepOpen(true);
-          }}
-        />
       ) : buildMode ? (
         <BuildModeBar
           selectedDecorId={selectedBuildDecorId}
+          buildRotationDeg={buildRotationDeg}
+          buildRotationMode={buildRotationMode}
+          onToggleRotationMode={handleToggleBuildRotationMode}
+          onChangeRotationDeg={setBuildRotationDeg}
+          onRotate={handleRotateBuild}
           onSelectDecor={setSelectedBuildDecorId}
           onExitBuildMode={() => setBuildMode(false)}
           onOpenShop={() => setShopOpen(true)}
@@ -830,6 +1654,7 @@ export function App() {
           owlToast={owlToast}
           onDismissOwlToast={() => setOwlToast(null)}
           onOpenPhone={() => setPhoneOpen(true)}
+          onOpenRadialWheel={() => setRadialWheelOpen(true)}
           onOpenBrewStation={openBrewStation}
           onOpenBrewGuest={(guestId) => openBrewForGuest(guestId)}
           onClickSeatedGuest={handleClickSeatedGuest}
@@ -843,25 +1668,128 @@ export function App() {
             setRecoveryOpen(true);
           }}
           onOpenSleep={() => {
-            setSleepInitialTab('sleep');
-            setSleepOpen(true);
+            setHealthHubTab('today');
+            setActiveView('health');
           }}
           onOpenDemo={() => setDemoOpen(true)}
           onResumeStudy={() => setSipPanelOpen(true)}
+          activeView={activeView}
           cameraViewMode={cameraViewMode}
+          onChangeView={(view) => {
+            setBuildMode(false);
+            setActiveView(view);
+            if (view === 'cafe' || view === 'tower') {
+              setCameraViewMode(view);
+            }
+          }}
           onToggleCameraView={(mode) => {
             setBuildMode(false);
+            setActiveView(mode);
             setCameraViewMode(mode);
           }}
+          onOpenNotifications={() => setNotificationsOpen(true)}
+          onOpenShortcuts={() => setShortcutsOpen(true)}
+          onOpenGarnishModal={() => {
+            openGarnishIfSteeped();
+          }}
+          unreadNotificationsCount={notifications.filter((n) => !n.read).length}
+          onOpenCertification={() => setCertOpen(true)}
+          onTriggerScholarQuiz={handleTriggerScholarQuiz}
+          onOpenClinical={(tab) => {
+            setHealthHubTab(tab === 'vitals' ? 'visit' : 'today');
+            setActiveView('health');
+          }}
+          comboStreak={kitchen.comboStreak}
         />
       )}
+
+      {/* Primary Health Hub [1]: Today's Check-In & Share for Visit */}
+      <HealthHubView
+        open={
+          activeView === 'health' &&
+          !showTitleScreen &&
+          !morningRitualOpen &&
+          !buildMode &&
+          !anyModalOpen &&
+          !notificationsOpen &&
+          !shortcutsOpen
+        }
+        activeTab={healthHubTab}
+        onChangeTab={setHealthHubTab}
+        onOpenSchedule={() => setScheduleOpen(true)}
+        onOpenBreathe={() => {
+          setRecoveryInitialTab('breathe');
+          setRecoveryOpen(true);
+        }}
+        onOpenCafe={() => {
+          setActiveView('cafe');
+          setCameraViewMode('cafe');
+        }}
+        onTakeQuickQuiz={handleTakeQuickQuizForEvent}
+      />
+
+      {/* Overcooked! Live Kitchen HUD Overlay (visible during active Café shifts) */}
+      <KitchenHudOverlay
+        kitchen={kitchen}
+        activeGuests={cafeFlow.guests}
+        nearestStation={nearestKitchenStation}
+        soundEnabled={soundEnabled}
+        slotsPerFloor={hotel.slotsPerFloor}
+        forceShowPantry={pantryPickerPinned}
+        carryingCup={carryingCup}
+        onDeliverCarrying={(guestId) => handleClickSeatedGuest(guestId)}
+        visible={
+          activeView === 'cafe' &&
+          cameraViewMode === 'cafe' &&
+          cafeFlow.mode !== 'idle' &&
+          !showTitleScreen &&
+          !showBedtimeOverlay &&
+          !anyModalOpen &&
+          !buildMode
+        }
+        onPickBase={(base: DrinkBaseId) => {
+          pickPantryBase(base);
+          setPantryPickerPinned(false);
+          const baseLabel = getDrinkBaseMeta(base).label;
+          setOwlToast(
+            `Grabbed ${baseLabel} leaves — walk to an empty kettle!`
+          );
+        }}
+        onToggleGarnish={(modifier: DrinkModifierId) => {
+          interactGarnish(modifier);
+        }}
+        onClearTrash={() => {
+          interactTrash();
+        }}
+        onTogglePrepSlot={() => {
+          interactGarnish();
+        }}
+        onInteractKettle={(idx: number) => {
+          guideToStation(`kettle_${idx}` as StationId);
+        }}
+        onWalkToStation={(stationId) => {
+          guideToStation(stationId);
+        }}
+      />
 
       {/* 3D Theme Hotel Tower Control Bar */}
       {showHotelControlBar && (
         <HotelControlBar
           selectedRoomId={selectedHotelRoomId}
           onSelectRoom={setSelectedHotelRoomId}
-          onBackToCafe={() => setCameraViewMode('cafe')}
+          onBackToCafe={() => {
+            setActiveView('cafe');
+            setCameraViewMode('cafe');
+          }}
+          towerZoomPreset={towerZoomPreset}
+          onChangeZoomPreset={setTowerZoomPreset}
+          hotelToolMode={hotelToolMode}
+          onChangeToolMode={setHotelToolMode}
+          selectedBuildRoomType={selectedBuildRoomType}
+          onSelectBuildRoomType={setSelectedBuildRoomType}
+          onOpenLoanModal={() => setLoanOpen(true)}
+          onOpenReviewsModal={() => setReviewsOpen(true)}
+          onOpenStatsModal={() => setStatsOpen(true)}
         />
       )}
 
@@ -872,11 +1800,52 @@ export function App() {
         openScheduleTasks={openScheduleTasks}
         studyNotes={studyNotes}
         estimatedHotelBonus={estimatedHotelBonus}
+        todayMorningMeds={todayMorningMeds}
         onComplete={(payload) => {
           const res = completeMorningRitual(payload);
+          let healthBonusCount = 0;
+          const nowIso = new Date().toISOString();
+          if (
+            payload.morningVital &&
+            (payload.morningVital.systolic || payload.morningVital.diastolic)
+          ) {
+            addClinicalVital({
+              timestamp: nowIso,
+              dateKey: todayKey,
+              slot: 'am',
+              ...(payload.morningVital.systolic
+                ? { systolic: payload.morningVital.systolic }
+                : {}),
+              ...(payload.morningVital.diastolic
+                ? { diastolic: payload.morningVital.diastolic }
+                : {}),
+              source: 'manual',
+              note: 'Morning Ritual quick check-in',
+            });
+            healthBonusCount += 1;
+          }
+          if (payload.takenMedIds && payload.takenMedIds.length > 0) {
+            for (const medId of payload.takenMedIds) {
+              toggleMedicationLog(medId);
+              healthBonusCount += 1;
+            }
+          }
+          if (payload.recoveryCheckIn) {
+            upsertTodayRecoveryCheckIn({
+              comfortLevel: payload.recoveryCheckIn.comfortLevel,
+              difficultyNote: payload.recoveryCheckIn.difficultyNote,
+              difficultyTags: payload.recoveryCheckIn.difficultyTags,
+            });
+            payload.recoveryCheckIn.doneMilestoneIndices.forEach((idx) => {
+              const label = DEFAULT_RECOVERY_MILESTONE_LABELS[idx];
+              if (label) toggleRecoveryMilestone(`m-${idx}`);
+            });
+          }
           playOrderDelight(soundEnabled);
           setOwlToast(
-            `Good morning, ${profile.name}! +${res.totalBeansAwarded} Beans (incl. +${res.morningHotelBonusBeans} Morning Hotel Bonus).`
+            healthBonusCount > 0
+              ? `Good morning, ${profile.name}! +${res.totalBeansAwarded} Beans (+${healthBonusCount * 15} Health Check-In Beans & Herb Planter blooming!).`
+              : `Good morning, ${profile.name}! +${res.totalBeansAwarded} Beans (incl. +${res.morningHotelBonusBeans} Morning Hotel Bonus).`
           );
         }}
       />
@@ -884,7 +1853,11 @@ export function App() {
       {/* Shared Strict Note/Schedule Quiz & Order-Taking Dialogue */}
       <GuestQuizModal
         open={Boolean(activeQuiz)}
-        mode={activeQuiz?.mode ?? 'cafe_order'}
+        mode={
+          activeQuiz?.mode === 'scholar_vip'
+            ? 'cafe_order'
+            : activeQuiz?.mode ?? 'cafe_order'
+        }
         visitorId={activeQuiz?.visitorId ?? 'hedgehog'}
         guestName={activeQuiz?.guestName ?? 'Guest'}
         drinkRecipeName={activeQuiz?.drinkRecipeName}
@@ -896,7 +1869,20 @@ export function App() {
           setActiveQuiz(null);
           if (!current) return;
 
-          if (current.mode === 'cafe_order' && current.guestId) {
+          if (current.mode === 'scholar_vip' && current.guestId) {
+            if (result.answered && result.correct) {
+              claimScholarVipQuiz(current.guestId);
+              recordQuizResult({ source: 'cafe', correct: true });
+              playOrderDelight(soundEnabled);
+              setOwlToast(
+                `🎓 Scholar VIP bonus! ${current.guestName} cup now pays 2× Beans & +8 Rep!`
+              );
+            } else {
+              setOwlToast(
+                `Good review! Serve ${current.guestName} anytime — zero penalty.`
+              );
+            }
+          } else if (current.mode === 'cafe_order' && current.guestId) {
             const quizOutcome =
               current.question && result.answered
                 ? result.correct
@@ -911,7 +1897,10 @@ export function App() {
             }
             takeGuestOrder(current.guestId, quizOutcome);
             setBrewGuestId(current.guestId);
-            setBrewOpen(true);
+            setLastOrderQuizQuestion(current.question);
+            setOwlToast(
+              `Order taken for ${current.guestName} — walk to the Brew Station (E)!`
+            );
           } else if (current.mode === 'hotel_fluff' && current.roomId) {
             const wrongQuizAnswer = result.answered && !result.correct;
             const res = fluffHotelRoom(current.roomId, { wrongQuizAnswer });
@@ -995,11 +1984,15 @@ export function App() {
       {/* Gameplay, Study, Mental Health & Sleep Modals */}
       <TactileBrewModal
         open={brewOpen}
-        guestId={brewGuestId}
-        onClose={() => setBrewOpen(false)}
+        guestId={practiceRecipeId ? null : brewGuestId}
+        onClose={() => {
+          setBrewOpen(false);
+          setPracticeRecipeId(null);
+        }}
         onSelectAnotherGuest={(nextId) => setBrewGuestId(nextId)}
         onOpenNotes={() => {
           setBrewOpen(false);
+          setPracticeRecipeId(null);
           setNotesPickEventId(null);
           setNotesInitialTab('study');
           setNotesOpen(true);
@@ -1019,28 +2012,6 @@ export function App() {
         onLeave={() => setSipPanelOpen(false)}
       />
 
-      <SleepWellnessModal
-        open={sleepOpen}
-        initialTab={sleepInitialTab}
-        onClose={() => setSleepOpen(false)}
-        onOpenSleepBreathing={() => {
-          setSleepOpen(false);
-          setRecoveryInitialTab('sleep_breathe');
-          setRecoveryOpen(true);
-        }}
-      />
-
-      <StudiesModal
-        open={studiesOpen}
-        onClose={() => setStudiesOpen(false)}
-      />
-
-      <RecoveryStationsModal
-        open={recoveryOpen}
-        initialTab={recoveryInitialTab}
-        onClose={() => setRecoveryOpen(false)}
-      />
-
       <ScheduleModal
         open={scheduleOpen}
         onClose={() => setScheduleOpen(false)}
@@ -1049,6 +2020,37 @@ export function App() {
           setRecoveryInitialTab('breathe');
           setRecoveryOpen(true);
         }}
+        onTakeQuickQuiz={handleTakeQuickQuizForEvent}
+      />
+
+      <NotificationCenter
+        open={notificationsOpen}
+        onClose={() => setNotificationsOpen(false)}
+        onAction={handleNotificationAction}
+        onSendTestNotification={handleSendTestNotification}
+      />
+
+      <NotificationToastBanner
+        item={
+          toastNotifId
+            ? notifications.find((n) => n.id === toastNotifId && !n.read) ?? null
+            : null
+        }
+        onAction={handleNotificationAction}
+        onSnooze={(id) => {
+          snoozeMedicationReminder(id, 15);
+          setToastNotifId(null);
+          setOwlToast('Reminder snoozed gently for 15 minutes.');
+        }}
+        onDismiss={(id) => {
+          markNotificationRead(id);
+          setToastNotifId(null);
+        }}
+      />
+
+      <ShortcutLegendModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
       />
 
       <DecorShopModal
@@ -1060,6 +2062,24 @@ export function App() {
       <RecipeBookModal
         open={recipesOpen}
         onClose={() => setRecipesOpen(false)}
+        onPracticeRecipe={(recipeId: string) => {
+          const rec = getRecipeById(recipeId);
+          setRecipesOpen(false);
+          if (cafeFlow.mode !== 'idle') {
+            setPantryPickerPinned(true);
+            guideToStation('pantry');
+            setOwlToast(
+              `Practice ${rec?.name ?? 'this recipe'} live at the Pantry & Kettles!`
+            );
+            return;
+          }
+          setPracticeRecipeId(recipeId);
+          setBrewGuestId(null);
+          setBrewOpen(true);
+          if (rec) {
+            setOwlToast(`Practice Brew: ${rec.name} (won't affect shifts)!`);
+          }
+        }}
       />
 
       <OptionsModal
@@ -1074,6 +2094,58 @@ export function App() {
       />
 
       <DemoModal open={demoOpen} onClose={() => setDemoOpen(false)} />
+
+      {/* Theme Hotel Tycoon Modals */}
+      <HotelCertificationModal
+        open={certOpen}
+        onClose={() => setCertOpen(false)}
+        hotel={hotel}
+        beans={beans}
+        onCertify={() => {
+          const res = certifyHotelStar();
+          if (res.ok) {
+            playOrderDelight(soundEnabled);
+            setOwlToast(`🎉 Certified ${res.newStars}★ Steepy Hotel!`);
+          } else {
+            setOwlToast(res.reason ?? 'Requirements not met yet.');
+          }
+        }}
+      />
+
+      <CareAlertModal
+        alert={activeCareAlert}
+        soundEnabled={soundEnabled}
+        onDismiss={dismissCareAlert}
+        onOpenReport={() => {
+          dismissCareAlert();
+          setHealthHubTab('visit');
+          setActiveView('health');
+        }}
+        onOpenBreathe={() => {
+          dismissCareAlert();
+          setRecoveryInitialTab('breathe');
+          setRecoveryOpen(true);
+        }}
+      />
+
+      <RadialWheelOverlay
+        open={radialWheelOpen}
+        soundEnabled={soundEnabled}
+        onClose={() => setRadialWheelOpen(false)}
+        onSelect={handleSelectRadialAction}
+      />
+
+      <RecoveryStationsModal
+        open={recoveryOpen}
+        initialTab={recoveryInitialTab}
+        onClose={() => setRecoveryOpen(false)}
+      />
+
+      <GuestReviewsModal
+        open={reviewsOpen}
+        onClose={() => setReviewsOpen(false)}
+        hotel={hotel}
+      />
     </main>
   );
 }
