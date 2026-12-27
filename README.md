@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./public/ui/sprites/crest-steepy.png" alt="Steepy crest" width="180" />
+<img src="./public/ui/brand/steepy.svg" alt="Steepy logo" width="180" />
 
 # Steepy
 
@@ -11,7 +11,7 @@
 [![Three.js](https://img.shields.io/badge/Three.js-3D-D47452?style=flat-square)](#tech-stack)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F6C453?style=flat-square)](./LICENSE)
 
-*Brew warm drinks for woodland guests, turn PDF notes into quick quizzes, unwind with calm rituals, and build your own little getaway — all saved right on your device.*
+_Brew warm drinks for woodland guests, turn PDF notes into quick quizzes, unwind with calm rituals, and build your own little getaway — all saved right on your device._
 
 </div>
 
@@ -19,14 +19,14 @@
 
 ## Features
 
-| Area | Highlights |
-|---|---|
-| **3D Café & Terrace** | Serve tea to 8 woodland visitors, run a tactile kettle-and-pantry flow, and decorate your terrace (including seasonal Pasko decor). |
-| **Cutaway Theme Hotel** | Build, furnish, and upgrade cozy rooms as guests check in after a warm cup. |
-| **Study & Smart Quizzes** | Upload PDF notes for Multiple Choice, Identification, Fill-in-the-Blank, and Matching quizzes — powered by Gemini or offline fallback. |
-| **Calm & Sleep Rituals** | Burnout radar, guided breathing, gentle sleep curfew, and daily planning. |
-| **Health Hub & Reports** | Optional vitals tracking (BP, glucose, weight, sleep, cycle, meds), offline OCR (`tesseract.js`), and 1-tap 7-day PDF/PNG exports. |
-| **Local-First & Cozy Audio** | Adaptive day, twilight, and night music with SFX, stored in `localStorage` & IndexedDB — zero login wall. |
+| Area                         | Highlights                                                                                                                             |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **3D Café & Terrace**        | Serve tea to 8 woodland visitors, run a tactile kettle-and-pantry flow, and decorate your terrace (including seasonal Pasko decor).    |
+| **Cutaway Theme Hotel**      | Build, furnish, and upgrade cozy rooms as guests check in after a warm cup.                                                            |
+| **Study & Smart Quizzes**    | Upload PDF notes for Multiple Choice, Identification, Fill-in-the-Blank, and Matching quizzes — powered by Gemini or offline fallback. |
+| **Calm & Sleep Rituals**     | Burnout radar, guided breathing, gentle sleep curfew, and daily planning.                                                              |
+| **Health Hub & Reports**     | Optional vitals tracking (BP, glucose, weight, sleep, cycle, meds), offline OCR (`tesseract.js`), and 1-tap 7-day PDF/PNG exports.     |
+| **Local-First & Cozy Audio** | Adaptive day, twilight, and night music with SFX, stored in `localStorage` & IndexedDB — zero login wall.                              |
 
 ## How to Run
 
@@ -41,7 +41,7 @@ pnpm run dev
 
 Open `http://localhost:5173`. Offline quizzes work right out of the box.
 
-### 2. Enable AI Quizzes *(optional)*
+### 2. Enable AI Quizzes _(optional)_
 
 To enable Gemini-powered quiz generation via the Cloudflare Worker (`/api/*`), create a gitignored `.dev.vars` file at the repo root:
 
