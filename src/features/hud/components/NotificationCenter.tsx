@@ -17,7 +17,7 @@ import {
 } from '../engine/notificationEngine';
 import { playTapSound } from '@/shared/utils/sound';
 import { useSteepStore } from '@/store/useSteepStore';
-import type  { AppNotificationItem } from '@/features/hud/types';
+import type  { AppNotificationItem } from '../types';
 import { FIGMA_COLORS } from '@/shared/ui/figmaTokens';
 import { KeybindPill } from '@/shared/ui/KeybindPill';
 

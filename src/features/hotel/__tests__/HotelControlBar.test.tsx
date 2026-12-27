@@ -6,7 +6,7 @@ import {
   HOTEL_COLOR_PRESETS,
   getFloorUnlockCost,
   getWingExpansionCost,
-} from '@/features/hotel/engine';
+} from '../engine';
 import { useSteepStore } from '@/store/useSteepStore';
 import type { HotelRoomSlot } from '../types';
 
