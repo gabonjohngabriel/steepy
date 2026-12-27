@@ -86,7 +86,7 @@ describe('gemini-quiz worker', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(calledUrl).toContain('generativelanguage.googleapis.com');
-    expect(calledUrl).toContain('models/gemini-4-hydrogen:generateContent');
+    expect(calledUrl).toContain('models/gemini-3.5-flash-lite:generateContent');
     expect(calledUrl).not.toContain('test-secret-key');
     expect((calledInit.headers as Record<string, string>)['x-goog-api-key']).toBe(
       'test-secret-key'
@@ -94,7 +94,7 @@ describe('gemini-quiz worker', () => {
     const sentBody = JSON.parse(String(calledInit.body)) as {
       generationConfig?: { thinkingConfig?: { thinkingLevel?: string } };
     };
-    expect(sentBody.generationConfig?.thinkingConfig?.thinkingLevel).toBe('LOW');
+    expect(sentBody.generationConfig?.thinkingConfig?.thinkingLevel).toBe('minimal');
 
     const json = (await res.json()) as {
       questions: Array<{
@@ -413,7 +413,7 @@ describe('gemini-quiz worker', () => {
       upstreamErrorStatus: 'FAILED_PRECONDITION',
       upstreamErrorMessage:
         'User location is not supported for the API use. key=[REDACTED]',
-      model: 'gemini-4-hydrogen',
+      model: 'gemini-3.5-flash-lite',
       colo: 'HKG',
     });
   });

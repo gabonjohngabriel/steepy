@@ -2,9 +2,9 @@ import type { MatchingPair, NoteQuizQuestion, QuizFormat } from '../types/study.
 import { generateOfflineQuestions } from './pdfQuizOffline';
 import { extractPdfText, type PdfPageText } from './pdfText';
 
-const DEFAULT_TIMEOUT_MS = 30_000;
-const MAX_TEXT_CHARS = 30_000;
-const GEMINI_DIRECT_MODEL = 'gemini-4-hydrogen';
+const DEFAULT_TIMEOUT_MS = 45_000;
+const MAX_TEXT_CHARS = 12_000;
+const GEMINI_DIRECT_MODEL = 'gemini-3.5-flash-lite';
 
 export type QuizBackend = 'worker_gemini' | 'direct_gemini' | 'offline';
 
@@ -92,11 +92,39 @@ const VALID_FORMATS = new Set<QuizFormat>([
 ]);
 
 function joinPagesForPrompt(pages: readonly PdfPageText[]): string {
-  const joined = pages
-    .map((p) => `[Page ${p.page}]\n${p.text}`)
-    .join('\n\n')
-    .trim();
-  return joined.slice(0, MAX_TEXT_CHARS);
+  const formatted = pages
+    .map((p) => `[Page ${p.page}]\n${p.text.trim()}`)
+    .filter((block) => block.length > 0);
+  if (formatted.length === 0) return '';
+
+  const full = formatted.join('\n\n');
+  if (full.length <= MAX_TEXT_CHARS) return full;
+
+  const picked = new Set<number>();
+  let usedChars = 0;
+
+  const stride = Math.max(1, Math.floor(formatted.length / 8));
+  for (let i = 0; i < formatted.length; i += stride) {
+    const cost = formatted[i].length + (picked.size > 0 ? 2 : 0);
+    if (usedChars + cost > MAX_TEXT_CHARS) continue;
+    picked.add(i);
+    usedChars += cost;
+  }
+  for (let i = 0; i < formatted.length; i++) {
+    if (picked.has(i)) continue;
+    const cost = formatted[i].length + (picked.size > 0 ? 2 : 0);
+    if (usedChars + cost > MAX_TEXT_CHARS) continue;
+    picked.add(i);
+    usedChars += cost;
+  }
+
+  if (picked.size === 0) {
+    return formatted[0].slice(0, MAX_TEXT_CHARS);
+  }
+  return Array.from(picked)
+    .sort((a, b) => a - b)
+    .map((idx) => formatted[idx])
+    .join('\n\n');
 }
 
 /**
@@ -310,7 +338,7 @@ async function fetchDirectGeminiQuestions(
           },
         ],
         generationConfig: {
-          thinkingConfig: { thinkingLevel: 'LOW' },
+          thinkingConfig: { thinkingLevel: 'minimal' },
           responseMimeType: 'application/json',
           responseSchema: {
             type: 'OBJECT',

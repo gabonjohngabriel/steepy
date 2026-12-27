@@ -50,8 +50,8 @@ export interface WorkerQuizQuestion {
     sourcePage?: number;
 }
 
-const DEFAULT_MODEL = "gemini-4-hydrogen";
-const MAX_TEXT_LENGTH = 30_000;
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const MAX_TEXT_LENGTH = 12_000;
 const MIN_COUNT = 1;
 const MAX_COUNT = 15;
 
@@ -371,7 +371,7 @@ export default {
                         },
                     ],
                     generationConfig: {
-                        thinkingConfig: { thinkingLevel: "LOW" },
+                        thinkingConfig: { thinkingLevel: "minimal" },
                         responseMimeType: "application/json",
                         responseSchema: {
                             type: "OBJECT",

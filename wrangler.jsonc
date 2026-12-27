@@ -27,6 +27,6 @@
   },
   "vars": {
     "ALLOWED_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:8787,https://steepy.gabonjohngabriel.workers.dev",
-    "GEMINI_MODEL": "gemini-4-hydrogen"
+    "GEMINI_MODEL": "gemini-3.5-flash-lite"
   }
 }

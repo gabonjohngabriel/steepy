@@ -126,11 +126,11 @@ describe('quizClient', () => {
     );
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const [directUrl, directInit] = fetchMock.mock.calls[1] as [string, RequestInit];
-    expect(directUrl).toContain('models/gemini-4-hydrogen:generateContent');
+    expect(directUrl).toContain('models/gemini-3.5-flash-lite:generateContent');
     const directBody = JSON.parse(String(directInit.body)) as {
       generationConfig?: { thinkingConfig?: { thinkingLevel?: string } };
     };
-    expect(directBody.generationConfig?.thinkingConfig?.thinkingLevel).toBe('LOW');
+    expect(directBody.generationConfig?.thinkingConfig?.thinkingLevel).toBe('minimal');
     expect(res).toHaveLength(1);
     expect(res[0].answer).toBe('Cascading Style Sheets');
   });
@@ -150,8 +150,8 @@ describe('quizClient', () => {
     );
 
     const pending = buildModuleQuestionsDetailed('HTML_CSS', SAMPLE_PAGES, 5);
-    await vi.advanceTimersByTimeAsync(8_100);
-    // Should still be waiting at 8.1s because DEFAULT_TIMEOUT_MS is 30_000
+    await vi.advanceTimersByTimeAsync(30_100);
+    // Should still be waiting at 30.1s because DEFAULT_TIMEOUT_MS is 45_000
     let settled = false;
     void pending.then(() => {
       settled = true;
@@ -159,7 +159,7 @@ describe('quizClient', () => {
     await Promise.resolve();
     expect(settled).toBe(false);
 
-    await vi.advanceTimersByTimeAsync(22_000);
+    await vi.advanceTimersByTimeAsync(15_000);
     const result = await pending;
 
     expect(result.backend).toBe('offline');
