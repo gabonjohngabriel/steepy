@@ -10,7 +10,7 @@ export const DEFAULT_SLEEP_SETTINGS: SleepSettings = {
   bedtimeMinute: 0,
   wakeHour: 6,
   wakeMinute: 30,
-  curfewEnabled: true,
+  curfewEnabled: false,
   judgeOverride: false,
 };
 

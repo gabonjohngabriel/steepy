@@ -22,7 +22,8 @@ import {
   setAmbienceMode,
   syncAudioSettings,
 } from '@/shared/utils/sound';
-import { resetAudioContextForTests } from '../audioContext';
+import { getAudioContext, resetAudioContextForTests } from '../audioContext';
+import { playProceduralFallback } from '../proceduralFallback';
 import {
   getActiveVoiceCountForTests,
   loadAudioBuffer,
@@ -271,5 +272,51 @@ describe('Modular hybrid Web Audio engine', () => {
       expect(() => run()).not.toThrow();
     }
     expect(FakeAudioContext.instances).toHaveLength(0);
+  });
+
+  it('returns safely without throwing when AudioContext constructor throws', () => {
+    class ThrowingAudioContext {
+      constructor() {
+        throw new Error('AudioContext limit exceeded');
+      }
+    }
+    window.AudioContext =
+      ThrowingAudioContext as unknown as typeof AudioContext;
+
+    expect(() => getAudioContext()).not.toThrow();
+    expect(getAudioContext()).toBeNull();
+    expect(() => playTapSound(true)).not.toThrow();
+    expect(() => setAmbienceMode('rain', true)).not.toThrow();
+  });
+
+  it('guards throwing source.start() in samplePlayer, proceduralFallback, and ambience', async () => {
+    await loadAudioBuffer('/audio/ui/tap-1.mp3');
+    await loadAudioBuffer('/audio/ambience/rain.mp3');
+    const ctx = FakeAudioContext.instances[0];
+    ctx.createBufferSource = vi.fn(() => {
+      const s = new FakeBufferSourceNode();
+      s.start = vi.fn(() => {
+        throw new Error('InvalidStateError');
+      });
+      ctx.bufferSources.push(s);
+      return s;
+    });
+    ctx.createOscillator = vi.fn(() => {
+      const o = new FakeOscillatorNode();
+      o.start = vi.fn(() => {
+        throw new Error('InvalidStateError');
+      });
+      ctx.oscillators.push(o);
+      return o;
+    });
+
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(100);
+    expect(playSampleCue('tap')).toBe(false);
+    expect(getActiveVoiceCountForTests()).toBe(0);
+    expect(() => playProceduralFallback('tap')).not.toThrow();
+    expect(() => setAmbienceMode('rain', true)).not.toThrow();
+    vi.useRealTimers();
+    await new Promise((r) => setTimeout(r, 0));
   });
 });

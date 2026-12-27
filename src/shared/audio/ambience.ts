@@ -51,64 +51,80 @@ export function setAmbienceMode(
   const bus = getAmbienceBus();
   if (!ctx || !bus) return;
 
-  void loadAudioBuffer(entry.url).then((decoded) => {
-    if (token !== switchToken || currentAmbienceMode !== mode) return;
+  void loadAudioBuffer(entry.url)
+    .then((decoded) => {
+      if (token !== switchToken || currentAmbienceMode !== mode) return;
 
-    if (!decoded) {
-      const procCleanup = startProceduralAmbience(
-        mode,
-        () => token === switchToken && currentAmbienceMode === mode
-      );
-      if (procCleanup) activeCleanup = procCleanup;
-      return;
-    }
+      if (!decoded) {
+        const procCleanup = startProceduralAmbience(
+          mode,
+          () => token === switchToken && currentAmbienceMode === mode
+        );
+        if (procCleanup) activeCleanup = procCleanup;
+        return;
+      }
 
-    const activeCtx = getAudioContext();
-    const activeBus = getAmbienceBus();
-    if (!activeCtx || !activeBus) return;
+      const activeCtx = getAudioContext();
+      const activeBus = getAmbienceBus();
+      if (!activeCtx || !activeBus) return;
 
-    const source = activeCtx.createBufferSource();
-    source.buffer = decoded;
-    source.loop = true;
-
-    const loopGain = activeCtx.createGain();
-    loopGain.gain.setValueAtTime(0.0001, activeCtx.currentTime);
-    loopGain.gain.linearRampToValueAtTime(
-      entry.baseGain,
-      activeCtx.currentTime + CROSSFADE_SEC
-    );
-
-    source.connect(loopGain);
-    loopGain.connect(activeBus);
-    source.start();
-
-    let stopped = false;
-    activeCleanup = () => {
-      if (stopped) return;
-      stopped = true;
-      const now = activeCtx.currentTime;
+      let source: AudioBufferSourceNode | null = null;
+      let loopGain: GainNode | null = null;
       try {
-        loopGain.gain.cancelScheduledValues(now);
-        loopGain.gain.setValueAtTime(loopGain.gain.value, now);
-        loopGain.gain.linearRampToValueAtTime(0.0001, now + CROSSFADE_SEC);
-        source.stop(now + CROSSFADE_SEC + 0.05);
+        source = activeCtx.createBufferSource();
+        source.buffer = decoded;
+        source.loop = true;
+
+        loopGain = activeCtx.createGain();
+        loopGain.gain.setValueAtTime(0.0001, activeCtx.currentTime);
+        loopGain.gain.linearRampToValueAtTime(
+          entry.baseGain,
+          activeCtx.currentTime + CROSSFADE_SEC
+        );
+
+        source.connect(loopGain);
+        loopGain.connect(activeBus);
+        source.start();
       } catch {
         try {
-          source.stop();
+          source?.disconnect();
+          loopGain?.disconnect();
         } catch {
-          // ignore
+          // ignore teardown errors
         }
+        return;
       }
-      window.setTimeout(() => {
+
+      const activeSource = source;
+      const activeLoopGain = loopGain;
+      let stopped = false;
+      activeCleanup = () => {
+        if (stopped) return;
+        stopped = true;
+        const now = activeCtx.currentTime;
         try {
-          source.disconnect();
-          loopGain.disconnect();
+          activeLoopGain.gain.cancelScheduledValues(now);
+          activeLoopGain.gain.setValueAtTime(activeLoopGain.gain.value, now);
+          activeLoopGain.gain.linearRampToValueAtTime(0.0001, now + CROSSFADE_SEC);
+          activeSource.stop(now + CROSSFADE_SEC + 0.05);
         } catch {
-          // ignore
+          try {
+            activeSource.stop();
+          } catch {
+            // ignore
+          }
         }
-      }, Math.ceil((CROSSFADE_SEC + 0.12) * 1000));
-    };
-  });
+        window.setTimeout(() => {
+          try {
+            activeSource.disconnect();
+            activeLoopGain.disconnect();
+          } catch {
+            // ignore
+          }
+        }, Math.ceil((CROSSFADE_SEC + 0.12) * 1000));
+      };
+    })
+    .catch(() => {});
 }
 
 export function resetAmbienceForTests(): void {

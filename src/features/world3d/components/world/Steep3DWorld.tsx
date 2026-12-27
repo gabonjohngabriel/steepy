@@ -1314,7 +1314,11 @@ export function Steep3DWorld({
         const dynObstacles = getDynamicCourtyardObstacles(
           activeSlots,
           activePlotTier,
-          toPlacedSeatInputs(snapMove.placedGridDecor)
+          toPlacedSeatInputs(
+            Array.isArray(snapMove.placedGridDecor)
+              ? snapMove.placedGridDecor
+              : []
+          )
         );
         const dynBounds = getDynamicCourtyardBounds(activeSlots, activePlotTier);
 
@@ -1390,7 +1394,11 @@ export function Steep3DWorld({
           footstepAccumDist += frameMoved;
           if (footstepAccumDist >= 0.95) {
             footstepAccumDist %= 0.95;
-            playFootstep();
+            try {
+              playFootstep();
+            } catch {
+              // Ignore audio errors so they never abort the RAF frame.
+            }
           }
         } else {
           footstepAccumDist = 0;

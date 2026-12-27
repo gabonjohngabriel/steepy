@@ -80,6 +80,7 @@ export interface HudLayerProps {
     soundEnabled: boolean;
     hotel: HotelState;
     carryingCup: CarryingCupState | null;
+    isBedtimeLocked?: boolean;
     showBedtimeOverlay: boolean;
     anyModalOpen: boolean;
     morningRitualOpen: boolean;
@@ -179,6 +180,7 @@ export function HudLayer(props: HudLayerProps) {
                     onOpenClinical={props.onOpenClinical}
                     onSwitchCafeMode={props.onSwitchCafeMode}
                     comboStreak={props.kitchen.comboStreak}
+                    isBedtimeLocked={props.isBedtimeLocked}
                     topCenterKitchenSlot={
                         showKitchenHands ? (
                             <KitchenHandsPanel

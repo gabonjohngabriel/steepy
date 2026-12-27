@@ -260,4 +260,51 @@ describe('CourtyardSceneController zero-lag build rotation', () => {
       INDOOR_LOBBY_SEAT_INDEX
     );
   });
+
+  it('resets owlContainer.rotation.z to 0 when exiting bedtime lock', () => {
+    const internal = controller as unknown as {
+      owlContainer: THREE.Group;
+      bedtimeLerp: number;
+    };
+
+    controller.setBedtimeLocked(true);
+    for (let i = 1; i <= 30; i += 1) {
+      controller.update(0.1, i * 0.1);
+    }
+    expect(internal.owlContainer.rotation.z).toBeGreaterThan(0);
+
+    controller.setBedtimeLocked(false);
+    internal.bedtimeLerp = 0.001;
+    controller.update(0.05, 4);
+    expect(internal.owlContainer.rotation.z).toBe(0);
+    expect(internal.owlContainer.rotation.x).toBe(0);
+    expect(internal.owlContainer.scale.x).toBe(1);
+    expect(internal.owlContainer.scale.y).toBe(1);
+  });
+
+  it('disposes shared grid cellGeo only once when rebuilding the terrace grid overlay', () => {
+    const internal = controller as unknown as {
+      gridOverlayRoot: THREE.Group;
+      buildTerraceGridOverlay: (plotTier?: number) => void;
+    };
+
+    expect(internal.gridOverlayRoot.children.length).toBeGreaterThan(100);
+    const firstMesh = internal.gridOverlayRoot.children[0] as THREE.Mesh;
+    const disposeSpy = vi.spyOn(firstMesh.geometry, 'dispose');
+
+    internal.buildTerraceGridOverlay(0);
+    expect(disposeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('survives missing or non-array kitchen.dirtyTables in syncKitchen', () => {
+    const malformedKitchen = {
+      kettles: [],
+      prepCounter: { item: null },
+      sink: { dirtyCount: 0, washing: false, washProgressSec: 0 },
+      held: null,
+      dirtyTables: undefined,
+    } as unknown as Parameters<CourtyardSceneController['syncKitchen']>[0];
+
+    expect(() => controller.syncKitchen(malformedKitchen, 1)).not.toThrow();
+  });
 });

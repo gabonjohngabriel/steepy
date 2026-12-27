@@ -291,20 +291,38 @@ export function sanitizePlacedSeatingEntries(
   const sanitized: PlacedGridDecor[] = [];
 
   for (const entry of entries) {
-    if (!isSeatingDecorId(entry.decorId)) {
-      sanitized.push(entry);
+    if (!entry || typeof entry !== 'object') continue;
+    if (
+      typeof entry.decorId !== 'string' ||
+      !Number.isFinite(entry.col) ||
+      !Number.isFinite(entry.row)
+    ) {
+      continue;
+    }
+
+    const baseEntry: PlacedGridDecor =
+      entry.rotationDeg !== undefined && !Number.isFinite(entry.rotationDeg)
+        ? (() => {
+            const copy = { ...entry };
+            delete copy.rotationDeg;
+            return copy;
+          })()
+        : entry;
+
+    if (!isSeatingDecorId(baseEntry.decorId)) {
+      sanitized.push(baseEntry);
       continue;
     }
 
     let seatIndex: number;
     if (
-      typeof entry.seatIndex === 'number' &&
-      Number.isInteger(entry.seatIndex) &&
-      entry.seatIndex >= 0 &&
-      entry.seatIndex !== INDOOR_LOBBY_SEAT_INDEX &&
-      !usedSeatIndices.has(entry.seatIndex)
+      typeof baseEntry.seatIndex === 'number' &&
+      Number.isInteger(baseEntry.seatIndex) &&
+      baseEntry.seatIndex >= 0 &&
+      baseEntry.seatIndex !== INDOOR_LOBBY_SEAT_INDEX &&
+      !usedSeatIndices.has(baseEntry.seatIndex)
     ) {
-      seatIndex = entry.seatIndex;
+      seatIndex = baseEntry.seatIndex;
     } else {
       let candidate = 0;
       while (
@@ -318,12 +336,12 @@ export function sanitizePlacedSeatingEntries(
     usedSeatIndices.add(seatIndex);
 
     const finishId: TableFinishId =
-      entry.finishId && VALID_TABLE_FINISH_IDS.has(entry.finishId)
-        ? entry.finishId
+      baseEntry.finishId && VALID_TABLE_FINISH_IDS.has(baseEntry.finishId)
+        ? baseEntry.finishId
         : DEFAULT_TABLE_FINISH_ID;
 
     sanitized.push({
-      ...entry,
+      ...baseEntry,
       seatIndex,
       finishId,
     });

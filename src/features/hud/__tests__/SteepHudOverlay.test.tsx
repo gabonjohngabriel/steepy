@@ -99,4 +99,15 @@ describe('SteepHudOverlay café shift mode toggle', () => {
     expect(cbs.onSwitchCafeMode).toHaveBeenCalledTimes(1);
     expect(cbs.onSwitchCafeMode).toHaveBeenCalledWith('relax');
   });
+
+  it('forwards isBedtimeLocked into the resolved music mood shown in System Menu', () => {
+    useSteepStore.setState({
+      cycleHour: 12,
+      cafeFlow: { ...initialCafeFlow, mode: 'relax', guests: [] },
+    });
+    renderOverlay({ isBedtimeLocked: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open System Menu' }));
+    expect(screen.getByText(/Starry Night · Forget Me Not/)).toBeDefined();
+  });
 });

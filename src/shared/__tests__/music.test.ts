@@ -315,4 +315,21 @@ describe('syncBackgroundMusic (dual-deck crossfade engine)', () => {
     unlockBackgroundMusic();
     warnSpy.mockRestore();
   });
+
+  it('degrades gracefully without throwing when Audio constructor throws', () => {
+    vi.stubGlobal(
+      'Audio',
+      class ThrowingAudio {
+        constructor() {
+          throw new Error('Audio unavailable');
+        }
+      }
+    );
+
+    expect(() =>
+      syncBackgroundMusic({ enabled: true, volume: 0.4, mood: 'day', duckFactor: 1 })
+    ).not.toThrow();
+    expect(() => unlockBackgroundMusic()).not.toThrow();
+    expect(getMusicEngineState().playing).toBe(false);
+  });
 });

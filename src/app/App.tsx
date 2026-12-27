@@ -27,9 +27,12 @@ import {
   getRecipeById,
 } from '@/features/cafe';
 import {
+  BedtimeLockOverlay,
+  SleepWellnessModal,
   evaluateMilestones,
   isEveningWindDown,
   isWithinBedtime,
+  minutesUntilWake,
 } from '@/features/wellness';
 import {
   playDecorPlace,
@@ -174,6 +177,7 @@ export function App() {
   const startCafeShift = useSteepStore((s) => s.startCafeShift);
   const dismissShiftSummary = useSteepStore((s) => s.dismissShiftSummary);
   const loadFinalsWeekDemo = useSteepStore((s) => s.loadFinalsWeekDemo);
+  const updateSleepSettings = useSteepStore((s) => s.updateSleepSettings);
   const refreshCalm = useSteepStore((s) => s.refreshCalm);
   const placeDecor = useSteepStore((s) => s.placeDecor);
   const removeDecor = useSteepStore((s) => s.removeDecor);
@@ -203,12 +207,8 @@ export function App() {
 
   const [showTitleScreen, setShowTitleScreen] = useState(!hasStarted);
 
-  // Live clock for bedtime curfew, morning ritual dateKey, & evening wind-down
+  // Live clock for bedtime curfew, morning ritual dateKey, & evening wind-down (ticked by useAppTimers)
   const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
 
   const todayKey = getLocalDateKey(now);
   const isBedtimeLocked = isWithinBedtime(
@@ -217,6 +217,7 @@ export function App() {
     simulateBedtimeLock
   );
   const eveningWindDown = isEveningWindDown(now, sleepSettings);
+  const wakeMinutes = minutesUntilWake(now, sleepSettings);
 
   const morningRitualOpen =
     !showTitleScreen && !isBedtimeLocked && dailyPlan?.dateKey !== todayKey;
@@ -331,7 +332,8 @@ export function App() {
   >('study');
   const [notesPickEventId, setNotesPickEventId] = useState<string | null>(null);
   const [sipPanelOpen, setSipPanelOpen] = useState(false);
-  const [sleepOpen] = useState(false);
+  const [sleepOpen, setSleepOpen] = useState(false);
+  const [sleepInitialTab, setSleepInitialTab] = useState<'sleep' | 'milestones'>('sleep');
   const [clinicalOpen] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [recoveryInitialTab, setRecoveryInitialTab] = useState<
@@ -731,6 +733,10 @@ export function App() {
         }
         if (recoveryOpen) {
           setRecoveryOpen(false);
+          return;
+        }
+        if (pantryModalOpen) {
+          setPantryModalOpen(false);
           return;
         }
         if (anyOpen || buildMode) {
@@ -1546,10 +1552,21 @@ export function App() {
 
   // Gentle auto-café autopilot: keep Lobby warmly alive in untimed Relax mode
   useEffect(() => {
-    if (!showTitleScreen && !morningRitualOpen && cafeFlow.mode === 'idle') {
+    if (
+      !showTitleScreen &&
+      !morningRitualOpen &&
+      !isBedtimeLocked &&
+      cafeFlow.mode === 'idle'
+    ) {
       startCafeShift('relax');
     }
-  }, [showTitleScreen, morningRitualOpen, cafeFlow.mode, startCafeShift]);
+  }, [
+    showTitleScreen,
+    morningRitualOpen,
+    isBedtimeLocked,
+    cafeFlow.mode,
+    startCafeShift,
+  ]);
 
   // Background PDF/TXT/MD quiz generation so uploaded modules feed café quizzes without opening NotesShelfModal
   const attemptedModuleIdsRef = useRef<Set<string>>(new Set());
@@ -2013,6 +2030,7 @@ export function App() {
         soundEnabled={soundEnabled}
         hotel={hotel}
         carryingCup={carryingCup}
+        isBedtimeLocked={isBedtimeLocked}
         showBedtimeOverlay={showBedtimeOverlay}
         anyModalOpen={anyModalOpen}
         morningRitualOpen={morningRitualOpen}
@@ -2425,6 +2443,35 @@ export function App() {
         open={reviewsOpen}
         onClose={() => setReviewsOpen(false)}
         hotel={hotel}
+      />
+
+      <BedtimeLockOverlay
+        open={showBedtimeOverlay}
+        sleepSettings={sleepSettings}
+        minutesUntilWake={wakeMinutes}
+        onOpenSleepBreathing={() => {
+          setRecoveryInitialTab('sleep_breathe');
+          setRecoveryOpen(true);
+        }}
+        onEnableJudgeOverride={() => {
+          updateSleepSettings({ judgeOverride: true });
+          setOwlToast('Demo / Judge Override enabled — Steepy reopened.');
+        }}
+        onOpenSleepSettings={() => {
+          setSleepInitialTab('sleep');
+          setSleepOpen(true);
+        }}
+      />
+
+      <SleepWellnessModal
+        open={sleepOpen}
+        initialTab={sleepInitialTab}
+        onClose={() => setSleepOpen(false)}
+        onOpenSleepBreathing={() => {
+          setSleepOpen(false);
+          setRecoveryInitialTab('sleep_breathe');
+          setRecoveryOpen(true);
+        }}
       />
     </main>
   );

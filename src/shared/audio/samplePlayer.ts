@@ -126,44 +126,64 @@ export function playSampleCue(
 
   enforceVoiceCap();
 
-  const source = ctx.createBufferSource();
-  source.buffer = cached;
+  let source: AudioBufferSourceNode | null = null;
+  let gain: GainNode | null = null;
+  let voice: ActiveVoice | null = null;
+  try {
+    source = ctx.createBufferSource();
+    source.buffer = cached;
 
-  const pitchJitter = spec.pitchJitter ?? 0;
-  const rateBase = options?.playbackRateOverride ?? 1;
-  const jitteredRate =
-    pitchJitter > 0
-      ? rateBase * (1 + (Math.random() * 2 - 1) * pitchJitter)
-      : rateBase;
-  source.playbackRate.value = Math.max(0.5, Math.min(2.0, jitteredRate));
+    const pitchJitter = spec.pitchJitter ?? 0;
+    const rateBase = options?.playbackRateOverride ?? 1;
+    const jitteredRate =
+      pitchJitter > 0
+        ? rateBase * (1 + (Math.random() * 2 - 1) * pitchJitter)
+        : rateBase;
+    source.playbackRate.value = Math.max(0.5, Math.min(2.0, jitteredRate));
 
-  const gain = ctx.createGain();
-  const gainJitter = spec.gainJitter ?? 0;
-  const finalGain =
-    gainJitter > 0
-      ? spec.baseGain * (1 + (Math.random() * 2 - 1) * gainJitter)
-      : spec.baseGain;
-  gain.gain.value = Math.max(0.01, Math.min(1, finalGain));
+    gain = ctx.createGain();
+    const gainJitter = spec.gainJitter ?? 0;
+    const finalGain =
+      gainJitter > 0
+        ? spec.baseGain * (1 + (Math.random() * 2 - 1) * gainJitter)
+        : spec.baseGain;
+    gain.gain.value = Math.max(0.01, Math.min(1, finalGain));
 
-  source.connect(gain);
-  gain.connect(bus);
+    source.connect(gain);
+    gain.connect(bus);
 
-  const voice: ActiveVoice = { source, gain, startedAtMs: ts };
-  activeVoices.push(voice);
+    voice = { source, gain, startedAtMs: ts };
+    activeVoices.push(voice);
 
-  source.onended = () => {
-    const idx = activeVoices.indexOf(voice);
-    if (idx >= 0) activeVoices.splice(idx, 1);
+    const activeVoice = voice;
+    const activeSource = source;
+    const activeGain = gain;
+    source.onended = () => {
+      const idx = activeVoices.indexOf(activeVoice);
+      if (idx >= 0) activeVoices.splice(idx, 1);
+      try {
+        activeSource.disconnect();
+        activeGain.disconnect();
+      } catch {
+        // ignore teardown errors
+      }
+    };
+
+    source.start(ctx.currentTime);
+    return true;
+  } catch {
+    if (voice) {
+      const idx = activeVoices.indexOf(voice);
+      if (idx >= 0) activeVoices.splice(idx, 1);
+    }
     try {
-      source.disconnect();
-      gain.disconnect();
+      source?.disconnect();
+      gain?.disconnect();
     } catch {
       // ignore teardown errors
     }
-  };
-
-  source.start(ctx.currentTime);
-  return true;
+    return false;
+  }
 }
 
 export function getActiveVoiceCountForTests(): number {

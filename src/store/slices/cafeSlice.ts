@@ -75,7 +75,9 @@ export const createCafeSlice: StateCreator<
           state.placedGridDecor
         );
         const hasQuizMaterial =
-          Object.values(state.moduleQuestions).some((qs) => qs.length > 0) ||
+          Object.values(state.moduleQuestions ?? {}).some(
+            (qs) => Array.isArray(qs) && qs.length > 0
+          ) ||
           extractAllQuizQuestions(state.studyNotes, state.taskOrders).length > 0;
         const nextFlow = stepShiftSimulation(state.cafeFlow, deltaSec, {
           paused,

@@ -164,6 +164,14 @@ export function migrateSteepState(persisted: unknown): Record<string, unknown> {
 
     const shiftedNonSeating: PlacedGridDecor[] = [];
     for (const entry of existingGridDecor) {
+      if (!entry || typeof entry !== 'object') continue;
+      if (
+        typeof entry.decorId !== 'string' ||
+        !Number.isFinite(entry.col) ||
+        !Number.isFinite(entry.row)
+      ) {
+        continue;
+      }
       if (isSeatingDecorId(entry.decorId)) continue;
       const item = getDecorById(entry.decorId);
       const { spanCols, spanRows } = item
@@ -171,11 +179,15 @@ export function migrateSteepState(persisted: unknown): Record<string, unknown> {
         : { spanCols: 1, spanRows: 1 };
       const maxCol = Math.max(0, TERRACE_GRID_CONFIG.cols - spanCols);
       const maxRow = Math.max(0, TERRACE_GRID_CONFIG.rows - spanRows);
-      shiftedNonSeating.push({
+      const nextEntry: PlacedGridDecor = {
         ...entry,
         col: Math.max(0, Math.min(maxCol, entry.col + colShift)),
         row: Math.max(0, Math.min(maxRow, entry.row)),
-      });
+      };
+      if (nextEntry.rotationDeg !== undefined && !Number.isFinite(nextEntry.rotationDeg)) {
+        delete nextEntry.rotationDeg;
+      }
+      shiftedNonSeating.push(nextEntry);
     }
 
     const legacyTables = getLegacyCafeTablePositions(

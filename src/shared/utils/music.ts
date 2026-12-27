@@ -174,19 +174,25 @@ function getOrCreateDeck(mood: MusicMood): HTMLAudioElement | null {
   if (existing) return existing;
 
   const meta = MUSIC_TRACKS[mood];
-  const audio = new Audio();
-  audio.src = meta.src;
-  audio.loop = true;
-  audio.preload = 'none';
-  audio.volume = 0;
+  let audio: HTMLAudioElement;
+  try {
+    audio = new Audio();
+    audio.src = meta.src;
+    audio.loop = true;
+    audio.preload = 'none';
+    audio.volume = 0;
 
-  audio.addEventListener('error', () => {
+    audio.addEventListener('error', () => {
+      failedMoods.add(mood);
+      if (!warnedMoods.has(mood)) {
+        warnedMoods.add(mood);
+        console.warn(`[Steepy Music] Failed to load track "${meta.title}" (${meta.src}).`);
+      }
+    });
+  } catch {
     failedMoods.add(mood);
-    if (!warnedMoods.has(mood)) {
-      warnedMoods.add(mood);
-      console.warn(`[Steepy Music] Failed to load track "${meta.title}" (${meta.src}).`);
-    }
-  });
+    return null;
+  }
 
   decks.set(mood, audio);
   return audio;

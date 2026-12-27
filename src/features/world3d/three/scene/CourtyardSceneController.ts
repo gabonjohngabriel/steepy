@@ -2223,11 +2223,15 @@ export class CourtyardSceneController {
   }
 
   private buildTerraceGridOverlay(plotTier = this.currentPlotTier): void {
+    const disposedGeometries = new Set<THREE.BufferGeometry>();
     for (const child of [...this.gridOverlayRoot.children]) {
       this.gridOverlayRoot.remove(child);
-      if (child instanceof THREE.Mesh) {
-        child.geometry.dispose();
+      if (child instanceof THREE.Mesh && child.geometry) {
+        disposedGeometries.add(child.geometry);
       }
+    }
+    for (const geo of disposedGeometries) {
+      geo.dispose();
     }
     this.gridCellMeshes.clear();
 
@@ -4796,7 +4800,10 @@ export class CourtyardSceneController {
     }
 
     // 5. Update Dirty Mugs resting on café tables
-    const activeDirtySet = new Set<number>(kitchen.dirtyTables.map((d) => d.tableIndex));
+    const dirtyTables = Array.isArray(kitchen.dirtyTables)
+      ? kitchen.dirtyTables
+      : [];
+    const activeDirtySet = new Set<number>(dirtyTables.map((d) => d.tableIndex));
     for (const [tIdx, grp] of Array.from(this.dirtyTableGroups.entries())) {
       if (!activeDirtySet.has(tIdx)) {
         this.dirtyTablesRoot.remove(grp);
@@ -4808,7 +4815,7 @@ export class CourtyardSceneController {
       toPlacedSeatInputs(this.currentPlacedGridDecor),
       this.currentSlotsPerFloor
     );
-    for (const dirty of kitchen.dirtyTables) {
+    for (const dirty of dirtyTables) {
       const resolved = resolvedTables.get(dirty.tableIndex);
       if (!resolved) continue;
       const existing = this.dirtyTableGroups.get(dirty.tableIndex);
@@ -7348,10 +7355,12 @@ export class CourtyardSceneController {
     } else if (
       this.owlContainer.scale.x !== 1 ||
       this.owlContainer.scale.y !== 1 ||
-      this.owlContainer.rotation.x !== 0
+      this.owlContainer.rotation.x !== 0 ||
+      this.owlContainer.rotation.z !== 0
     ) {
       this.owlContainer.scale.set(1, 1, 1);
       this.owlContainer.rotation.x = 0;
+      this.owlContainer.rotation.z = 0;
     }
 
     // 2. Gentle tree sway

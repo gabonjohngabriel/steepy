@@ -14,32 +14,36 @@ function playWarmTone(
   const target = destination ?? getSfxBus();
   if (!ctx || !target) return;
 
-  const now = ctx.currentTime + startOffsetSec;
-  const osc = ctx.createOscillator();
-  const filter = ctx.createBiquadFilter();
-  const gain = ctx.createGain();
+  try {
+    const now = ctx.currentTime + startOffsetSec;
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
 
-  osc.type = type;
-  osc.frequency.setValueAtTime(Math.max(40, freq), now);
-  if (endFreq !== undefined) {
-    osc.frequency.exponentialRampToValueAtTime(
-      Math.max(40, endFreq),
-      now + durationSec
-    );
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(40, freq), now);
+    if (endFreq !== undefined) {
+      osc.frequency.exponentialRampToValueAtTime(
+        Math.max(40, endFreq),
+        now + durationSec
+      );
+    }
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(type === 'triangle' ? 2200 : 3200, now);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peakGain), now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(target);
+    osc.start(now);
+    osc.stop(now + durationSec + 0.03);
+  } catch {
+    // ignore Web Audio failures so SFX fallbacks never interrupt gameplay
   }
-
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(type === 'triangle' ? 2200 : 3200, now);
-
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peakGain), now + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
-
-  osc.connect(filter);
-  filter.connect(gain);
-  gain.connect(target);
-  osc.start(now);
-  osc.stop(now + durationSec + 0.03);
 }
 
 export function createSoftNoiseBuffer(
@@ -70,25 +74,29 @@ function playNoiseBurst(
   const bus = getSfxBus();
   if (!ctx || !bus) return;
 
-  const now = ctx.currentTime + startOffsetSec;
-  const source = ctx.createBufferSource();
-  source.buffer = createSoftNoiseBuffer(ctx, Math.max(0.25, durationSec + 0.1));
+  try {
+    const now = ctx.currentTime + startOffsetSec;
+    const source = ctx.createBufferSource();
+    source.buffer = createSoftNoiseBuffer(ctx, Math.max(0.25, durationSec + 0.1));
 
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(centerFreq, now);
-  filter.Q.setValueAtTime(q, now);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(centerFreq, now);
+    filter.Q.setValueAtTime(q, now);
 
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peakGain), now + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peakGain), now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
 
-  source.connect(filter);
-  filter.connect(gain);
-  gain.connect(bus);
-  source.start(now);
-  source.stop(now + durationSec + 0.03);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(bus);
+    source.start(now);
+    source.stop(now + durationSec + 0.03);
+  } catch {
+    // ignore Web Audio failures so SFX fallbacks never interrupt gameplay
+  }
 }
 
 export function playProceduralFallback(
@@ -225,70 +233,82 @@ export function startProceduralAmbience(
   const bus = getAmbienceBus();
   if (!ctx || !bus) return null;
 
-  const masterGain = ctx.createGain();
-  masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-  masterGain.gain.exponentialRampToValueAtTime(0.11, ctx.currentTime + 0.6);
-  masterGain.connect(bus);
-
+  let masterGain: GainNode;
   const stoppers: Array<() => void> = [];
 
-  if (mode === 'rain') {
-    const source = ctx.createBufferSource();
-    source.buffer = createSoftNoiseBuffer(ctx, 3);
-    source.loop = true;
+  try {
+    masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    masterGain.gain.exponentialRampToValueAtTime(0.11, ctx.currentTime + 0.6);
+    masterGain.connect(bus);
 
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = 1100;
-    filter.Q.value = 0.65;
+    if (mode === 'rain') {
+      const source = ctx.createBufferSource();
+      source.buffer = createSoftNoiseBuffer(ctx, 3);
+      source.loop = true;
 
-    source.connect(filter);
-    filter.connect(masterGain);
-    source.start();
-    stoppers.push(() => {
-      source.stop();
-      source.disconnect();
-      filter.disconnect();
-    });
-  } else if (mode === 'hearth') {
-    const source = ctx.createBufferSource();
-    source.buffer = createSoftNoiseBuffer(ctx, 3);
-    source.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1100;
+      filter.Q.value = 0.65;
 
-    const lowpass = ctx.createBiquadFilter();
-    lowpass.type = 'lowpass';
-    lowpass.frequency.value = 260;
+      source.connect(filter);
+      filter.connect(masterGain);
+      source.start();
+      stoppers.push(() => {
+        source.stop();
+        source.disconnect();
+        filter.disconnect();
+      });
+    } else if (mode === 'hearth') {
+      const source = ctx.createBufferSource();
+      source.buffer = createSoftNoiseBuffer(ctx, 3);
+      source.loop = true;
 
-    source.connect(lowpass);
-    lowpass.connect(masterGain);
-    source.start();
-    stoppers.push(() => {
-      source.stop();
-      source.disconnect();
-      lowpass.disconnect();
-    });
-  } else if (mode === 'crickets') {
-    const drone = ctx.createOscillator();
-    const droneGain = ctx.createGain();
-    drone.type = 'sine';
-    drone.frequency.value = 196;
-    droneGain.gain.value = 0.16;
-    drone.connect(droneGain);
-    droneGain.connect(masterGain);
-    drone.start();
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.value = 260;
 
-    const intervalId = window.setInterval(() => {
-      if (!isStillActive()) return;
-      playWarmTone(3950, 0.08, 0, 'sine', 0.016, undefined, masterGain);
-      playWarmTone(4020, 0.08, 0.11, 'sine', 0.016, undefined, masterGain);
-    }, 2800);
+      source.connect(lowpass);
+      lowpass.connect(masterGain);
+      source.start();
+      stoppers.push(() => {
+        source.stop();
+        source.disconnect();
+        lowpass.disconnect();
+      });
+    } else if (mode === 'crickets') {
+      const drone = ctx.createOscillator();
+      const droneGain = ctx.createGain();
+      drone.type = 'sine';
+      drone.frequency.value = 196;
+      droneGain.gain.value = 0.16;
+      drone.connect(droneGain);
+      droneGain.connect(masterGain);
+      drone.start();
 
-    stoppers.push(() => {
-      window.clearInterval(intervalId);
-      drone.stop();
-      drone.disconnect();
-      droneGain.disconnect();
-    });
+      const intervalId = window.setInterval(() => {
+        if (!isStillActive()) return;
+        playWarmTone(3950, 0.08, 0, 'sine', 0.016, undefined, masterGain);
+        playWarmTone(4020, 0.08, 0.11, 'sine', 0.016, undefined, masterGain);
+      }, 2800);
+
+      stoppers.push(() => {
+        window.clearInterval(intervalId);
+        drone.stop();
+        drone.disconnect();
+        droneGain.disconnect();
+      });
+    }
+  } catch {
+    for (const stop of stoppers) {
+      try {
+        stop();
+      } catch {
+        // ignore teardown errors
+      }
+    }
+    return null;
   }
 
   return () => {

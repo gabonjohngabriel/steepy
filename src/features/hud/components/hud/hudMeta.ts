@@ -46,5 +46,6 @@ export interface SteepHudOverlayProps {
   onOpenClinical?: (tab?: 'brief' | 'vitals' | 'evidence') => void;
   onSwitchCafeMode?: (mode: 'review' | 'relax') => void;
   comboStreak?: number;
+  isBedtimeLocked?: boolean;
   topCenterKitchenSlot?: ReactNode;
 }

@@ -22,7 +22,7 @@ describe('sleepEngine', () => {
       bedtimeMinute: 0,
       wakeHour: 6,
       wakeMinute: 30,
-      curfewEnabled: true,
+      curfewEnabled: false,
       judgeOverride: false,
     });
     expect(SLEEP_CHECKIN_CALM_DELTA).toEqual({
@@ -33,23 +33,34 @@ describe('sleepEngine', () => {
     expect(SLEEP_CHECKIN_BEANS).toBe(15);
   });
 
+  it('does not lock at 23:30 by default when curfewEnabled is false', () => {
+    expect(DEFAULT_SLEEP_SETTINGS.curfewEnabled).toBe(false);
+    expect(isWithinBedtime(makeLocalDate(23, 30), DEFAULT_SLEEP_SETTINGS)).toBe(
+      false
+    );
+  });
+
   it('accurately evaluates overnight bedtime windows (23:00 -> 06:30)', () => {
-    expect(isWithinBedtime(makeLocalDate(22, 59), DEFAULT_SLEEP_SETTINGS)).toBe(
+    const enabledSettings: SleepSettings = {
+      ...DEFAULT_SLEEP_SETTINGS,
+      curfewEnabled: true,
+    };
+    expect(isWithinBedtime(makeLocalDate(22, 59), enabledSettings)).toBe(
       false
     );
-    expect(isWithinBedtime(makeLocalDate(23, 0), DEFAULT_SLEEP_SETTINGS)).toBe(
+    expect(isWithinBedtime(makeLocalDate(23, 0), enabledSettings)).toBe(
       true
     );
-    expect(isWithinBedtime(makeLocalDate(2, 15), DEFAULT_SLEEP_SETTINGS)).toBe(
+    expect(isWithinBedtime(makeLocalDate(2, 15), enabledSettings)).toBe(
       true
     );
-    expect(isWithinBedtime(makeLocalDate(6, 29), DEFAULT_SLEEP_SETTINGS)).toBe(
+    expect(isWithinBedtime(makeLocalDate(6, 29), enabledSettings)).toBe(
       true
     );
-    expect(isWithinBedtime(makeLocalDate(6, 30), DEFAULT_SLEEP_SETTINGS)).toBe(
+    expect(isWithinBedtime(makeLocalDate(6, 30), enabledSettings)).toBe(
       false
     );
-    expect(isWithinBedtime(makeLocalDate(14, 0), DEFAULT_SLEEP_SETTINGS)).toBe(
+    expect(isWithinBedtime(makeLocalDate(14, 0), enabledSettings)).toBe(
       false
     );
   });

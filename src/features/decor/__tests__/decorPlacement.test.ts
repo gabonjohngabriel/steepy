@@ -711,4 +711,34 @@ describe('seating catalog, starter tables, and seat index allocation', () => {
       ])
     ).toBe(2);
   });
+
+  it('toPlacedSeatInputs returns [] for non-array input and skips null/non-finite entries without producing NaN', () => {
+    expect(toPlacedSeatInputs(null as unknown as PlacedGridDecor[])).toEqual([]);
+    expect(toPlacedSeatInputs(undefined as unknown as PlacedGridDecor[])).toEqual([]);
+    expect(toPlacedSeatInputs({} as unknown as PlacedGridDecor[])).toEqual([]);
+
+    const mixed = [
+      null,
+      undefined,
+      'bad',
+      { id: 'nan_col', decorId: 'seating_bistro', col: Number.NaN, row: 2, rotation: 0, seatIndex: 0 },
+      { id: 'inf_row', decorId: 'seating_bistro', col: 6, row: Number.POSITIVE_INFINITY, rotation: 0, seatIndex: 2 },
+      { id: 'undef_col', decorId: 'seating_bistro', col: undefined, row: 2, rotation: 0, seatIndex: 3 },
+      {
+        id: 'valid_west',
+        decorId: 'seating_bistro',
+        col: 6,
+        row: 2,
+        rotation: 0,
+        rotationDeg: 0,
+        seatIndex: 4,
+      },
+    ] as unknown as PlacedGridDecor[];
+
+    const result = toPlacedSeatInputs(mixed);
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe('valid_west');
+    expect(Number.isFinite(result[0].x)).toBe(true);
+    expect(Number.isFinite(result[0].z)).toBe(true);
+  });
 });

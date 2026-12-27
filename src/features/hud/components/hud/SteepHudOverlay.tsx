@@ -46,6 +46,7 @@ export function SteepHudOverlay({
   onOpenClinical,
   onSwitchCafeMode,
   comboStreak = 0,
+  isBedtimeLocked = false,
   topCenterKitchenSlot,
 }: SteepHudOverlayProps) {
   const effectiveView = activeView ?? cameraViewMode;
@@ -182,11 +183,11 @@ export function SteepHudOverlay({
         phase: cycleSample.phase,
         activeView: effectiveView,
         cafeMode: cafeFlow.mode,
-        isBedtimeLocked: false,
+        isBedtimeLocked: Boolean(isBedtimeLocked),
         isBreathingOpen: false,
         isEveningWindDown: false,
       }).mood,
-    [cycleSample.phase, effectiveView, cafeFlow.mode]
+    [cycleSample.phase, effectiveView, cafeFlow.mode, isBedtimeLocked]
   );
   const cycleClock = formatCycleClock(cycleHour);
   const cycleProgressPct = Math.max(

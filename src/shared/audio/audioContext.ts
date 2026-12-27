@@ -59,19 +59,35 @@ export function getAudioContext(): AudioContext | null {
   if (!Ctx) return null;
 
   if (!audioCtx) {
-    audioCtx = new Ctx();
-    sfxBus = audioCtx.createGain();
-    ambienceBus = audioCtx.createGain();
-    sfxBus.gain.value = settings.soundEnabled ? settings.sfxVolume : 0;
-    ambienceBus.gain.value = settings.soundEnabled ? settings.ambienceVolume : 0;
-    sfxBus.connect(audioCtx.destination);
-    ambienceBus.connect(audioCtx.destination);
+    try {
+      const ctx = new Ctx();
+      const nextSfxBus = ctx.createGain();
+      const nextAmbienceBus = ctx.createGain();
+      nextSfxBus.gain.value = settings.soundEnabled ? settings.sfxVolume : 0;
+      nextAmbienceBus.gain.value = settings.soundEnabled
+        ? settings.ambienceVolume
+        : 0;
+      nextSfxBus.connect(ctx.destination);
+      nextAmbienceBus.connect(ctx.destination);
+      audioCtx = ctx;
+      sfxBus = nextSfxBus;
+      ambienceBus = nextAmbienceBus;
+    } catch {
+      audioCtx = null;
+      sfxBus = null;
+      ambienceBus = null;
+      return null;
+    }
   }
 
   if (audioCtx.state === 'suspended') {
-    const res = audioCtx.resume();
-    if (res && typeof res.catch === 'function') {
-      res.catch(() => {});
+    try {
+      const res = audioCtx.resume();
+      if (res && typeof res.catch === 'function') {
+        res.catch(() => {});
+      }
+    } catch {
+      return null;
     }
   }
   return audioCtx;
@@ -129,9 +145,13 @@ export function registerFirstUnlockCallback(cb: () => void): void {
 function handleUserGestureUnlock(): void {
   const ctx = getAudioContext();
   if (ctx && ctx.state === 'suspended') {
-    const res = ctx.resume();
-    if (res && typeof res.catch === 'function') {
-      res.catch(() => {});
+    try {
+      const res = ctx.resume();
+      if (res && typeof res.catch === 'function') {
+        res.catch(() => {});
+      }
+    } catch {
+      // ignore resume errors from restricted Web Audio environments
     }
   }
   applyBusGains();

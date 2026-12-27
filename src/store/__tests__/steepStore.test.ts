@@ -10,6 +10,7 @@ import {
   useSteepStore,
 } from '../useSteepStore';
 import { mergeSteepState } from '../persistence/merge';
+import { sanitizePlacedSeatingEntries } from '../constants';
 import type  { NoteQuizQuestion, PdfStudyCard } from '@/features/study';
 import type  { VisitorId } from '@/shared/types';
 import {
@@ -1193,5 +1194,77 @@ describe('useSteepStore (v5 Steepy Café & 3D Theme Hotel Store)', () => {
     } finally {
       spyMod.mockRestore();
     }
+  });
+
+  it('sanitizePlacedSeatingEntries skips null, primitive, and non-finite col/row entries and clears non-finite rotationDeg', () => {
+    const raw = [
+      null,
+      'bad',
+      42,
+      { id: 'nan-col', decorId: 'seating_bistro', col: Number.NaN, row: 2, rotation: 0 },
+      { id: 'inf-row', decorId: 'lantern_post', col: 1, row: Number.POSITIVE_INFINITY, rotation: 0 },
+      {
+        id: 'bad-deg',
+        decorId: 'seating_bistro',
+        col: 6,
+        row: 2,
+        rotation: 0,
+        rotationDeg: Number.NaN,
+        seatIndex: 0,
+        finishId: 'honey_oak',
+      },
+    ] as unknown as Parameters<typeof sanitizePlacedSeatingEntries>[0];
+
+    const cleaned = sanitizePlacedSeatingEntries(raw);
+    expect(cleaned).toHaveLength(1);
+    expect(cleaned[0].id).toBe('bad-deg');
+    expect(Number.isFinite(cleaned[0].col)).toBe(true);
+    expect(Number.isFinite(cleaned[0].row)).toBe(true);
+    expect(cleaned[0].rotationDeg).toBeUndefined();
+  });
+
+  it('migrateSteepState (pre-v10) skips null, primitive, and non-finite col/row entries in placedGridDecor', () => {
+    const migrated = migrateSteepState({
+      profile: { name: 'Legacy' },
+      beans: 100,
+      placedGridDecor: [
+        null,
+        'oops',
+        { id: 'nan-lantern', decorId: 'lantern_post', col: Number.NaN, row: 2, rotation: 0 },
+        { id: 'ok-lantern', decorId: 'lantern_post', col: 1, row: 2, rotation: 0, rotationDeg: Number.NaN },
+      ],
+    });
+    const grid = migrated.placedGridDecor as Array<{
+      id: string;
+      col: number;
+      row: number;
+      rotationDeg?: number;
+    }>;
+    expect(grid.some((e) => e.id === 'nan-lantern')).toBe(false);
+    const okLantern = grid.find((e) => e.id === 'ok-lantern');
+    expect(okLantern).toBeDefined();
+    expect(Number.isFinite(okLantern!.col)).toBe(true);
+    expect(Number.isFinite(okLantern!.row)).toBe(true);
+    expect(okLantern!.rotationDeg).toBeUndefined();
+  });
+
+  it('tickCafeShift survives null or non-array entries inside moduleQuestions', () => {
+    useSteepStore.getState().startCafeShift('review');
+    useSteepStore.setState({
+      moduleQuestions: {
+        broken: null,
+        alsoBroken: 'not-an-array',
+      } as unknown as Record<string, NoteQuizQuestion[]>,
+    });
+    expect(() =>
+      useSteepStore.getState().tickCafeShift(WALK_IN_DURATION_SEC + 0.1, false)
+    ).not.toThrow();
+
+    useSteepStore.setState({
+      moduleQuestions: null as unknown as Record<string, NoteQuizQuestion[]>,
+    });
+    expect(() =>
+      useSteepStore.getState().tickCafeShift(0.2, false)
+    ).not.toThrow();
   });
 });

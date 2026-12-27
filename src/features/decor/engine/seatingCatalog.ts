@@ -257,7 +257,16 @@ export interface DecorPlacedSeatInput {
 export function toPlacedSeatInputs(
   placedGridDecor: readonly PlacedGridDecor[]
 ): DecorPlacedSeatInput[] {
-  const entries = getPlacedSeatingEntries(placedGridDecor);
+  if (!Array.isArray(placedGridDecor)) return [];
+  const entries = getPlacedSeatingEntries(
+    placedGridDecor.filter(
+      (entry): entry is PlacedGridDecor =>
+        Boolean(entry) &&
+        typeof entry === 'object' &&
+        Number.isFinite(entry.col) &&
+        Number.isFinite(entry.row)
+    )
+  );
   const used = new Set<number>();
   for (const entry of entries) {
     if (isValidOutdoorSeatIndex(entry.seatIndex)) {
@@ -278,6 +287,7 @@ export function toPlacedSeatInputs(
       entry.rotation,
       entry.rotationDeg
     );
+    if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
     const rotationDeg = getDecorRotationDeg(entry.rotation, entry.rotationDeg);
 
     let seatIndex: number;
