@@ -54,7 +54,7 @@ export function TycoonModalShell({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14, ease: 'easeOut' }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#3B291C]/45 p-3 backdrop-blur-[2px] sm:p-5"
+          className="hud-safe-pad fixed inset-0 z-50 flex items-center justify-center bg-[#3B291C]/45 backdrop-blur-[2px] sm:p-5"
         >
           <motion.div
             role="dialog"

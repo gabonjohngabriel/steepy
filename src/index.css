@@ -774,3 +774,113 @@ h3 {
     max-width: 100% !important;
   }
 }
+
+/* ==========================================================================
+   Responsive HUD foundation
+   Tiers: compact <640px (phone portrait) | medium 640-1023px (phone landscape,
+   foldable, tablet) | expanded >=1024px. Touch sizing keys off pointer: coarse.
+   ========================================================================== */
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  /* Measured at runtime by SteepHudOverlay so floating elements clear a wrapped top bar */
+  --top-hud-h: 56px;
+}
+
+html,
+body,
+#root {
+  min-height: 100dvh;
+  height: 100dvh;
+  overscroll-behavior: none;
+}
+
+@layer components {
+  /* Insets that respect notches, rounded corners and gesture bars */
+  .hud-safe-pad {
+    padding-top: max(0.625rem, var(--safe-top));
+    padding-right: max(0.625rem, var(--safe-right));
+    padding-bottom: max(0.625rem, var(--safe-bottom));
+    padding-left: max(0.625rem, var(--safe-left));
+  }
+
+  @media (min-width: 640px) {
+    .hud-safe-pad {
+      padding-top: max(0.875rem, var(--safe-top));
+      padding-right: max(0.875rem, var(--safe-right));
+      padding-bottom: max(0.875rem, var(--safe-bottom));
+      padding-left: max(0.875rem, var(--safe-left));
+    }
+  }
+
+  /* Fixed bottom/side anchors that must clear the gesture bar */
+  .hud-safe-bottom {
+    bottom: max(0.625rem, var(--safe-bottom));
+  }
+  .hud-safe-left {
+    left: max(1rem, var(--safe-left));
+  }
+  .hud-safe-right {
+    right: max(1rem, var(--safe-right));
+  }
+}
+
+/* Touch: every control gets a >=44px hit area without changing its look */
+@media (pointer: coarse) {
+  .ac-pill-btn,
+  .cafe-pill-btn,
+  .game-tile-round,
+  .sketch-btn,
+  .ac-choice-bubble {
+    position: relative;
+  }
+  .ac-pill-btn::after,
+  .cafe-pill-btn::after,
+  .game-tile-round::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+  /* Hover lift sticks on touch; keep the press feedback only */
+  .ac-pill-btn:hover:not(:disabled),
+  .cafe-pill-btn:hover:not(:disabled),
+  .game-tile-round:hover:not(:disabled),
+  .cafe-tile:hover:not(:disabled),
+  .cr-ticket:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Modals/dialogs: near-full-screen sheets on phones, honour safe areas */
+@media (max-width: 639px), (max-height: 480px) {
+  [role='dialog'].ac-panel,
+  [role='dialog'].clinical-modal-panel {
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 1rem) !important;
+    border-radius: 22px;
+  }
+}
+
+@media (max-height: 480px) {
+  /* Phone landscape: tighter modal chrome so the body keeps usable height */
+  [role='dialog'].ac-panel .font-display,
+  [role='dialog'].clinical-modal-panel .font-display {
+    line-height: 1.15;
+  }
+}
+
+/* Dual-screen foldables (e.g. Surface Duo): centre dialogs in the first screen,
+   clear of the hinge, via the individual `translate` property so Framer Motion's
+   transform is untouched. */
+@media (horizontal-viewport-segments: 2) {
+  [role='dialog'].ac-panel,
+  [role='dialog'].clinical-modal-panel {
+    max-width: calc(env(viewport-segment-width 0 0, 100vw) - 1.5rem);
+    translate: calc(env(viewport-segment-width 0 0, 100vw) / 2 - 50vw) 0;
+  }
+}

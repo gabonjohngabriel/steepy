@@ -119,7 +119,7 @@ export function RadialWheelOverlay({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="hud-safe-pad fixed inset-0 z-50 flex items-center justify-center"
           onClick={onClose}
         >
           {/* Warm translucent backdrop */}
@@ -142,7 +142,7 @@ export function RadialWheelOverlay({
             exit={{ opacity: 0, scale: 0.86 }}
             transition={{ type: 'spring', stiffness: 400, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 flex h-[340px] w-[340px] items-center justify-center select-none sm:h-[372px] sm:w-[372px]"
+            className="relative z-10 flex h-[min(340px,86vw,86dvh)] w-[min(340px,86vw,86dvh)] items-center justify-center select-none sm:h-[min(372px,86dvh)] sm:w-[min(372px,86dvh)]"
           >
             {/* Outer Espresso Rim + Eggshell Track */}
             <div

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Coffee, HeartPulse } from 'lucide-react';
 import { calmBand } from '@/shared/utils/calm';
 import { computeDailyHealthPulse } from '@/features/clinical/engine';
@@ -90,6 +90,31 @@ export function SteepHudOverlay({
   const renameHotel = useSteepStore((s) => s.renameHotel);
 
   const [autosaveToast, setAutosaveToast] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  // The top bar wraps onto 2-3 rows on narrow screens; publish its live height so
+  // floating pills (hint, kitchen hands) stack below it instead of overlapping.
+  useEffect(() => {
+    const root = rootRef.current;
+    const header = root?.querySelector('header');
+    if (!root || !header || typeof ResizeObserver === 'undefined') return;
+    const publish = () => {
+      const rect = header.getBoundingClientRect();
+      const rootTop = root.getBoundingClientRect().top;
+      root.style.setProperty(
+        '--top-hud-h',
+        `${Math.ceil(rect.bottom - rootTop)}px`
+      );
+      document.documentElement.style.setProperty(
+        '--top-hud-h',
+        `${Math.ceil(rect.bottom)}px`
+      );
+    };
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(header);
+    return () => ro.disconnect();
+  }, []);
 
   const lastAutosaveAtMs = hotel.lastAutosaveAtMs;
   useEffect(() => {
@@ -200,15 +225,18 @@ export function SteepHudOverlay({
       : `Auto Cycle (${Math.round(DEFAULT_DAY_CYCLE_DURATION_SEC / 60)}m day)`;
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col p-2.5 sm:p-3.5">
+    <div
+      ref={rootRef}
+      className="hud-safe-pad pointer-events-none absolute inset-0 z-20 flex flex-col"
+    >
       {/* Top-center HintPill directly under the top HUD bar (or Hands bar) */}
       <HintPill
         message={owlToast}
         onDone={onDismissOwlToast}
         topOffsetClass={
           effectiveView === 'cafe' && topCenterKitchenSlot
-            ? 'top-[122px]'
-            : 'top-[72px]'
+            ? 'top-[calc(var(--top-hud-h,56px)+3.75rem)]'
+            : 'top-[calc(var(--top-hud-h,56px)+0.5rem)]'
         }
       />
 
@@ -264,7 +292,7 @@ export function SteepHudOverlay({
 
       {/* Compact top-center Kitchen Hands HUD overlaid below primary view switcher so left rail never shifts */}
       {effectiveView === 'cafe' && topCenterKitchenSlot && (
-        <div className="pointer-events-none absolute top-[58px] left-1/2 z-20 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 justify-center sm:top-[62px]">
+        <div className="pointer-events-none absolute top-[calc(var(--top-hud-h,56px)+0.25rem)] left-1/2 z-20 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 justify-center">
           {topCenterKitchenSlot}
         </div>
       )}
@@ -273,7 +301,7 @@ export function SteepHudOverlay({
       {effectiveView === 'cafe' && (
         <aside
           aria-label="Café status rail"
-          className="mt-2 flex w-[240px] flex-col items-start gap-1.5"
+          className={`mt-11 min-[900px]:mt-2 flex w-[min(240px,62vw)] flex-col items-start gap-1.5 [@media(pointer:coarse)_and_(max-height:480px)]:max-h-[calc(100dvh-var(--top-hud-h,56px)-9rem)] [@media(pointer:coarse)_and_(max-height:480px)]:overflow-y-auto`}
         >
           {cafeFlow.mode === 'idle' && (
             <button
@@ -450,7 +478,7 @@ export function SteepHudOverlay({
 
       {/* Fleeting Game autosaved toast (bottom edge stays clear otherwise) */}
       {autosaveToast && (
-        <div className="pointer-events-none fixed right-4 bottom-4 z-40">
+        <div className="hud-safe-right hud-safe-bottom pointer-events-none fixed z-40">
           <div className="cafe-pill animate-pop-in bg-[#EAF6EC]/95 px-3 py-1 text-[10.5px] font-extrabold text-[#245130]">
             ✓ Game autosaved
           </div>

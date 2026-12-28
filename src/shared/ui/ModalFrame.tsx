@@ -49,7 +49,7 @@ export function ModalFrame({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#3B291C]/42 p-4 backdrop-blur-[2px]"
+      className="hud-safe-pad fixed inset-0 z-50 flex items-center justify-center bg-[#3B291C]/42 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div

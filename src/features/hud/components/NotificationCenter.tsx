@@ -96,7 +96,7 @@ export function NotificationCenter({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-start justify-end bg-[#3B291C]/28 p-3 pt-16 backdrop-blur-[1.5px] sm:pr-5"
+          className="fixed inset-0 z-50 flex items-start justify-end bg-[#3B291C]/28 px-[max(0.75rem,var(--safe-left))] pt-[calc(var(--top-hud-h,56px)+0.5rem)] pr-[max(0.75rem,var(--safe-right))] pb-[max(0.75rem,var(--safe-bottom))] backdrop-blur-[1.5px] sm:pr-5"
         >
           <motion.aside
             role="dialog"
@@ -107,7 +107,7 @@ export function NotificationCenter({
             exit={{ opacity: 0, y: -8, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 380, damping: 30 }}
             onClick={(e) => e.stopPropagation()}
-            className="ac-panel flex max-h-[78dvh] w-full max-w-[360px] flex-col bg-[#FFFBF0] p-4"
+            className="ac-panel flex max-h-[calc(100dvh-var(--top-hud-h,56px)-1.5rem-var(--safe-bottom))] w-full max-w-[360px] flex-col bg-[#FFFBF0] p-4"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -326,7 +326,7 @@ export function NotificationToastBanner({
           transition={{ type: 'spring', stiffness: 360, damping: 28 }}
           role="status"
           aria-live="polite"
-          className="fixed right-4 bottom-4 z-[60] w-full max-w-[340px]"
+          className="fixed right-[max(1rem,var(--safe-right))] bottom-[max(1rem,var(--safe-bottom))] left-[max(1rem,var(--safe-left))] z-[60] max-w-[340px] sm:left-auto sm:w-full"
         >
           {/* Floating Figma Dialog Name Tag */}
           <div

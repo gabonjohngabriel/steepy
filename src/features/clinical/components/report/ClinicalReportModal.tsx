@@ -552,7 +552,7 @@ export function ClinicalReportModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4"
+          className="hud-safe-pad fixed inset-0 z-50 flex items-center justify-center sm:p-4"
           onClick={onClose}
         >
           {/* Warm cocoa scrim */}
@@ -571,7 +571,7 @@ export function ClinicalReportModal({
             exit={{ opacity: 0, scale: 0.97, y: 10 }}
             transition={{ type: 'spring', stiffness: 380, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 flex max-h-[93dvh] w-full max-w-5xl flex-col overflow-hidden rounded-[28px] border-[3.5px] border-[#4A3525] bg-[#FFFBF0] text-[#4A3525] shadow-[0_14px_40px_rgba(42,28,18,0.35)]"
+            className="clinical-modal-panel relative z-10 flex max-h-[93dvh] w-full max-w-5xl flex-col overflow-hidden rounded-[28px] border-[3.5px] border-[#4A3525] bg-[#FFFBF0] text-[#4A3525] shadow-[0_14px_40px_rgba(42,28,18,0.35)]"
           >
             {/* Header Bar */}
             <header className="flex flex-wrap items-center justify-between gap-2.5 border-b-[2.5px] border-[#4A3525]/25 bg-[#F7EFE0] px-4 py-3.5 sm:px-6">

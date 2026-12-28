@@ -150,7 +150,7 @@ export function TopHudBar({
   return (
     <header
       aria-label="Top HUD"
-      className="flex flex-nowrap items-center justify-between gap-2 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:items-center"
+      className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 lg:flex-nowrap xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:items-center"
     >
       {/* LEFT ZONE: Hotel Name + ★/Lv Badge + Relocated Beans Pill */}
       <div className="pointer-events-auto flex min-w-0 shrink-0 items-center gap-1.5 justify-self-start">
@@ -275,7 +275,7 @@ export function TopHudBar({
       {/* CENTER ZONE: Compact 3-Way View Switcher */}
       <nav
         aria-label="Primary views"
-        className="pointer-events-auto shrink-0 justify-self-center"
+        className="pointer-events-auto order-last flex max-w-full basis-full justify-center justify-self-center overflow-x-auto lg:order-none lg:basis-auto lg:overflow-visible"
       >
         <div className="hotel-banner inline-flex shrink-0 flex-nowrap items-center gap-0.5 p-1">
           <button
@@ -344,7 +344,7 @@ export function TopHudBar({
       </nav>
 
       {/* RIGHT ZONE: Clock · Calm+Breathe · Bell · ⋯ System Menu · Phone */}
-      <div className="pointer-events-auto flex shrink-0 flex-nowrap items-center gap-1 justify-self-end min-[1400px]:gap-1.5">
+      <div className="pointer-events-auto ml-auto flex shrink-0 flex-nowrap items-center gap-1 justify-self-end min-[1400px]:gap-1.5">
         {/* Live Time-of-Day Clock Pill */}
         <button
           type="button"
@@ -376,7 +376,7 @@ export function TopHudBar({
           className="cafe-pill flex h-8 shrink-0 items-center gap-1.5 bg-[#FFFBF0]/96 pr-1 pl-2 min-[1400px]:h-9 min-[1400px]:gap-2 min-[1400px]:pl-2.5"
           title={`Calm ${Math.round(calm)} / 100 (${calmLabel}) — click Breathe [B] to refill`}
         >
-          <div className="flex w-[76px] items-center gap-1.5 min-[1400px]:w-[96px] 2xl:w-[118px]">
+          <div className="flex w-[62px] items-center gap-1.5 sm:w-[76px] min-[1400px]:w-[96px] 2xl:w-[118px]">
             <CalmLeafIcon size={14} className="shrink-0" />
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between text-[9px] leading-none font-black text-[#4A3525] min-[1400px]:text-[10px]">

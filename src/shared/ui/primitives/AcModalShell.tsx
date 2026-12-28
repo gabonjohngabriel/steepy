@@ -57,7 +57,7 @@ export function AcModalShell({
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
+        <div className="hud-safe-pad fixed inset-0 z-50 flex items-center justify-center sm:p-5">
           {/* Soft warm cocoa scrim */}
           <motion.div
             aria-hidden="true"

@@ -116,7 +116,7 @@ export function PantryBaseModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2E1E14]/52 p-3 backdrop-blur-[3px] sm:p-5"
+          className="hud-safe-pad fixed inset-0 z-50 flex items-center justify-center bg-[#2E1E14]/52 backdrop-blur-[3px] sm:p-5"
         >
           <motion.div
             role="dialog"

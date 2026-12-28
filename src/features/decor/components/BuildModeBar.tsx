@@ -246,19 +246,19 @@ export function BuildModeBar({
         />
       )}
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2.5 p-3 sm:p-4">
+      <div className="hud-safe-pad pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2.5">
         {barNotice && (
           <div className="pointer-events-none rounded-full border-2 border-[#4A3525] bg-[#FFF1B8] px-3.5 py-1 text-xs font-extrabold text-[#4A3525] shadow-[0_3px_0_rgba(74,53,37,0.22)]">
             {barNotice}
           </div>
         )}
 
-        <div className="pointer-events-auto flex items-center gap-2 rounded-full border-[2.5px] border-[#4A3525] bg-[#4A3525] px-4 py-2 text-xs font-extrabold text-[#FFFBF0] shadow-[0_4px_0_rgba(74,53,37,0.3)]">
+        <div className="pointer-events-auto flex max-w-full items-center gap-2 rounded-2xl border-[2.5px] border-[#4A3525] bg-[#4A3525] px-4 py-2 text-xs font-extrabold text-[#FFFBF0] shadow-[0_4px_0_rgba(74,53,37,0.3)] sm:rounded-full">
           <Hammer className="h-4 w-4 text-[#F6C453]" />
           <span>{helperText}</span>
         </div>
 
-        <div className="ac-panel pattern-cafe-beans pointer-events-auto flex w-full max-w-4xl flex-col gap-2.5 p-3.5">
+        <div className="ac-panel pattern-cafe-beans pointer-events-auto flex max-h-[46dvh] w-full max-w-4xl flex-col gap-2.5 overflow-y-auto overscroll-contain p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-display text-base font-bold text-[#4A3525]">

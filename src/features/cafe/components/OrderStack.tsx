@@ -46,7 +46,7 @@ export function OrderStack({
 
   return (
     <div
-      className="pointer-events-auto flex w-[236px] flex-col gap-1.5"
+      className="pointer-events-auto flex w-full max-w-[236px] flex-col gap-1.5"
       aria-label="Active guest orders"
     >
       {showCombo && (

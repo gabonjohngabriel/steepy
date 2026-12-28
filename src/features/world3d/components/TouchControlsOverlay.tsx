@@ -151,7 +151,7 @@ export function TouchControlsOverlay({
           height: `${STICK_SIZE}px`,
           touchAction: 'none',
         }}
-        className={`pointer-events-auto absolute bottom-[104px] left-4 flex items-center justify-center rounded-full border-[2.5px] border-[#241C18] bg-[#FBF6EC]/85 shadow-[0_4px_0_#241C18] backdrop-blur-xs transition-opacity ${
+        className={`pointer-events-auto hud-safe-left absolute bottom-[calc(104px+var(--safe-bottom))] [@media(max-height:480px)]:bottom-[calc(20px+var(--safe-bottom))] flex items-center justify-center rounded-full border-[2.5px] border-[#241C18] bg-[#FBF6EC]/85 shadow-[0_4px_0_#241C18] backdrop-blur-xs transition-opacity ${
           isActive ? 'opacity-100' : 'opacity-85'
         }`}
       >
@@ -197,7 +197,7 @@ export function TouchControlsOverlay({
           }}
           style={{ touchAction: 'manipulation' }}
           aria-label={`Interact with ${nearestStation.label}`}
-          className="pointer-events-auto absolute right-4 bottom-[114px] flex max-w-[224px] cursor-pointer items-center gap-2 rounded-2xl border-[2.5px] border-[#241C18] bg-[#FBF6EC] px-3.5 py-2 text-left text-[#241C18] shadow-[0_4px_0_#241C18] active:translate-y-0.5 active:shadow-[0_2px_0_#241C18]"
+          className="pointer-events-auto hud-safe-right absolute bottom-[calc(114px+var(--safe-bottom))] [@media(max-height:480px)]:bottom-[calc(24px+var(--safe-bottom))] flex max-w-[min(224px,45vw)] cursor-pointer items-center gap-2 rounded-2xl border-[2.5px] border-[#241C18] bg-[#FBF6EC] px-3.5 py-2 text-left text-[#241C18] shadow-[0_4px_0_#241C18] active:translate-y-0.5 active:shadow-[0_2px_0_#241C18]"
         >
           <span
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 border-[#241C18] font-mono text-xs font-black text-[#FBF6EC] shadow-[0_2px_0_#241C18]"

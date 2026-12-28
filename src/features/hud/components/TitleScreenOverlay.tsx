@@ -73,7 +73,7 @@ export function TitleScreenOverlay({
                         ? "Mute background music"
                         : "Unmute background music"
                 }
-                className={`ac-pill-btn fixed top-4 right-4 z-40 flex h-9 w-9 cursor-pointer items-center justify-center sm:top-5 sm:right-6 ${
+                className={`ac-pill-btn fixed top-[max(1rem,var(--safe-top))] right-[max(1rem,var(--safe-right))] z-40 flex h-9 w-9 cursor-pointer items-center justify-center sm:top-[max(1.25rem,var(--safe-top))] sm:right-[max(1.5rem,var(--safe-right))] ${
                     musicEnabled
                         ? "bg-[#FFFBF0]/95 text-[#4A3525] hover:bg-[#FFF1B8]"
                         : "bg-[#F7EFE0]/90 text-[#8D6E63] hover:bg-[#FFF1B8]"
@@ -120,7 +120,7 @@ export function TitleScreenOverlay({
                             damping: 26,
                             mass: 0.9,
                         }}
-                        className="pointer-events-none mx-auto hidden w-[220px] shrink-0 sm:block md:w-[280px] lg:w-[320px] flex items-center justify-center">
+                        className="pointer-events-none mx-auto flex w-[min(220px,64vw)] shrink-0 items-center justify-center sm:w-[220px] md:w-[280px] lg:w-[320px]">
                         <SteepyLogoSvg className="h-auto w-full text-[#7D6452]" />
                     </motion.div>
 

@@ -490,7 +490,7 @@ export function HealthHubView({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 10 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}
-          className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center px-3 py-16 sm:px-6"
+          className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center px-3 pt-[calc(var(--top-hud-h,56px)+0.5rem)] pb-[max(0.75rem,var(--safe-bottom))] sm:px-6"
         >
           {/* Semi-translucent warm scrim so the cozy 3D Café/Hotel gently breathes behind */}
           <div
@@ -498,9 +498,9 @@ export function HealthHubView({
             className="pointer-events-none fixed inset-0 -z-10 bg-[#FAF3E0]/58 backdrop-blur-[2.5px]"
           />
 
-          <div className="pointer-events-auto ac-panel flex h-[min(740px,calc(100dvh-8rem))] w-full max-w-5xl flex-col overflow-hidden bg-[#FFFBF0]/96">
+          <div className="pointer-events-auto ac-panel flex h-[min(740px,calc(100dvh-var(--top-hud-h,56px)-1.5rem-var(--safe-bottom)))] w-full max-w-5xl flex-col overflow-hidden bg-[#FFFBF0]/96">
             {/* Compact Header + 2-Screen Switcher (balanced 3-column grid so tabs sit dead-center) */}
-            <div className="grid grid-cols-1 items-center gap-2 px-4 pt-3.5 pb-2.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3.5 pb-2.5 sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
               <div className="flex min-w-0 items-center gap-2.5 sm:justify-self-start">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border-2 border-[#4A3525] bg-[#DFF2E3] shadow-[0_2px_0_rgba(74,53,37,0.2)]">
                   <HeartPulse className="h-5 w-5 text-[#2E7D46]" strokeWidth={2.5} />

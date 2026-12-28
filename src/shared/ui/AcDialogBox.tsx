@@ -36,7 +36,7 @@ export function AcDialogBox({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 14, scale: 0.97 }}
       transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-      className="pointer-events-auto fixed bottom-16 left-1/2 z-40 w-[min(800px,92vw)] -translate-x-1/2 sm:bottom-20"
+      className="pointer-events-auto fixed bottom-[calc(4rem+var(--safe-bottom))] left-1/2 z-40 w-[min(800px,92vw)] -translate-x-1/2 sm:bottom-[calc(5rem+var(--safe-bottom))]"
     >
       {/* Cream rounded AC "blob" dialog body (Figma node 756:23734 / 630:22537) */}
       <div

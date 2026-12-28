@@ -70,7 +70,7 @@ export function ShortcutLegendModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#3B291C]/45 p-4 backdrop-blur-[2px]"
+          className="hud-safe-pad fixed inset-0 z-50 flex items-center justify-center bg-[#3B291C]/45 backdrop-blur-[2px]"
         >
           <motion.div
             role="dialog"
@@ -81,7 +81,7 @@ export function ShortcutLegendModal({
             exit={{ opacity: 0, scale: 0.95, y: 8 }}
             transition={{ type: 'spring', stiffness: 380, damping: 30 }}
             onClick={(e) => e.stopPropagation()}
-            className="ac-panel w-full max-w-lg bg-[#FFFBF0] p-5"
+            className="ac-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto bg-[#FFFBF0] p-4 sm:p-5"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">

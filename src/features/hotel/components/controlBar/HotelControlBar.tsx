@@ -364,7 +364,7 @@ export function HotelControlBar({
         <>
             {/* Fleeting feedback toast */}
             {feedbackMsg && (
-                <div className="pointer-events-none fixed bottom-20 left-1/2 z-40 -translate-x-1/2">
+                <div className="pointer-events-none fixed bottom-[calc(5rem+var(--safe-bottom))] left-1/2 z-40 max-w-[calc(100vw-1.5rem)] -translate-x-1/2">
                     <div className="cafe-pill animate-pop-in bg-[#FFF1B8] px-3.5 py-1 text-xs font-extrabold text-[#4A3525]">
                         {feedbackMsg}
                     </div>
@@ -375,7 +375,7 @@ export function HotelControlBar({
             {inspectedRoom && inspectedMeta && (
                 <aside
                     aria-label="Room Inspector"
-                    className="ac-card fixed bottom-20 left-3 z-30 w-[268px] animate-pop-in bg-[#FFFBF0]/98 p-3 text-left">
+                    className="ac-card fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(5rem+var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-30 max-h-[calc(100dvh-var(--top-hud-h,56px)-6.5rem-var(--safe-bottom))] animate-pop-in overflow-y-auto bg-[#FFFBF0]/98 p-3 text-left sm:right-auto sm:w-[268px]">
                     <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2">
                             <span
@@ -639,7 +639,7 @@ export function HotelControlBar({
             {staffDrawerOpen && (
                 <aside
                     aria-label="Hotel Staff Roster"
-                    className="ac-card fixed right-3 bottom-20 z-30 flex max-h-[65dvh] w-[280px] flex-col bg-[#FFFBF0]/98 p-3 text-left">
+                    className="ac-card fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(5rem+var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-30 flex max-h-[min(65dvh,calc(100dvh-var(--top-hud-h,56px)-6.5rem-var(--safe-bottom)))] flex-col bg-[#FFFBF0]/98 p-3 text-left sm:left-auto sm:w-[280px]">
                     <div className="flex items-center justify-between">
                         <span className="font-display text-sm font-bold text-[#4A3525]">
                             Staff Roster ({hotel.staffPositions.length})
@@ -740,7 +740,7 @@ export function HotelControlBar({
             {paintDrawerOpen && (
                 <aside
                     aria-label="Hotel Paint Customizer"
-                    className="ac-card fixed right-3 bottom-20 z-30 flex max-h-[65dvh] w-[290px] flex-col bg-[#FFFBF0]/98 p-3 text-left">
+                    className="ac-card fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(5rem+var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-30 flex max-h-[min(65dvh,calc(100dvh-var(--top-hud-h,56px)-6.5rem-var(--safe-bottom)))] flex-col bg-[#FFFBF0]/98 p-3 text-left sm:left-auto sm:w-[290px]">
                     <div className="flex items-center justify-between">
                         <span className="font-display inline-flex items-center gap-1.5 text-sm font-bold text-[#4A3525]">
                             <Palette className="h-4 w-4 text-[#D47452]" />
@@ -883,7 +883,7 @@ export function HotelControlBar({
 
             {/* COMPACT 6-CATEGORY BUILD DRAWER (shown above bottom dock when toolMode === 'build') */}
             {hotelToolMode === "build" && (
-                <div className="pointer-events-none fixed right-3 bottom-[72px] left-3 z-30 flex justify-center">
+                <div className="pointer-events-none fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(4.5rem+var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-30 flex justify-center">
                     <div className="ac-panel pointer-events-auto flex max-w-full flex-col gap-1.5 bg-[#FFFBF0]/96 px-3 py-2">
                         {/* Category Tabs */}
                         <div className="flex items-center gap-1 overflow-x-auto">
@@ -1058,8 +1058,8 @@ export function HotelControlBar({
                 (() => {
                     const placingMeta = getHotelRoomMeta(selectedBuildRoomType);
                     return (
-                        <div className="pointer-events-none fixed top-20 left-1/2 z-40 -translate-x-1/2">
-                            <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border-2 border-[#2E7D46] bg-[#E8F6EA] px-4 py-1.5 text-xs font-extrabold text-[#245130] shadow-[0_4px_12px_rgba(46,125,70,0.22)]">
+                        <div className="pointer-events-none fixed top-[calc(var(--top-hud-h,56px)+0.5rem)] left-1/2 z-40 w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2">
+                            <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 border-[#2E7D46] bg-[#E8F6EA] px-3.5 py-1.5 text-center text-xs font-extrabold text-[#245130] shadow-[0_4px_12px_rgba(46,125,70,0.22)] sm:rounded-full sm:px-4">
                                 <span aria-hidden="true">🟩</span>
                                 <span>
                                     Placing{" "}
@@ -1087,7 +1087,7 @@ export function HotelControlBar({
                 })()}
 
             {/* SINGLE-ROW THEME HOTEL BOTTOM DOCK */}
-            <div className="pointer-events-none fixed right-2.5 bottom-2.5 left-2.5 z-30 flex justify-center">
+            <div className="pointer-events-none fixed right-[max(0.625rem,var(--safe-right))] bottom-[max(0.625rem,var(--safe-bottom))] left-[max(0.625rem,var(--safe-left))] z-30 flex justify-center">
                 <div className="ac-panel pointer-events-auto flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto bg-[#FFFBF0]/96 px-2 py-1.5 xl:gap-2 xl:px-2.5">
                     {/* LEFT: Beans · Rep Meter · Occupancy · Day Cycle Clock (Loans removed) */}
                     <div className="flex shrink-0 items-center gap-1">

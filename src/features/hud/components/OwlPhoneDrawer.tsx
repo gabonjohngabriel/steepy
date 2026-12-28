@@ -206,7 +206,7 @@ export function OwlPhoneDrawer({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.08 }}
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    className="hud-safe-pad fixed inset-0 z-50 flex items-center justify-center overflow-y-auto">
                     {/* Click-outside warm scrim */}
                     <motion.div
                         aria-hidden="true"
@@ -221,7 +221,7 @@ export function OwlPhoneDrawer({
                     {/* Centered Steepy SVG wordmark + OwlPhone pair */}
                     <div
                         onClick={onClose}
-                        className="relative z-10 flex w-full items-center justify-center gap-10 lg:gap-14">
+                        className="relative z-10 my-auto flex w-full items-center justify-center gap-10 lg:gap-14">
                         {/* Side Steepy SVG wordmark on the left */}
                         <motion.div
                             initial={{ opacity: 0, x: -24, scale: 0.96 }}
@@ -238,7 +238,7 @@ export function OwlPhoneDrawer({
                                 damping: 26,
                                 mass: 0.9,
                             }}
-                            className="pointer-events-none hidden w-[220px] shrink-0 sm:block md:w-[280px] lg:w-[320px]">
+                            className="pointer-events-none hidden w-[220px] shrink-0 sm:block md:w-[280px] lg:w-[320px] [@media(max-height:480px)]:hidden">
                             <SteepyLogoSvg className="h-auto w-full text-[#FFFBF0] drop-shadow-[0_6px_18px_rgba(42,28,18,0.55)]" />
                         </motion.div>
 
@@ -268,7 +268,7 @@ export function OwlPhoneDrawer({
                                 mass: 0.85,
                             }}
                             onClick={(e) => e.stopPropagation()}
-                            className="relative z-10 w-full max-w-[348px]">
+                            className="relative z-10 w-full max-w-[348px] [@media(max-height:480px)]:[scale:0.72]">
                             {/* Cute decorative owl ear tufts */}
                             <div
                                 aria-hidden="true"
