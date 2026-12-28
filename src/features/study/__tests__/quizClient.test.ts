@@ -151,8 +151,8 @@ describe('quizClient', () => {
     );
 
     const pending = buildModuleQuestionsDetailed('HTML_CSS', SAMPLE_PAGES, 5);
-    await vi.advanceTimersByTimeAsync(30_100);
-    // Should still be waiting at 30.1s because DEFAULT_TIMEOUT_MS is 45_000
+    await vi.advanceTimersByTimeAsync(45_100);
+    // Should still be waiting at 45.1s because DEFAULT_TIMEOUT_MS is 60_000
     let settled = false;
     void pending.then(() => {
       settled = true;
@@ -328,16 +328,16 @@ describe('quizClient', () => {
     expect(result.error).toContain('[REDACTED]');
   });
 
-  it('scales recommended quiz count across PDF length and clamps to [10, 40]', () => {
-    expect(computeRecommendedQuizCount([{ page: 1, text: 'Short page.' }])).toBe(10);
+  it('scales recommended quiz count across PDF length and clamps to [30, 50]', async () => {
+    expect(computeRecommendedQuizCount([{ page: 1, text: 'Short page.' }])).toBe(30);
     expect(
       computeRecommendedQuizCount(
-        Array.from({ length: 25 }, (_, i) => ({
+        Array.from({ length: 35 }, (_, i) => ({
           page: i + 1,
           text: 'x'.repeat(2000),
         }))
       )
-    ).toBe(25);
+    ).toBe(35);
     expect(
       computeRecommendedQuizCount(
         Array.from({ length: 60 }, (_, i) => ({
@@ -345,6 +345,20 @@ describe('quizClient', () => {
           text: 'x'.repeat(3000),
         }))
       )
-    ).toBe(40);
+    ).toBe(50);
+
+    // Ensure quizClient forwards count up to 50 without clamping to 15
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ questions: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await buildModuleQuestionsDetailed('BigPDF', SAMPLE_PAGES, 50);
+    const sent = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as {
+      count: number;
+    };
+    expect(sent.count).toBe(50);
   });
 });

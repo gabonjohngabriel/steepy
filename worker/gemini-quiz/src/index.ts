@@ -53,7 +53,7 @@ export interface WorkerQuizQuestion {
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const MAX_TEXT_LENGTH = 200_000;
 const MIN_COUNT = 1;
-const MAX_COUNT = 40;
+const MAX_COUNT = 50;
 
 const VALID_FORMATS = new Set<WorkerQuizFormat>([
     "multiple_choice",
@@ -307,7 +307,7 @@ export default {
         const moduleName =
             typeof body.moduleName === "string" ? body.moduleName.trim() : "";
         const rawText = typeof body.text === "string" ? body.text.trim() : "";
-        const rawCount = typeof body.count === "number" ? body.count : 10;
+        const rawCount = typeof body.count === "number" ? body.count : 30;
 
         if (!moduleName || !rawText || !Number.isFinite(rawCount)) {
             return jsonResponse(

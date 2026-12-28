@@ -418,8 +418,8 @@ describe('gemini-quiz worker', () => {
     });
   });
 
-  it('requests full-document coverage and allows up to 40 questions', async () => {
-    const questions = Array.from({ length: 25 }, (_, i) => ({
+  it('requests full-document coverage and allows up to 50 questions', async () => {
+    const questions = Array.from({ length: 50 }, (_, i) => ({
       format: 'multiple_choice',
       prompt: `Question ${i + 1}?`,
       answer: `Answer ${i + 1}`,
@@ -443,13 +443,13 @@ describe('gemini-quiz worker', () => {
       makeRequest({
         moduleName: 'FullPDF',
         text: 'A'.repeat(25_000),
-        count: 25,
+        count: 50,
       }),
       BASE_ENV
     );
     expect(res.status).toBe(200);
     const json = (await res.json()) as { questions: unknown[] };
-    expect(json.questions).toHaveLength(25);
+    expect(json.questions).toHaveLength(50);
     const sent = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as {
       contents: Array<{ parts: Array<{ text: string }> }>;
     };

@@ -2,18 +2,20 @@ import type { MatchingPair, NoteQuizQuestion, QuizFormat } from '../types/study.
 import { generateOfflineQuestions } from './pdfQuizOffline';
 import { extractPdfText, type PdfPageText } from './pdfText';
 
-const DEFAULT_TIMEOUT_MS = 45_000;
+const DEFAULT_TIMEOUT_MS = 60_000;
 const MAX_TEXT_CHARS = 200_000;
 const GEMINI_DIRECT_MODEL = 'gemini-3.5-flash-lite';
+const MIN_RECOMMENDED_COUNT = 30;
+const MAX_QUIZ_COUNT = 50;
 
 /**
  * Scales the target question count with PDF size so multi-page reviewers
- * are covered from start to finish (clamped between 10 and 40).
+ * are covered from start to finish (clamped between 30 and 50).
  */
 export function computeRecommendedQuizCount(pages: readonly PdfPageText[]): number {
   const totalChars = pages.reduce((sum, p) => sum + p.text.trim().length, 0);
   const byChars = Math.ceil(totalChars / 2_500);
-  return Math.min(40, Math.max(10, pages.length, byChars));
+  return Math.min(MAX_QUIZ_COUNT, Math.max(MIN_RECOMMENDED_COUNT, pages.length, byChars));
 }
 
 export type QuizBackend = 'worker_gemini' | 'direct_gemini' | 'offline';
@@ -444,7 +446,7 @@ async function fetchDirectGeminiQuestions(
 async function fetchAiQuestionsDetailed(
   moduleName: string,
   pages: readonly PdfPageText[],
-  count = 10,
+  count = MIN_RECOMMENDED_COUNT,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   directApiKey?: string
 ): Promise<{
@@ -454,7 +456,7 @@ async function fetchAiQuestionsDetailed(
 }> {
   const text = joinPagesForPrompt(pages);
   if (!text) return { questions: null, error: 'No readable text' };
-  const clampedCount = Math.max(1, Math.min(15, Math.floor(count)));
+  const clampedCount = Math.max(1, Math.min(MAX_QUIZ_COUNT, Math.floor(count)));
 
   // 1. Try Cloudflare Worker `/api/quiz`
   let workerError: string | undefined;
@@ -524,7 +526,7 @@ async function fetchAiQuestionsDetailed(
 export async function fetchAiQuestions(
   moduleName: string,
   pages: readonly PdfPageText[],
-  count = 10,
+  count = MIN_RECOMMENDED_COUNT,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   directApiKey?: string
 ): Promise<NoteQuizQuestion[] | null> {
@@ -545,7 +547,7 @@ export async function fetchAiQuestions(
 export async function buildModuleQuestionsDetailed(
   moduleName: string,
   pages: readonly PdfPageText[],
-  count = 10,
+  count = MIN_RECOMMENDED_COUNT,
   directApiKey?: string,
   timeoutMs = DEFAULT_TIMEOUT_MS
 ): Promise<QuizGenerationResult> {
@@ -573,7 +575,7 @@ export async function buildModuleQuestionsDetailed(
 export async function buildModuleQuestions(
   moduleName: string,
   pages: readonly PdfPageText[],
-  count = 10,
+  count = MIN_RECOMMENDED_COUNT,
   directApiKey?: string
 ): Promise<NoteQuizQuestion[]> {
   const result = await buildModuleQuestionsDetailed(
