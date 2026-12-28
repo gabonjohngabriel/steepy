@@ -364,7 +364,7 @@ export function HotelControlBar({
         <>
             {/* Fleeting feedback toast */}
             {feedbackMsg && (
-                <div className="pointer-events-none fixed bottom-[calc(5rem+var(--safe-bottom))] left-1/2 z-40 max-w-[calc(100vw-1.5rem)] -translate-x-1/2">
+                <div className="pointer-events-none fixed bottom-[calc(5rem+var(--safe-bottom))] left-1/2 z-40 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 [@media(max-height:500px)]:bottom-[calc(3.5rem+var(--safe-bottom))]">
                     <div className="cafe-pill animate-pop-in bg-[#FFF1B8] px-3.5 py-1 text-xs font-extrabold text-[#4A3525]">
                         {feedbackMsg}
                     </div>
@@ -375,7 +375,7 @@ export function HotelControlBar({
             {inspectedRoom && inspectedMeta && (
                 <aside
                     aria-label="Room Inspector"
-                    className="ac-card fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(5rem+var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-30 max-h-[calc(100dvh-var(--top-hud-h,56px)-6.5rem-var(--safe-bottom))] animate-pop-in overflow-y-auto bg-[#FFFBF0]/98 p-3 text-left sm:right-auto sm:w-[268px]">
+                    className="ac-card fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(5rem+var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-30 max-h-[calc(100dvh-var(--top-hud-h,56px)-6.5rem-var(--safe-bottom))] animate-pop-in overflow-y-auto overscroll-contain bg-[#FFFBF0]/98 p-3 text-left sm:right-auto sm:w-[268px] [@media(max-height:500px)]:bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:500px)]:max-h-[calc(100dvh-var(--top-hud-h,56px)-4.5rem-var(--safe-bottom))] [@media(max-height:500px)]:p-2.5">
                     <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2">
                             <span
@@ -639,7 +639,7 @@ export function HotelControlBar({
             {staffDrawerOpen && (
                 <aside
                     aria-label="Hotel Staff Roster"
-                    className="ac-card fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(5rem+var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-30 flex max-h-[min(65dvh,calc(100dvh-var(--top-hud-h,56px)-6.5rem-var(--safe-bottom)))] flex-col bg-[#FFFBF0]/98 p-3 text-left sm:left-auto sm:w-[280px]">
+                    className="ac-card fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(5rem+var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-30 flex max-h-[min(65dvh,calc(100dvh-var(--top-hud-h,56px)-6.5rem-var(--safe-bottom)))] flex-col bg-[#FFFBF0]/98 p-3 text-left sm:left-auto sm:w-[280px] [@media(max-height:500px)]:bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:500px)]:left-auto [@media(max-height:500px)]:max-h-[calc(100dvh-var(--top-hud-h,56px)-5rem-var(--safe-bottom))] [@media(max-height:500px)]:w-[min(460px,62vw)] [@media(max-height:500px)]:p-2.5">
                     <div className="flex items-center justify-between">
                         <span className="font-display text-sm font-bold text-[#4A3525]">
                             Staff Roster ({hotel.staffPositions.length})
@@ -653,56 +653,58 @@ export function HotelControlBar({
                         </button>
                     </div>
 
-                    <hr className="ac-dashed-divider my-2" />
+                    <hr className="ac-dashed-divider my-2 [@media(max-height:500px)]:my-1.5" />
 
-                    <div className="flex-1 space-y-2 overflow-y-auto pr-0.5">
-                        {HOTEL_STAFF_ROLE_CATALOG.map((roleItem) => {
-                            const count = hotel.staffPositions.filter(
-                                (s) => s.role === roleItem.role,
-                            ).length;
-                            const canAfford = beans >= roleItem.hireCost;
-                            return (
-                                <div
-                                    key={roleItem.role}
-                                    className="rounded-2xl border-2 border-[#4A3525]/30 bg-[#FFFDF7] p-2.5">
-                                    <div className="flex items-start justify-between gap-2">
-                                        <div className="min-w-0">
-                                            <div className="flex items-center gap-1 text-xs font-extrabold text-[#4A3525]">
-                                                <span>{roleItem.emoji}</span>
-                                                <span>{roleItem.name}</span>
-                                                <span className="rounded-full bg-[#F7EFE0] px-1.5 text-[9.5px] font-black">
-                                                    ×{count}
-                                                </span>
+                    <div className="flex-1 space-y-2 overflow-y-auto overscroll-contain pr-0.5">
+                        <div className="space-y-2 [@media(max-height:500px)]:grid [@media(max-height:500px)]:grid-cols-2 [@media(max-height:500px)]:gap-1.5 [@media(max-height:500px)]:space-y-0">
+                            {HOTEL_STAFF_ROLE_CATALOG.map((roleItem) => {
+                                const count = hotel.staffPositions.filter(
+                                    (s) => s.role === roleItem.role,
+                                ).length;
+                                const canAfford = beans >= roleItem.hireCost;
+                                return (
+                                    <div
+                                        key={roleItem.role}
+                                        className="rounded-2xl border-2 border-[#4A3525]/30 bg-[#FFFDF7] p-2.5 [@media(max-height:500px)]:p-2">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-1 text-xs font-extrabold text-[#4A3525]">
+                                                    <span>{roleItem.emoji}</span>
+                                                    <span>{roleItem.name}</span>
+                                                    <span className="rounded-full bg-[#F7EFE0] px-1.5 text-[9.5px] font-black">
+                                                        ×{count}
+                                                    </span>
+                                                </div>
+                                                <p className="mt-0.5 text-[10px] font-bold text-[#9C5623]">
+                                                    {roleItem.salaryPerCycle}{" "}
+                                                    Beans/cycle salary
+                                                </p>
+                                                <p className="mt-0.5 text-[10px] leading-snug font-semibold text-[#7D6452]">
+                                                    {roleItem.description}
+                                                </p>
                                             </div>
-                                            <p className="mt-0.5 text-[10px] font-bold text-[#9C5623]">
-                                                {roleItem.salaryPerCycle}{" "}
-                                                Beans/cycle salary
-                                            </p>
-                                            <p className="mt-0.5 text-[10px] leading-snug font-semibold text-[#7D6452]">
-                                                {roleItem.description}
-                                            </p>
+                                            <button
+                                                type="button"
+                                                disabled={!canAfford}
+                                                onClick={() =>
+                                                    handleHireRole(roleItem.role)
+                                                }
+                                                className="ac-pill-btn inline-flex shrink-0 cursor-pointer items-center gap-1 bg-[#F6C453] px-2 py-1 text-[10.5px] font-extrabold text-[#4A3525] disabled:opacity-45">
+                                                <BeanIcon size={11} />
+                                                <span>{roleItem.hireCost}</span>
+                                            </button>
                                         </div>
-                                        <button
-                                            type="button"
-                                            disabled={!canAfford}
-                                            onClick={() =>
-                                                handleHireRole(roleItem.role)
-                                            }
-                                            className="ac-pill-btn inline-flex shrink-0 cursor-pointer items-center gap-1 bg-[#F6C453] px-2 py-1 text-[10.5px] font-extrabold text-[#4A3525] disabled:opacity-45">
-                                            <BeanIcon size={11} />
-                                            <span>{roleItem.hireCost}</span>
-                                        </button>
                                     </div>
-                                </div>
-                            );
-                        })}
+                                );
+                            })}
+                        </div>
 
                         {hotel.staffPositions.length > 0 && (
                             <div className="border-t border-dashed border-[#4A3525]/25 pt-2">
                                 <div className="mb-1 text-[9.5px] font-black tracking-wide text-[#7D6452] uppercase">
                                     Active Employees
                                 </div>
-                                <div className="space-y-1">
+                                <div className="space-y-1 [@media(max-height:500px)]:grid [@media(max-height:500px)]:grid-cols-2 [@media(max-height:500px)]:gap-1.5 [@media(max-height:500px)]:space-y-0">
                                     {hotel.staffPositions.map((s) => {
                                         const meta = getHotelStaffRoleMeta(
                                             s.role,
@@ -740,7 +742,7 @@ export function HotelControlBar({
             {paintDrawerOpen && (
                 <aside
                     aria-label="Hotel Paint Customizer"
-                    className="ac-card fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(5rem+var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-30 flex max-h-[min(65dvh,calc(100dvh-var(--top-hud-h,56px)-6.5rem-var(--safe-bottom)))] flex-col bg-[#FFFBF0]/98 p-3 text-left sm:left-auto sm:w-[290px]">
+                    className="ac-card fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(5rem+var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-30 flex max-h-[min(65dvh,calc(100dvh-var(--top-hud-h,56px)-6.5rem-var(--safe-bottom)))] flex-col bg-[#FFFBF0]/98 p-3 text-left sm:left-auto sm:w-[290px] [@media(max-height:500px)]:bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:500px)]:left-auto [@media(max-height:500px)]:max-h-[calc(100dvh-var(--top-hud-h,56px)-5rem-var(--safe-bottom))] [@media(max-height:500px)]:w-[min(460px,62vw)] [@media(max-height:500px)]:p-2.5">
                     <div className="flex items-center justify-between">
                         <span className="font-display inline-flex items-center gap-1.5 text-sm font-bold text-[#4A3525]">
                             <Palette className="h-4 w-4 text-[#D47452]" />
@@ -755,14 +757,14 @@ export function HotelControlBar({
                         </button>
                     </div>
 
-                    <hr className="ac-dashed-divider my-2" />
+                    <hr className="ac-dashed-divider my-2 [@media(max-height:500px)]:my-1.5" />
 
-                    <div className="flex-1 space-y-2.5 overflow-y-auto pr-0.5">
+                    <div className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain pr-0.5 [@media(max-height:500px)]:space-y-2">
                         <div>
                             <div className="mb-1.5 text-[9.5px] font-black tracking-wide text-[#7D6452] uppercase">
                                 Cozy Theme Presets
                             </div>
-                            <div className="grid grid-cols-1 gap-1.5">
+                            <div className="grid grid-cols-1 gap-1.5 [@media(max-height:500px)]:grid-cols-2 [@media(max-height:500px)]:gap-1.5">
                                 {HOTEL_COLOR_PRESETS.map((preset) => {
                                     const isActive =
                                         activeColorTheme.presetId ===
@@ -883,8 +885,8 @@ export function HotelControlBar({
 
             {/* COMPACT 6-CATEGORY BUILD DRAWER (shown above bottom dock when toolMode === 'build') */}
             {hotelToolMode === "build" && (
-                <div className="pointer-events-none fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(4.5rem+var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-30 flex justify-center">
-                    <div className="ac-panel pointer-events-auto flex max-w-full flex-col gap-1.5 bg-[#FFFBF0]/96 px-3 py-2">
+                <div className="pointer-events-none fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(4.5rem+var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-30 flex justify-center [@media(max-height:500px)]:bottom-[calc(3.4rem+var(--safe-bottom))]">
+                    <div className="ac-panel pointer-events-auto flex max-w-full flex-col gap-1.5 overflow-y-auto overscroll-contain bg-[#FFFBF0]/96 px-2.5 py-1.5 sm:px-3 sm:py-2 [@media(max-height:500px)]:max-h-[34dvh] [@media(max-height:500px)]:gap-1 [@media(max-height:500px)]:py-1">
                         {/* Category Tabs */}
                         <div className="flex items-center gap-1 overflow-x-auto">
                             {BUILD_CATEGORIES.map((cat) => {
@@ -897,7 +899,7 @@ export function HotelControlBar({
                                             playTapSound(soundEnabled);
                                             setBuildCategory(cat.id);
                                         }}
-                                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border-[1.8px] px-2.5 py-0.5 text-[10.5px] font-extrabold transition-colors ${
+                                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border-[1.8px] px-2.5 py-0.5 text-[10.5px] font-extrabold transition-colors [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:text-[10px] [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:min-w-[44px] ${
                                             active
                                                 ? "border-[#4A3525] bg-[#4A3525] text-[#FFFBF0]"
                                                 : "border-[#4A3525]/35 bg-[#FFFDF7] text-[#4A3525] hover:bg-[#FFF1B8]"
@@ -926,7 +928,7 @@ export function HotelControlBar({
                                             beans < nextShaftCost
                                         }
                                         onClick={handleExpandShaft}
-                                        className="cafe-tile flex shrink-0 cursor-pointer items-center gap-2 bg-[#FFFDF7] px-2.5 py-1.5 text-left disabled:opacity-50">
+                                        className="cafe-tile flex shrink-0 cursor-pointer items-center gap-2 bg-[#FFFDF7] px-2.5 py-1.5 text-left disabled:opacity-50 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-1 [@media(pointer:coarse)]:min-h-[44px]">
                                         <span className="text-base">🛗</span>
                                         <div>
                                             <div className="text-[11px] font-extrabold text-[#4A3525]">
@@ -949,7 +951,7 @@ export function HotelControlBar({
                                             beans < ELEVATOR_UPGRADE_COST
                                         }
                                         onClick={handleUpgradeLift}
-                                        className="cafe-tile flex shrink-0 cursor-pointer items-center gap-2 bg-[#FFFDF7] px-2.5 py-1.5 text-left disabled:opacity-50">
+                                        className="cafe-tile flex shrink-0 cursor-pointer items-center gap-2 bg-[#FFFDF7] px-2.5 py-1.5 text-left disabled:opacity-50 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-1 [@media(pointer:coarse)]:min-h-[44px]">
                                         <span className="text-base">✨</span>
                                         <div>
                                             <div className="text-[11px] font-extrabold text-[#4A3525]">
@@ -969,7 +971,7 @@ export function HotelControlBar({
                                         type="button"
                                         disabled={beans < nextFloorCost}
                                         onClick={handleUnlockFloor}
-                                        className="cafe-tile flex shrink-0 cursor-pointer items-center gap-2 bg-[#FFF1B8] px-2.5 py-1.5 text-left disabled:opacity-50">
+                                        className="cafe-tile flex shrink-0 cursor-pointer items-center gap-2 bg-[#FFF1B8] px-2.5 py-1.5 text-left disabled:opacity-50 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-1 [@media(pointer:coarse)]:min-h-[44px]">
                                         <span className="text-base">🏗️</span>
                                         <div>
                                             <div className="text-[11px] font-extrabold text-[#4A3525]">
@@ -985,7 +987,7 @@ export function HotelControlBar({
                                         type="button"
                                         disabled={beans < nextWingCost}
                                         onClick={handleExpandWing}
-                                        className="cafe-tile flex shrink-0 cursor-pointer items-center gap-2 bg-[#EAF6EC] px-2.5 py-1.5 text-left disabled:opacity-50">
+                                        className="cafe-tile flex shrink-0 cursor-pointer items-center gap-2 bg-[#EAF6EC] px-2.5 py-1.5 text-left disabled:opacity-50 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-1 [@media(pointer:coarse)]:min-h-[44px]">
                                         <span className="text-base">↔️</span>
                                         <div>
                                             <div className="text-[11px] font-extrabold text-[#4A3525]">
@@ -1017,13 +1019,13 @@ export function HotelControlBar({
                                                 )
                                             }
                                             title={`${room.name} — ${room.buffSummary}`}
-                                            className={`cafe-tile flex shrink-0 cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left disabled:opacity-50 ${
+                                            className={`cafe-tile flex shrink-0 cursor-pointer items-center gap-2 px-2 py-1 text-left disabled:opacity-50 sm:px-2.5 sm:py-1.5 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-1 [@media(pointer:coarse)]:min-h-[44px] ${
                                                 isSelected
                                                     ? "bg-[#FFF1B8] ring-2 ring-[#4A3525]"
                                                     : "bg-[#FFFDF7]"
                                             }`}>
                                             <span
-                                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 border-[#4A3525] text-sm"
+                                                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 border-[#4A3525] text-sm sm:h-7 sm:w-7 [@media(max-height:500px)]:h-6 [@media(max-height:500px)]:w-6"
                                                 style={{
                                                     backgroundColor: `${room.accentHex}33`,
                                                 }}>
@@ -1058,8 +1060,8 @@ export function HotelControlBar({
                 (() => {
                     const placingMeta = getHotelRoomMeta(selectedBuildRoomType);
                     return (
-                        <div className="pointer-events-none fixed top-[calc(var(--top-hud-h,56px)+0.5rem)] left-1/2 z-40 w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2">
-                            <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 border-[#2E7D46] bg-[#E8F6EA] px-3.5 py-1.5 text-center text-xs font-extrabold text-[#245130] shadow-[0_4px_12px_rgba(46,125,70,0.22)] sm:rounded-full sm:px-4">
+                        <div className="pointer-events-none fixed top-[calc(var(--top-hud-h,56px)+0.25rem)] left-1/2 z-40 w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 sm:top-[calc(var(--top-hud-h,56px)+0.5rem)] sm:max-w-[calc(100vw-1.5rem)]">
+                            <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border-2 border-[#2E7D46] bg-[#E8F6EA] px-2.5 py-1 text-center text-[11px] font-extrabold text-[#245130] shadow-[0_4px_12px_rgba(46,125,70,0.22)] sm:gap-2 sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs [@media(max-height:500px)]:rounded-full [@media(max-height:500px)]:px-3 [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-[11px]">
                                 <span aria-hidden="true">🟩</span>
                                 <span>
                                     Placing{" "}
@@ -1067,8 +1069,13 @@ export function HotelControlBar({
                                         {placingMeta?.name ??
                                             selectedBuildRoomType}
                                     </strong>{" "}
-                                    ({placingMeta?.cost ?? 0} Beans) — Click any
-                                    green-bordered empty room
+                                    <span className="hidden sm:inline">
+                                        ({placingMeta?.cost ?? 0} Beans) — Click
+                                        any green-bordered empty room
+                                    </span>
+                                    <span className="sm:hidden">
+                                        · Tap empty green room
+                                    </span>
                                 </span>
                                 <button
                                     type="button"
@@ -1078,7 +1085,7 @@ export function HotelControlBar({
                                         onChangeToolMode("select");
                                     }}
                                     className="ml-1 inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#2E7D46] bg-white px-2 py-0.5 text-[10px] font-black text-[#245130] hover:bg-[#DCF0E0]">
-                                    <span>Esc</span>
+                                    <span className="touch-hide-kbd">Esc</span>
                                     <span>Cancel</span>
                                 </button>
                             </div>
@@ -1087,11 +1094,11 @@ export function HotelControlBar({
                 })()}
 
             {/* SINGLE-ROW THEME HOTEL BOTTOM DOCK */}
-            <div className="pointer-events-none fixed right-[max(0.625rem,var(--safe-right))] bottom-[max(0.625rem,var(--safe-bottom))] left-[max(0.625rem,var(--safe-left))] z-30 flex justify-center">
-                <div className="ac-panel pointer-events-auto flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto bg-[#FFFBF0]/96 px-2 py-1.5 xl:gap-2 xl:px-2.5">
+            <div className="pointer-events-none fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex justify-center sm:right-[max(0.625rem,var(--safe-right))] sm:bottom-[max(0.625rem,var(--safe-bottom))] sm:left-[max(0.625rem,var(--safe-left))] [@media(max-height:500px)]:bottom-[max(0.35rem,var(--safe-bottom))]">
+                <div className="ac-panel pointer-events-auto flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto overscroll-contain bg-[#FFFBF0]/96 px-1.5 py-1 sm:gap-1.5 sm:px-2 sm:py-1.5 xl:gap-2 xl:px-2.5 [@media(max-height:500px)]:gap-1 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:py-1">
                     {/* LEFT: Beans · Rep Meter · Occupancy · Day Cycle Clock (Loans removed) */}
                     <div className="flex shrink-0 items-center gap-1">
-                        <div className="inline-flex items-center gap-1 rounded-full border-2 border-[#4A3525] bg-[#FFF1B8] px-2.5 py-0.5 text-[11px] font-black text-[#4A3525] tabular-nums">
+                        <div className="inline-flex items-center gap-1 rounded-full border-2 border-[#4A3525] bg-[#FFF1B8] px-2 py-0.5 text-[10.5px] font-black text-[#4A3525] tabular-nums sm:px-2.5 sm:text-[11px]">
                             <BeanIcon size={13} />
                             <span>
                                 {Math.max(
@@ -1103,7 +1110,7 @@ export function HotelControlBar({
 
                         {/* Reputation 0–1000 gradient bar */}
                         <div
-                            className="hidden items-center gap-1 rounded-full border-2 border-[#4A3525]/35 bg-[#F7EFE0] px-1.5 py-0.5 lg:inline-flex"
+                            className="hidden items-center gap-1 rounded-full border-2 border-[#4A3525]/35 bg-[#F7EFE0] px-1.5 py-0.5 xl:inline-flex"
                             title={`Hotel Reputation: ${Math.round(hotel.reputation)} / 1000`}>
                             <span className="text-[9.5px] font-black text-[#4A3525] whitespace-nowrap">
                                 Rep {Math.round(hotel.reputation)}
@@ -1120,7 +1127,7 @@ export function HotelControlBar({
                             {occupancy.occupied}/{occupancy.totalBuilt}
                         </span>
 
-                        <span className="hidden items-center gap-1 rounded-full border border-[#4A3525]/30 bg-[#FFFDF7] px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-[#5E4738] sm:inline-flex">
+                        <span className="hidden items-center gap-1 rounded-full border border-[#4A3525]/30 bg-[#FFFDF7] px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-[#5E4738] lg:inline-flex [@media(max-height:500px)]:hidden">
                             <Clock className="h-2.5 w-2.5 text-[#D47452]" />
                             Day {hotel.hotelDay}
                         </span>
@@ -1139,13 +1146,13 @@ export function HotelControlBar({
                             }}
                             title="Select"
                             aria-label="Select"
-                            className={`ac-pill-btn inline-flex cursor-pointer items-center gap-1 px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap ${
+                            className={`ac-pill-btn inline-flex cursor-pointer items-center gap-1 px-1.5 py-1 text-[10.5px] font-extrabold whitespace-nowrap sm:px-2 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:text-[10px] ${
                                 hotelToolMode === "select"
                                     ? "bg-[#4A3525] text-[#FFFBF0]"
                                     : "bg-[#FFFDF7] text-[#4A3525]"
                             }`}>
                             <MousePointer2 className="h-3.5 w-3.5 shrink-0" />
-                            <span className="hidden md:inline">Select</span>
+                            <span className="hidden xl:inline">Select</span>
                         </button>
 
                         <button
@@ -1163,13 +1170,13 @@ export function HotelControlBar({
                             }}
                             title="Build"
                             aria-label="Build"
-                            className={`ac-pill-btn inline-flex cursor-pointer items-center gap-1 px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap ${
+                            className={`ac-pill-btn inline-flex cursor-pointer items-center gap-1 px-1.5 py-1 text-[10.5px] font-extrabold whitespace-nowrap sm:px-2 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:text-[10px] ${
                                 hotelToolMode === "build"
                                     ? "bg-[#6FB07B] text-[#FFFBF0]"
                                     : "bg-[#FFFDF7] text-[#4A3525]"
                             }`}>
                             <Hammer className="h-3.5 w-3.5 shrink-0" />
-                            <span className="hidden md:inline">Build</span>
+                            <span className="hidden xl:inline">Build</span>
                         </button>
 
                         <button
@@ -1181,13 +1188,13 @@ export function HotelControlBar({
                             }}
                             title="Staff"
                             aria-label="Staff"
-                            className={`ac-pill-btn inline-flex cursor-pointer items-center gap-1 px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap ${
+                            className={`ac-pill-btn inline-flex cursor-pointer items-center gap-1 px-1.5 py-1 text-[10.5px] font-extrabold whitespace-nowrap sm:px-2 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:text-[10px] ${
                                 staffDrawerOpen
                                     ? "bg-[#F6C453] text-[#4A3525]"
                                     : "bg-[#FFFDF7] text-[#4A3525]"
                             }`}>
                             <Users className="h-3.5 w-3.5 shrink-0" />
-                            <span className="hidden md:inline">Staff</span>
+                            <span className="hidden xl:inline">Staff</span>
                         </button>
 
                         <button
@@ -1199,13 +1206,13 @@ export function HotelControlBar({
                             }}
                             title="Paint"
                             aria-label="Paint"
-                            className={`ac-pill-btn inline-flex cursor-pointer items-center gap-1 px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap ${
+                            className={`ac-pill-btn inline-flex cursor-pointer items-center gap-1 px-1.5 py-1 text-[10.5px] font-extrabold whitespace-nowrap sm:px-2 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:text-[10px] ${
                                 paintDrawerOpen
                                     ? "bg-[#F6C453] text-[#4A3525]"
                                     : "bg-[#FFFDF7] text-[#4A3525]"
                             }`}>
                             <Palette className="h-3.5 w-3.5 shrink-0 text-[#D47452]" />
-                            <span className="hidden md:inline">Paint</span>
+                            <span className="hidden xl:inline">Paint</span>
                         </button>
 
                         <button
@@ -1216,9 +1223,9 @@ export function HotelControlBar({
                             }}
                             title="Reviews"
                             aria-label="Reviews"
-                            className="ac-pill-btn relative inline-flex cursor-pointer items-center gap-1 bg-[#FFFDF7] px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap text-[#4A3525] hover:bg-[#FBE4D8]">
+                            className="ac-pill-btn relative inline-flex cursor-pointer items-center gap-1 bg-[#FFFDF7] px-1.5 py-1 text-[10.5px] font-extrabold whitespace-nowrap text-[#4A3525] hover:bg-[#FBE4D8] sm:px-2 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:text-[10px]">
                             <MessageSquareHeart className="h-3.5 w-3.5 shrink-0 text-[#D47452]" />
-                            <span className="hidden md:inline">Reviews</span>
+                            <span className="hidden xl:inline">Reviews</span>
                             {hotel.reviews.length > 0 && (
                                 <span className="rounded-full border border-[#4A3525] bg-[#F6C453] px-1 text-[8.5px] font-black text-[#4A3525]">
                                     {hotel.reviews.length}
@@ -1241,7 +1248,7 @@ export function HotelControlBar({
                             }}
                             title="Demolish"
                             aria-label="Demolish"
-                            className={`ac-pill-btn inline-flex cursor-pointer items-center gap-1 px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap ${
+                            className={`ac-pill-btn inline-flex cursor-pointer items-center gap-1 px-1.5 py-1 text-[10.5px] font-extrabold whitespace-nowrap sm:px-2 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:text-[10px] ${
                                 hotelToolMode === "demolish"
                                     ? "bg-[#D9534F] text-[#FFFBF0]"
                                     : "bg-[#FFFDF7] text-[#8E2A2A]"
@@ -1256,7 +1263,7 @@ export function HotelControlBar({
                     {/* RIGHT: Zoom (50/100/150) · Speed (|| / 1x / 2x / 4x) · Back to Lobby */}
                     <div className="flex shrink-0 items-center gap-1">
                         <div
-                            className="hidden items-center rounded-full border-2 border-[#4A3525]/40 bg-[#F7EFE0] p-0.5 md:inline-flex"
+                            className="hidden items-center rounded-full border-2 border-[#4A3525]/40 bg-[#F7EFE0] p-0.5 xl:inline-flex [@media(max-height:500px)]:hidden"
                             role="group"
                             aria-label="Tower camera zoom">
                             <ZoomIn className="mx-0.5 h-3 w-3 shrink-0 text-[#7D6452]" />
@@ -1317,7 +1324,7 @@ export function HotelControlBar({
                                             playTapSound(soundEnabled);
                                             setHotelSpeed(item.speed);
                                         }}
-                                        className={`inline-flex cursor-pointer items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9.5px] font-black transition-colors ${
+                                        className={`inline-flex cursor-pointer items-center gap-0.5 rounded-full px-1 py-0.5 text-[9.5px] font-black transition-colors sm:px-1.5 ${
                                             active
                                                 ? "bg-[#4A3525] text-[#FFFBF0]"
                                                 : "text-[#7D6452] hover:text-[#4A3525]"
@@ -1337,7 +1344,7 @@ export function HotelControlBar({
                                 playTapSound(soundEnabled);
                                 onBackToCafe();
                             }}
-                            className="ac-pill-btn inline-flex shrink-0 cursor-pointer items-center gap-1 bg-[#D47452] px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap text-[#FFFBF0]">
+                            className="ac-pill-btn inline-flex shrink-0 cursor-pointer items-center gap-1 bg-[#D47452] px-1.5 py-1 text-[10.5px] font-extrabold whitespace-nowrap text-[#FFFBF0] sm:px-2 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:text-[10px]">
                             <ArrowLeft
                                 className="h-3.5 w-3.5 shrink-0"
                                 strokeWidth={2.8}

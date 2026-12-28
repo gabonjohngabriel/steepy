@@ -277,9 +277,9 @@ export function GuestQuizModal({
               </div>
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 [@media(max-height:500px)]:space-y-1.5">
               {/* Source & Format badges */}
-              <div className="flex flex-wrap items-center justify-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-center gap-1.5 [@media(max-height:500px)]:gap-1">
                 <span className="inline-flex items-center gap-1 rounded-full border-[1.8px] border-[#4A3525] bg-[#FFF1B8] px-2.5 py-0.5 text-[10px] font-extrabold text-[#4A3525]">
                   {formatSourceLabel(question)}
                 </span>
@@ -294,7 +294,7 @@ export function GuestQuizModal({
               </div>
 
               {/* Question prompt */}
-              <p className="font-display text-base leading-snug font-bold text-[#4A3525] sm:text-lg">
+              <p className="font-display text-xs leading-snug font-bold text-[#4A3525] sm:text-sm">
                 {question.prompt}
               </p>
 
@@ -331,7 +331,7 @@ export function GuestQuizModal({
                                     }
                                   : undefined
                             }
-                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 text-left text-xs font-extrabold transition-colors ${
+                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 text-left text-xs font-extrabold transition-colors [@media(max-height:500px)]:py-1.5 ${
                               pairColor || isActive
                                 ? ''
                                 : 'border-[#4A3525]/35 bg-[#FFFDF7] text-[#4A3525] hover:border-[#4A3525] hover:bg-[#FFF1B8]'
@@ -386,7 +386,7 @@ export function GuestQuizModal({
                                     }
                                   : undefined
                             }
-                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 text-left text-[11px] leading-snug font-bold transition-colors ${
+                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 text-left text-[11px] leading-snug font-bold transition-colors [@media(max-height:500px)]:py-1.5 ${
                               pairColor || isActive
                                 ? ''
                                 : 'border-[#4A3525]/35 bg-[#FFFDF7] text-[#4A3525] hover:border-[#4A3525] hover:bg-[#FFF1B8]'
@@ -461,7 +461,7 @@ export function GuestQuizModal({
                           style={{
                             backgroundColor: isActive ? '#FFCC00' : '#FFFDF7',
                           }}
-                          className="ac-pill-btn relative flex cursor-pointer items-center justify-center gap-2 px-3.5 py-2 text-center text-xs font-extrabold text-[#4A3525] transition-colors sm:text-sm"
+                          className="ac-pill-btn relative flex cursor-pointer items-center justify-center gap-2 px-3.5 py-2 text-center text-xs font-extrabold text-[#4A3525] transition-colors sm:text-sm [@media(max-height:500px)]:py-1.5"
                         >
                           {isActive && (
                             <UiAssetImg
@@ -487,7 +487,7 @@ export function GuestQuizModal({
                       submitAnswer(typedAnswer);
                     }
                   }}
-                  className="mx-auto flex max-w-lg gap-2"
+                  className="mx-auto flex w-full max-w-lg items-center gap-2"
                 >
                   <input
                     ref={inputRef}
@@ -495,12 +495,12 @@ export function GuestQuizModal({
                     value={typedAnswer}
                     onChange={(e) => setTypedAnswer(e.target.value)}
                     placeholder="Type your answer..."
-                    className="flex-1 rounded-2xl border-2 border-[#4A3525] bg-[#FFFDF7] px-3.5 py-2 text-sm font-bold text-[#4A3525] placeholder:text-[#7D6452]/70 focus:ring-2 focus:ring-[#FFCC00] focus:outline-none"
+                    className="min-w-0 flex-1 rounded-2xl border-2 border-[#4A3525] bg-[#FFFDF7] px-3.5 py-2 text-base font-bold text-[#4A3525] placeholder:text-[#7D6452]/70 focus:ring-2 focus:ring-[#FFCC00] focus:outline-none sm:text-sm [@media(max-height:500px)]:py-1.5"
                   />
                   <button
                     type="submit"
                     disabled={!typedAnswer.trim()}
-                    className="ac-pill-btn cursor-pointer bg-[#6FB07B] px-4 py-2 text-xs font-bold text-[#FFFBF0] hover:bg-[#7BC088] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="ac-pill-btn shrink-0 cursor-pointer bg-[#6FB07B] px-4 py-2 text-xs font-bold text-[#FFFBF0] hover:bg-[#7BC088] disabled:cursor-not-allowed disabled:opacity-50 [@media(max-height:500px)]:py-1.5"
                   >
                     Check
                   </button>
@@ -509,7 +509,7 @@ export function GuestQuizModal({
 
               {/* Pending utility controls */}
               {outcome === 'pending' && (
-                <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5 [@media(max-height:500px)]:gap-1.5 [@media(max-height:500px)]:pt-0">
                   {hasChoices && (
                     <button
                       type="button"
@@ -549,8 +549,8 @@ export function GuestQuizModal({
 
               {/* Correct feedback */}
               {outcome === 'correct' && (
-                <div className="space-y-2.5">
-                  <div className="rounded-2xl border-2 border-[#4A3525] bg-[#D5EEDB] px-4 py-2.5 text-center">
+                <div className="space-y-2.5 [@media(max-height:500px)]:space-y-1.5">
+                  <div className="rounded-2xl border-2 border-[#4A3525] bg-[#D5EEDB] px-4 py-2.5 text-center [@media(max-height:500px)]:px-3 [@media(max-height:500px)]:py-1.5">
                     <div className="flex flex-wrap items-center justify-center gap-2">
                       <span className="font-display inline-flex items-center gap-1 text-sm font-bold text-[#285433]">
                         <Sparkles className="h-4 w-4" />
@@ -603,8 +603,8 @@ export function GuestQuizModal({
 
               {/* Wrong / Review reveal — never blocks brewing */}
               {outcome === 'review' && (
-                <div className="space-y-2.5">
-                  <div className="rounded-2xl border-2 border-[#4A3525] bg-[#FFF5E1] px-4 py-2.5 text-center">
+                <div className="space-y-2.5 [@media(max-height:500px)]:space-y-1.5">
+                  <div className="rounded-2xl border-2 border-[#4A3525] bg-[#FFF5E1] px-4 py-2.5 text-center [@media(max-height:500px)]:px-3 [@media(max-height:500px)]:py-1.5">
                     {isMatching ? (
                       <div className="space-y-1">
                         <p className="font-display text-sm font-bold text-[#4A3525]">

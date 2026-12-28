@@ -238,7 +238,7 @@ export function OwlPhoneDrawer({
                                 damping: 26,
                                 mass: 0.9,
                             }}
-                            className="pointer-events-none hidden w-[220px] shrink-0 sm:block md:w-[280px] lg:w-[320px] [@media(max-height:480px)]:hidden">
+                            className="pointer-events-none hidden w-[220px] shrink-0 sm:block md:w-[280px] lg:w-[320px] [@media(max-height:500px)]:hidden">
                             <SteepyLogoSvg className="h-auto w-full text-[#FFFBF0] drop-shadow-[0_6px_18px_rgba(42,28,18,0.55)]" />
                         </motion.div>
 
@@ -268,11 +268,12 @@ export function OwlPhoneDrawer({
                                 mass: 0.85,
                             }}
                             onClick={(e) => e.stopPropagation()}
-                            className="relative z-10 w-full max-w-[348px] [@media(max-height:480px)]:[scale:0.72]">
+                            data-owlphone-shell="true"
+                            className="relative z-10 w-full max-w-[348px] [@media(max-height:500px)]:max-w-[min(640px,94vw)]">
                             {/* Cute decorative owl ear tufts */}
                             <div
                                 aria-hidden="true"
-                                className="pointer-events-none -mb-2.5 flex justify-between px-7">
+                                className="pointer-events-none -mb-2.5 flex justify-between px-7 [@media(max-height:500px)]:hidden">
                                 <div className="h-5 w-8 -rotate-12 rounded-t-2xl border-[3px] border-[#4A3525] bg-[#EBD9BC]" />
                                 <div className="h-5 w-8 rotate-12 rounded-t-2xl border-[3px] border-[#4A3525] bg-[#EBD9BC]" />
                             </div>
@@ -283,7 +284,7 @@ export function OwlPhoneDrawer({
                                     borderRadius: FIGMA_RADII.phoneShell,
                                     boxShadow: FIGMA_SHADOWS.softFloat,
                                 }}
-                                className="ac-panel relative overflow-hidden px-5 pt-4 pb-4">
+                                className="ac-panel relative overflow-hidden px-5 pt-4 pb-4 [@media(max-height:500px)]:px-4 [@media(max-height:500px)]:pt-2.5 [@media(max-height:500px)]:pb-2.5">
                                 {/* Figma Scalloped top & bottom phone accents */}
                                 <UiAssetImg
                                     src={
@@ -311,7 +312,7 @@ export function OwlPhoneDrawer({
                                                 FIGMA_COLORS.eggshell,
                                             borderColor: FIGMA_COLORS.parchment,
                                         }}
-                                        className="mb-2.5 flex items-center justify-between rounded-full border-2 px-3 py-1 text-xs font-extrabold text-[#4A3525]">
+                                        className="mb-2.5 flex items-center justify-between rounded-full border-2 px-3 py-1 text-xs font-extrabold text-[#4A3525] [@media(max-height:500px)]:mb-1.5 [@media(max-height:500px)]:py-0.5">
                                         <span className="inline-flex items-center gap-1.5">
                                             <span
                                                 className="h-2.5 w-2.5 rounded-full border border-[#4A3525]"
@@ -340,16 +341,16 @@ export function OwlPhoneDrawer({
                                     </div>
 
                                     {/* Live Hover App Title (Animal Crossing NookPhone style) */}
-                                    <div className="mb-3 text-center">
-                                        <h2 className="font-display min-h-[24px] text-base font-bold text-[#4A3525]">
+                                    <div className="mb-3 text-center [@media(max-height:500px)]:mb-1.5">
+                                        <h2 className="font-display min-h-[24px] text-base font-bold text-[#4A3525] [@media(max-height:500px)]:min-h-[20px] [@media(max-height:500px)]:text-sm">
                                             {activeTitle}
                                         </h2>
                                     </div>
 
-                                    {/* Page 1: 3x3 Pastel App Grid | Page 2: Today's Focus & Hotel Buffs */}
-                                    <div className="min-h-[272px]">
+                                    {/* Page 1: 3x3 Pastel App Grid (5x2 on short landscape) | Page 2: Today's Focus & Hotel Buffs */}
+                                    <div className="min-h-[272px] [@media(max-height:500px)]:min-h-0">
                                         {page === 0 ? (
-                                            <div className="grid grid-cols-3 gap-2.5">
+                                            <div className="grid grid-cols-3 gap-2.5 [@media(max-height:500px)]:grid-cols-5 [@media(max-height:500px)]:gap-1.5">
                                                 {PHONE_APPS.map((app) => {
                                                     const isHovered =
                                                         hoveredApp === app.id;
@@ -400,8 +401,8 @@ export function OwlPhoneDrawer({
                                                                     app.id,
                                                                 );
                                                             }}
-                                                            className="group relative flex cursor-pointer flex-col items-center gap-1 rounded-2xl p-1 focus-visible:ring-2 focus-visible:ring-[#F6C453] focus-visible:outline-none">
-                                                            <div className="relative flex h-14 w-14 items-center justify-center">
+                                                            className="group relative flex min-h-[44px] min-w-[44px] cursor-pointer flex-col items-center gap-1 rounded-2xl p-1 focus-visible:ring-2 focus-visible:ring-[#F6C453] focus-visible:outline-none [@media(max-height:500px)]:gap-0.5 [@media(max-height:500px)]:p-0.5">
+                                                            <div className="relative flex h-14 w-14 items-center justify-center [@media(max-height:500px)]:h-11 [@media(max-height:500px)]:w-11">
                                                                 {isHovered && (
                                                                     <span className="absolute -bottom-2 -right-2 z-20">
                                                                         <PawCursor
@@ -423,7 +424,7 @@ export function OwlPhoneDrawer({
                                                                     alt={
                                                                         app.label
                                                                     }
-                                                                    className="h-14 w-14 rounded-2xl object-contain drop-shadow-[0_3px_0_rgba(74,53,37,0.22)] transition-transform group-hover:drop-shadow-[0_5px_0_rgba(74,53,37,0.28)]"
+                                                                    className="h-14 w-14 rounded-2xl object-contain drop-shadow-[0_3px_0_rgba(74,53,37,0.22)] transition-transform group-hover:drop-shadow-[0_5px_0_rgba(74,53,37,0.28)] [@media(max-height:500px)]:h-11 [@media(max-height:500px)]:w-11"
                                                                     fallback={
                                                                         <AppTileIcon
                                                                             appId={
@@ -432,7 +433,7 @@ export function OwlPhoneDrawer({
                                                                             size={
                                                                                 56
                                                                             }
-                                                                            className="drop-shadow-[0_3px_0_rgba(74,53,37,0.22)]"
+                                                                            className="h-14 w-14 drop-shadow-[0_3px_0_rgba(74,53,37,0.22)] [@media(max-height:500px)]:h-11 [@media(max-height:500px)]:w-11"
                                                                         />
                                                                     }
                                                                 />
@@ -476,7 +477,7 @@ export function OwlPhoneDrawer({
                                                                 )}
                                                             </div>
 
-                                                            <span className="font-display text-[11px] font-bold text-[#4A3525]">
+                                                            <span className="font-display text-[11px] leading-tight font-bold text-[#4A3525] [@media(max-height:500px)]:text-[10px]">
                                                                 {app.label}
                                                             </span>
                                                         </motion.button>
@@ -484,9 +485,9 @@ export function OwlPhoneDrawer({
                                                 })}
                                             </div>
                                         ) : (
-                                            <div className="space-y-3">
+                                            <div className="space-y-3 [@media(max-height:500px)]:grid [@media(max-height:500px)]:max-h-[195px] [@media(max-height:500px)]:grid-cols-2 [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:space-y-0 [@media(max-height:500px)]:overflow-y-auto [@media(max-height:500px)]:pr-0.5">
                                                 {/* Pinned Today's Focus card */}
-                                                <div className="rounded-2xl border-2 border-[#4A3525]/35 bg-[#FFF6CF]/95 px-3.5 py-2.5 text-left shadow-[0_2px_0_rgba(74,53,37,0.14)]">
+                                                <div className="rounded-2xl border-2 border-[#4A3525]/35 bg-[#FFF6CF]/95 px-3.5 py-2.5 text-left shadow-[0_2px_0_rgba(74,53,37,0.14)] [@media(max-height:500px)]:col-span-2 [@media(max-height:500px)]:px-3 [@media(max-height:500px)]:py-2">
                                                     <p className="text-[10px] font-extrabold tracking-wider text-[#7D6452] uppercase">
                                                         Today&apos;s Focus
                                                     </p>
@@ -700,7 +701,7 @@ export function OwlPhoneDrawer({
                                     </div>
 
                                     {/* Interactive 2-dot page switcher (● ○) */}
-                                    <div className="mt-3 flex items-center justify-center gap-2">
+                                    <div className="mt-3 flex items-center justify-center gap-2 [@media(max-height:500px)]:mt-1.5 [@media(pointer:coarse)]:gap-7">
                                         {[0, 1].map((idx) => {
                                             const active = page === idx;
                                             return (
@@ -719,7 +720,7 @@ export function OwlPhoneDrawer({
                                                         );
                                                         setPage(idx as 0 | 1);
                                                     }}
-                                                    className={`h-2.5 cursor-pointer rounded-full border-[1.8px] border-[#4A3525] transition-all ${
+                                                    className={`relative h-2.5 cursor-pointer rounded-full border-[1.8px] border-[#4A3525] transition-all after:absolute after:top-1/2 after:left-1/2 after:h-[max(100%,44px)] after:w-[max(100%,44px)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] ${
                                                         active
                                                             ? "w-6 bg-[#D47452]"
                                                             : "w-2.5 bg-[#FFFDF7] hover:bg-[#FFF1B8]"
@@ -729,12 +730,12 @@ export function OwlPhoneDrawer({
                                         })}
                                     </div>
 
-                                    <hr className="ac-dashed-divider my-3" />
+                                    <hr className="ac-dashed-divider my-3 [@media(max-height:500px)]:my-1.5" />
 
                                     {/* Bottom Animal Crossing A Select & B Put Away legend pills */}
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#4A3525]/25 bg-[#F7EFE0] px-3 py-1 text-[11px] font-extrabold text-[#7D6452]">
-                                            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full border-[1.5px] border-[#4A3525] bg-[#6FB07B] text-[9px] font-extrabold text-[#FFFBF0]">
+                                        <span className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border-2 border-[#4A3525]/25 bg-[#F7EFE0] px-3 py-1 text-[11px] font-extrabold text-[#7D6452]">
+                                            <span className="touch-hide-kbd inline-flex h-4 w-4 items-center justify-center rounded-full border-[1.5px] border-[#4A3525] bg-[#6FB07B] text-[9px] font-extrabold text-[#FFFBF0]">
                                                 A
                                             </span>
                                             <span>Select</span>
@@ -746,8 +747,8 @@ export function OwlPhoneDrawer({
                                                 playTapSound(soundEnabled);
                                                 onClose();
                                             }}
-                                            className="ac-pill-btn inline-flex cursor-pointer items-center gap-1.5 bg-[#FFFDF7] px-4 py-1.5 text-xs font-bold text-[#4A3525] hover:bg-[#FFF1B8]">
-                                            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#4A3525] bg-[#D47452] text-[10px] font-extrabold text-[#FFFBF0]">
+                                            className="ac-pill-btn inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 bg-[#FFFDF7] px-4 py-1.5 text-xs font-bold text-[#4A3525] hover:bg-[#FFF1B8] [@media(max-height:500px)]:min-h-[38px] [@media(max-height:500px)]:px-3.5 [@media(max-height:500px)]:py-1">
+                                            <span className="touch-hide-kbd inline-flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#4A3525] bg-[#D47452] text-[10px] font-extrabold text-[#FFFBF0]">
                                                 B
                                             </span>
                                             <span>Put Away</span>

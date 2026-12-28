@@ -40,7 +40,7 @@ export function HintPill({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -6, scale: 0.96 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}
-          className={`pointer-events-auto fixed left-1/2 z-30 w-max max-w-[min(520px,92vw)] -translate-x-1/2 ${topOffsetClass}`}
+          className={`pointer-events-auto fixed left-1/2 z-30 w-max max-w-[min(460px,88vw,calc(100vw-var(--safe-left)-var(--safe-right)-1.5rem))] -translate-x-1/2 ${topOffsetClass}`}
         >
           <button
             type="button"
@@ -52,13 +52,13 @@ export function HintPill({
               borderRadius: FIGMA_RADII.nameTagPill,
               boxShadow: FIGMA_SHADOWS.softFloat,
             }}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 border-[2.5px] border-[#4A3525] px-5 py-2 text-center text-xs leading-snug font-bold sm:text-sm"
+            className="flex w-full cursor-pointer items-center justify-center gap-1.5 border-[2.5px] border-[#4A3525] px-3.5 py-1.5 text-center text-[11px] leading-snug font-bold sm:gap-2 sm:px-4 sm:py-2 sm:text-xs [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-[11px]"
           >
             <UiAssetImg
               src={FIGMA_ASSETS.decorative.leafDeco}
               alt=""
               fallback={null}
-              className="h-4 w-4 shrink-0 object-contain opacity-85"
+              className="h-3.5 w-3.5 shrink-0 object-contain opacity-85 sm:h-4 sm:w-4"
             />
             <span className="text-center text-[#4A3525]">{message}</span>
           </button>

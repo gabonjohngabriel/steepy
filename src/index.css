@@ -830,6 +830,9 @@ body,
 
 /* Touch: every control gets a >=44px hit area without changing its look */
 @media (pointer: coarse) {
+  .touch-hide-kbd {
+    display: none !important;
+  }
   .ac-pill-btn,
   .cafe-pill-btn,
   .game-tile-round,
@@ -857,19 +860,69 @@ body,
   }
 }
 
+/* Touch scroll containment, accessible focus ring & Roasted Cream scrollbars */
+@layer base {
+  :where(.overflow-y-auto, .overflow-x-auto, .overflow-auto) {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid var(--ac-honey);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ac-cocoa) 34%, transparent) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: color-mix(in srgb, var(--ac-paper) 65%, transparent);
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: color-mix(in srgb, var(--ac-cocoa) 32%, transparent);
+    border: 2px solid transparent;
+    background-clip: content-box;
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--ac-cocoa) 52%, transparent);
+  }
+}
+
 /* Modals/dialogs: near-full-screen sheets on phones, honour safe areas */
-@media (max-width: 639px), (max-height: 480px) {
+@media (max-width: 639px), (max-height: 500px) {
   [role='dialog'].ac-panel,
-  [role='dialog'].clinical-modal-panel {
+  [role='dialog'] .ac-panel,
+  [role='dialog'].clinical-modal-panel,
+  [role='dialog'] .clinical-modal-panel {
     max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 1rem) !important;
     border-radius: 22px;
   }
 }
 
-@media (max-height: 480px) {
+@media (max-height: 500px) {
   /* Phone landscape: tighter modal chrome so the body keeps usable height */
+  [role='dialog'].ac-panel,
+  [role='dialog'] .ac-panel,
+  [role='dialog'].clinical-modal-panel,
+  [role='dialog'] .clinical-modal-panel {
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 0.75rem) !important;
+    border-radius: 18px;
+  }
   [role='dialog'].ac-panel .font-display,
-  [role='dialog'].clinical-modal-panel .font-display {
+  [role='dialog'] .ac-panel .font-display,
+  [role='dialog'].clinical-modal-panel .font-display,
+  [role='dialog'] .clinical-modal-panel .font-display {
     line-height: 1.15;
   }
 }
@@ -879,7 +932,10 @@ body,
    transform is untouched. */
 @media (horizontal-viewport-segments: 2) {
   [role='dialog'].ac-panel,
-  [role='dialog'].clinical-modal-panel {
+  [role='dialog'] .ac-panel,
+  [role='dialog'].clinical-modal-panel,
+  [role='dialog'] .clinical-modal-panel,
+  [data-owlphone-shell='true'] {
     max-width: calc(env(viewport-segment-width 0 0, 100vw) - 1.5rem);
     translate: calc(env(viewport-segment-width 0 0, 100vw) / 2 - 50vw) 0;
   }

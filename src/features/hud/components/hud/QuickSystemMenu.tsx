@@ -136,7 +136,7 @@ export function QuickSystemMenu({
       ref={menuRef}
       role="dialog"
       aria-label="System menu"
-      className="ac-card absolute top-11 right-0 z-50 w-72 bg-[#FFFBF0] p-3 text-left"
+      className="ac-card fixed top-[calc(var(--top-hud-h,56px)+0.35rem)] right-[max(0.75rem,var(--safe-right))] z-50 max-h-[calc(100dvh-var(--top-hud-h,56px)-1rem-var(--safe-bottom))] w-[min(19rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain bg-[#FFFBF0] p-2.5 text-left sm:p-3 lg:absolute lg:top-11 lg:right-0 lg:max-h-[75dvh] lg:w-72 [@media(max-height:500px)]:p-2"
     >
       <div className="flex items-center justify-between pb-1.5">
         <span className="font-display text-xs font-bold text-[#4A3525]">
@@ -255,7 +255,7 @@ export function QuickSystemMenu({
       </div>
 
       {/* Sound & Ambience */}
-      <div className="mt-2.5">
+      <div className="mt-2.5 [@media(max-height:500px)]:mt-1.5">
         {onToggleMusic && (
           <div className="mb-2 rounded-xl border-2 border-[#4A3525]/35 bg-[#FFFDF7] p-2">
             <button
@@ -417,29 +417,29 @@ export function QuickSystemMenu({
         </div>
       </div>
 
-      <hr className="ac-dashed-divider my-2.5" />
+      <hr className="ac-dashed-divider my-2.5 [@media(max-height:500px)]:my-1.5" />
 
       {/* Consolidated Utility Actions */}
-      <div className="flex flex-col gap-1">
+      <div className="grid grid-cols-1 gap-1 [@media(max-height:500px)]:grid-cols-2">
         <button
           type="button"
           onClick={tap(() => {
             onClose();
             onOpenNotes();
           })}
-          className="flex w-full cursor-pointer items-center justify-between rounded-xl border-[1.8px] border-[#4A3525]/30 bg-[#FFFDF7] px-2.5 py-1.5 text-xs font-extrabold text-[#4A3525] hover:border-[#4A3525] hover:bg-[#FFF1B8]"
+          className="flex w-full cursor-pointer items-center justify-between rounded-xl border-[1.8px] border-[#4A3525]/30 bg-[#FFFDF7] px-2.5 py-1.5 text-xs font-extrabold text-[#4A3525] hover:border-[#4A3525] hover:bg-[#FFF1B8] [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-[11px]"
         >
-          <span className="flex items-center gap-2">
+          <span className="flex min-w-0 items-center gap-1.5 truncate sm:gap-2">
             <NotesBookIcon size={16} />
-            <span>Study &amp; Calm Notes</span>
+            <span className="truncate">Study &amp; Calm Notes</span>
           </span>
-          <span className="flex items-center gap-1">
+          <span className="flex shrink-0 items-center gap-1">
             {studyNotesCount > 0 && (
               <span className="rounded-full border border-[#4A3525] bg-[#F6C453] px-1.5 text-[9.5px] font-black">
                 {studyNotesCount}
               </span>
             )}
-            <kbd className="rounded border border-[#4A3525]/40 bg-[#F7EFE0] px-1 text-[9px] font-black text-[#7D6452]">
+            <kbd className="touch-hide-kbd rounded border border-[#4A3525]/40 bg-[#F7EFE0] px-1 text-[9px] font-black text-[#7D6452]">
               N
             </kbd>
           </span>
@@ -451,13 +451,13 @@ export function QuickSystemMenu({
             onClose();
             onOpenRadialWheel();
           })}
-          className="flex w-full cursor-pointer items-center justify-between rounded-xl border-[1.8px] border-[#4A3525]/30 bg-[#FFFDF7] px-2.5 py-1.5 text-xs font-extrabold text-[#4A3525] hover:border-[#4A3525] hover:bg-[#FFCC00]/45"
+          className="flex w-full cursor-pointer items-center justify-between rounded-xl border-[1.8px] border-[#4A3525]/30 bg-[#FFFDF7] px-2.5 py-1.5 text-xs font-extrabold text-[#4A3525] hover:border-[#4A3525] hover:bg-[#FFCC00]/45 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-[11px]"
         >
-          <span className="flex items-center gap-2">
-            <Compass className="h-3.5 w-3.5 text-[#D47452]" strokeWidth={2.5} />
-            <span>Quick Wheel</span>
+          <span className="flex min-w-0 items-center gap-1.5 truncate sm:gap-2">
+            <Compass className="h-3.5 w-3.5 shrink-0 text-[#D47452]" strokeWidth={2.5} />
+            <span className="truncate">Quick Wheel</span>
           </span>
-          <kbd className="rounded border border-[#4A3525]/40 bg-[#F7EFE0] px-1 text-[9px] font-black text-[#7D6452]">
+          <kbd className="touch-hide-kbd rounded border border-[#4A3525]/40 bg-[#F7EFE0] px-1 text-[9px] font-black text-[#7D6452]">
             Q
           </kbd>
         </button>
@@ -469,13 +469,13 @@ export function QuickSystemMenu({
               onClose();
               onOpenShortcuts();
             })}
-            className="flex w-full cursor-pointer items-center justify-between rounded-xl border-[1.8px] border-[#4A3525]/30 bg-[#FFFDF7] px-2.5 py-1.5 text-xs font-extrabold text-[#4A3525] hover:border-[#4A3525] hover:bg-[#FFF1B8]"
+            className="flex w-full cursor-pointer items-center justify-between rounded-xl border-[1.8px] border-[#4A3525]/30 bg-[#FFFDF7] px-2.5 py-1.5 text-xs font-extrabold text-[#4A3525] hover:border-[#4A3525] hover:bg-[#FFF1B8] [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-[11px]"
           >
-            <span className="flex items-center gap-2">
-              <Keyboard className="h-3.5 w-3.5 text-[#5B6FA8]" strokeWidth={2.5} />
-              <span>Keyboard Shortcuts</span>
+            <span className="flex min-w-0 items-center gap-1.5 truncate sm:gap-2">
+              <Keyboard className="h-3.5 w-3.5 shrink-0 text-[#5B6FA8]" strokeWidth={2.5} />
+              <span className="truncate">Keyboard Shortcuts</span>
             </span>
-            <kbd className="rounded border border-[#4A3525]/40 bg-[#F7EFE0] px-1 text-[9px] font-black text-[#7D6452]">
+            <kbd className="touch-hide-kbd rounded border border-[#4A3525]/40 bg-[#F7EFE0] px-1 text-[9px] font-black text-[#7D6452]">
               ?
             </kbd>
           </button>
@@ -487,14 +487,14 @@ export function QuickSystemMenu({
             onClose();
             onOpenDemo();
           })}
-          className="flex w-full cursor-pointer items-center justify-between rounded-xl border-[1.8px] border-[#4A3525]/30 bg-[#FFFDF7] px-2.5 py-1.5 text-xs font-extrabold text-[#4A3525] hover:border-[#4A3525] hover:bg-[#F6C453]/35"
+          className="flex w-full cursor-pointer items-center justify-between rounded-xl border-[1.8px] border-[#4A3525]/30 bg-[#FFFDF7] px-2.5 py-1.5 text-xs font-extrabold text-[#4A3525] hover:border-[#4A3525] hover:bg-[#F6C453]/35 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-[11px]"
         >
-          <span className="flex items-center gap-2">
+          <span className="flex min-w-0 items-center gap-1.5 truncate sm:gap-2">
             <FlaskConical
-              className="h-3.5 w-3.5 text-[#D47452]"
+              className="h-3.5 w-3.5 shrink-0 text-[#D47452]"
               strokeWidth={2.5}
             />
-            <span>Demo Controls</span>
+            <span className="truncate">Demo Controls</span>
           </span>
         </button>
       </div>

@@ -84,6 +84,7 @@ import { FocusSipPanel } from '@/features/cafe';
 import { CareAlertModal } from '@/features/clinical';
 import type { HealthHubTab } from '@/features/clinical';
 import {
+  InstallPromptModal,
   NotificationCenter,
   NotificationToastBanner,
 } from '@/features/hud';
@@ -2329,7 +2330,7 @@ export function App() {
 
       <NotificationToastBanner
         item={
-          toastNotifId
+          !notificationsOpen && toastNotifId
             ? notifications.find((n) => n.id === toastNotifId && !n.read) ?? null
             : null
         }
@@ -2473,6 +2474,8 @@ export function App() {
           setRecoveryOpen(true);
         }}
       />
+
+      <InstallPromptModal suppressed={showBedtimeOverlay} />
     </main>
   );
 }

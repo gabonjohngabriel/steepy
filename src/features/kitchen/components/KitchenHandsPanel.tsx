@@ -62,13 +62,13 @@ export function KitchenHandsPanel({
 
   return (
     <div
-      className="pointer-events-auto inline-flex max-w-[94vw] flex-wrap items-center justify-center gap-1.5"
+      className="pointer-events-auto inline-flex max-w-[94vw] flex-nowrap items-center justify-start gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:justify-center sm:gap-1.5"
       aria-label="Hands-on kitchen controls"
     >
       {/* Unified In Hands Pill */}
       {carryingCup ? (
         <div
-          className="inline-flex h-8 items-center gap-1.5 rounded-full border-2 border-[#C88A1E] bg-[#FFF4C2]/96 pr-1 pl-2.5 shadow-[0_0_12px_rgba(246,196,83,0.45),0_2px_0_rgba(74,53,37,0.28)]"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border-2 border-[#C88A1E] bg-[#FFF4C2]/96 pr-1 pl-2 shadow-[0_0_12px_rgba(246,196,83,0.45),0_2px_0_rgba(74,53,37,0.28)] sm:pl-2.5"
           aria-live="polite"
           aria-label={`Carrying ${carryingCup.recipeName} for ${carryingCup.guestName}`}
         >
@@ -77,10 +77,10 @@ export function KitchenHandsPanel({
             size={18}
             className="shrink-0"
           />
-          <span className="max-w-[140px] truncate text-[11px] font-black text-[#4A3525]">
+          <span className="max-w-[110px] truncate text-[11px] font-black text-[#4A3525] sm:max-w-[140px]">
             {carryingCup.recipeName}
           </span>
-          <span className="text-[10px] font-extrabold text-[#9C5623] whitespace-nowrap">
+          <span className="text-[10px] font-extrabold whitespace-nowrap text-[#9C5623]">
             → Deliver to {carryingCup.guestName}
           </span>
           <button
@@ -89,14 +89,14 @@ export function KitchenHandsPanel({
               playTapSound(soundEnabled);
               onDeliverCarrying?.(carryingCup.guestId);
             }}
-            className="ac-pill-btn h-6 shrink-0 cursor-pointer bg-[#6FB07B] px-2.5 text-[10px] font-black text-[#FFFBF0] hover:bg-[#7BC088]"
+            className="ac-pill-btn h-6 shrink-0 cursor-pointer bg-[#6FB07B] px-2 text-[10px] font-black text-[#FFFBF0] hover:bg-[#7BC088] sm:px-2.5"
           >
             Deliver
           </button>
         </div>
       ) : (
         <div
-          className="inline-flex h-8 items-center gap-1 rounded-full border-2 border-[#4A3525] bg-[#FFFBF0]/96 pr-1 pl-2.5 shadow-[0_2px_0_rgba(74,53,37,0.28)]"
+          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border-2 border-[#4A3525] bg-[#FFFBF0]/96 pr-1 pl-2 shadow-[0_2px_0_rgba(74,53,37,0.28)] sm:pl-2.5 [@media(pointer:coarse)]:h-11"
           aria-live="polite"
         >
           <button
@@ -122,7 +122,7 @@ export function KitchenHandsPanel({
                 }
               }
             }}
-            className={`inline-flex min-w-0 items-center gap-1.5 pr-1 text-left transition-transform ${
+            className={`inline-flex min-w-0 items-center gap-1.5 pr-1 text-left transition-transform [@media(pointer:coarse)]:min-h-[44px] ${
               onOpenPantryModal || onWalkToStation || onInteractKettle
                 ? 'cursor-pointer hover:-translate-y-0.5 active:translate-y-[1px]'
                 : 'cursor-default'
@@ -247,7 +247,7 @@ export function KitchenHandsPanel({
             playTapSound(soundEnabled);
             onTogglePrepSlot();
           }}
-          className="ac-pill-btn h-7 cursor-pointer bg-[#FFF1B8] px-2.5 text-[10px] font-black text-[#4A3525]"
+          className="ac-pill-btn h-7 shrink-0 cursor-pointer bg-[#FFF1B8] px-2 text-[10px] font-black whitespace-nowrap text-[#4A3525] sm:px-2.5"
           title="Set down, pick up, or swap on the Prep Counter"
         >
           {prepItem ? 'Swap Prep' : 'Prep'}
@@ -261,7 +261,7 @@ export function KitchenHandsPanel({
             playTapSound(soundEnabled);
             onClearTrash();
           }}
-          className="ac-pill-btn h-7 cursor-pointer bg-[#F9E0D6] px-2.5 text-[10px] font-black text-[#7D3C17]"
+          className="ac-pill-btn h-7 shrink-0 cursor-pointer bg-[#F9E0D6] px-2 text-[10px] font-black whitespace-nowrap text-[#7D3C17] sm:px-2.5"
           title="Discard held item cleanly (no Bean penalty)"
         >
           Toss
@@ -270,7 +270,7 @@ export function KitchenHandsPanel({
 
       {kitchen.sink.dirtyCount > 0 && (
         <div
-          className="inline-flex h-7 items-center gap-1 rounded-full border-2 border-[#4A3525] bg-[#E3EEFA] px-2.5 text-[10px] font-black text-[#2D4A6B]"
+          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border-2 border-[#4A3525] bg-[#E3EEFA] px-2 text-[10px] font-black whitespace-nowrap text-[#2D4A6B] sm:px-2.5"
           title="Sink rinsing dishes for +2 Beans each"
         >
           <span aria-hidden="true">🫧</span>
@@ -288,7 +288,7 @@ export function KitchenHandsPanel({
 
       {wingUpgrades.perkLabel && (
         <span
-          className="inline-flex h-7 items-center rounded-full border-[1.8px] border-[#4A3525]/70 bg-[#FFF1B8] px-2.5 text-[10px] font-black whitespace-nowrap text-[#4A3525] shadow-[0_1px_0_rgba(74,53,37,0.2)]"
+          className="sr-only sm:not-sr-only sm:inline-flex sm:h-7 sm:shrink-0 sm:items-center sm:rounded-full sm:border-[1.8px] sm:border-[#4A3525]/70 sm:bg-[#FFF1B8] sm:px-2.5 sm:text-[10px] sm:font-black sm:whitespace-nowrap sm:text-[#4A3525] sm:shadow-[0_1px_0_rgba(74,53,37,0.2)] [@media(max-height:500px)]:hidden"
           aria-label="Wing cafe perk"
           title={`Brew speed ${Math.round(wingUpgrades.brewSpeedMultiplier * 100)}% · Tips ${Math.round(wingUpgrades.tipMultiplier * 100)}%`}
         >

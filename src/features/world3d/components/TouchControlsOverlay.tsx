@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Hand } from 'lucide-react';
 import type { CourtyardStation, StationId } from '../engine/world25d';
 
 export interface TouchControlsOverlayProps {
@@ -8,8 +9,37 @@ export interface TouchControlsOverlayProps {
   onInteract: (stationId: StationId) => void;
 }
 
-const STICK_SIZE = 108;
-const KNOB_MAX_OFFSET = 30;
+const COMPACT_STICK_SIZE = 88;
+const COMPACT_KNOB_MAX_OFFSET = 24;
+const REGULAR_STICK_SIZE = 96;
+const REGULAR_KNOB_MAX_OFFSET = 26;
+
+function useIsCompactViewport(): boolean {
+  const getIsCompact = () => {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+    return window.innerWidth < 640 || window.innerHeight <= 500;
+  };
+
+  const [isCompact, setIsCompact] = useState<boolean>(getIsCompact);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const update = () => setIsCompact(getIsCompact());
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+    };
+  }, []);
+
+  return isCompact;
+}
 
 function useIsCoarsePointer(): boolean {
   const [isCoarse, setIsCoarse] = useState<boolean>(() => {
@@ -44,6 +74,11 @@ export function TouchControlsOverlay({
   onInteract,
 }: TouchControlsOverlayProps) {
   const isCoarsePointer = useIsCoarsePointer();
+  const isCompactViewport = useIsCompactViewport();
+  const stickSize = isCompactViewport ? COMPACT_STICK_SIZE : REGULAR_STICK_SIZE;
+  const knobMaxOffset = isCompactViewport
+    ? COMPACT_KNOB_MAX_OFFSET
+    : REGULAR_KNOB_MAX_OFFSET;
   const baseRef = useRef<HTMLDivElement | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
   const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({
@@ -98,8 +133,8 @@ export function TouchControlsOverlay({
     }
 
     setKnobOffset({
-      x: nx * KNOB_MAX_OFFSET,
-      y: ny * KNOB_MAX_OFFSET,
+      x: nx * knobMaxOffset,
+      y: ny * knobMaxOffset,
     });
     onMove({ x: nx, z: ny });
   };
@@ -147,11 +182,11 @@ export function TouchControlsOverlay({
         onPointerCancel={handlePointerEnd}
         onLostPointerCapture={resetStick}
         style={{
-          width: `${STICK_SIZE}px`,
-          height: `${STICK_SIZE}px`,
+          width: `${stickSize}px`,
+          height: `${stickSize}px`,
           touchAction: 'none',
         }}
-        className={`pointer-events-auto hud-safe-left absolute bottom-[calc(104px+var(--safe-bottom))] [@media(max-height:480px)]:bottom-[calc(20px+var(--safe-bottom))] flex items-center justify-center rounded-full border-[2.5px] border-[#241C18] bg-[#FBF6EC]/85 shadow-[0_4px_0_#241C18] backdrop-blur-xs transition-opacity ${
+        className={`pointer-events-auto hud-safe-left absolute bottom-[calc(28px+var(--safe-bottom))] [@media(max-height:500px)]:bottom-[calc(18px+var(--safe-bottom))] flex items-center justify-center rounded-full border-[2.5px] border-[#241C18] bg-[#FBF6EC]/85 shadow-[0_4px_0_#241C18] backdrop-blur-xs transition-opacity ${
           isActive ? 'opacity-100' : 'opacity-85'
         }`}
       >
@@ -181,13 +216,15 @@ export function TouchControlsOverlay({
           style={{
             transform: `translate3d(${knobOffset.x}px, ${knobOffset.y}px, 0)`,
           }}
-          className="pointer-events-none flex h-11 w-11 items-center justify-center rounded-full border-[2.5px] border-[#241C18] bg-[#F2B84B] shadow-[0_2px_0_#241C18]"
+          className={`pointer-events-none flex items-center justify-center rounded-full border-[2.5px] border-[#241C18] bg-[#F2B84B] shadow-[0_2px_0_#241C18] ${
+            isCompactViewport ? 'h-10 w-10' : 'h-11 w-11'
+          }`}
         >
           <span className="h-3.5 w-3.5 rounded-full border-[1.5px] border-[#241C18] bg-[#FBF6EC]" />
         </div>
       </div>
 
-      {/* Contextual [E] Station Action Button (Bottom-Right, above dock) */}
+      {/* Contextual Station Action Button (Bottom-Right, roam/café mode only) */}
       {nearestStation && (
         <button
           type="button"
@@ -197,13 +234,14 @@ export function TouchControlsOverlay({
           }}
           style={{ touchAction: 'manipulation' }}
           aria-label={`Interact with ${nearestStation.label}`}
-          className="pointer-events-auto hud-safe-right absolute bottom-[calc(114px+var(--safe-bottom))] [@media(max-height:480px)]:bottom-[calc(24px+var(--safe-bottom))] flex max-w-[min(224px,45vw)] cursor-pointer items-center gap-2 rounded-2xl border-[2.5px] border-[#241C18] bg-[#FBF6EC] px-3.5 py-2 text-left text-[#241C18] shadow-[0_4px_0_#241C18] active:translate-y-0.5 active:shadow-[0_2px_0_#241C18]"
+          className="pointer-events-auto hud-safe-right absolute bottom-[calc(28px+var(--safe-bottom))] [@media(max-height:500px)]:bottom-[calc(18px+var(--safe-bottom))] flex min-h-[44px] max-w-[min(180px,42vw)] cursor-pointer items-center gap-2 rounded-2xl border-[2.5px] border-[#241C18] bg-[#FBF6EC] px-3 py-2 text-left text-[#241C18] shadow-[0_4px_0_#241C18] active:translate-y-0.5 active:shadow-[0_2px_0_#241C18]"
         >
           <span
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 border-[#241C18] font-mono text-xs font-black text-[#FBF6EC] shadow-[0_2px_0_#241C18]"
+            aria-hidden="true"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 border-[#241C18] text-[#FBF6EC] shadow-[0_2px_0_#241C18]"
             style={{ backgroundColor: nearestStation.accentHex }}
           >
-            E
+            <Hand className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
           </span>
           <span className="truncate text-xs font-extrabold leading-tight">
             {nearestStation.label}

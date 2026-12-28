@@ -212,7 +212,7 @@ export function ShiftOpenSplash({ mode, tick }: ShiftOpenSplashProps) {
       aria-live="polite"
       className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center px-4"
     >
-      <div className="animate-open-splash relative flex min-w-[290px] flex-col items-center justify-center px-10 py-6 text-center sm:min-w-[360px]">
+      <div className="animate-open-splash relative flex min-w-[200px] flex-col items-center justify-center px-6 py-3 text-center sm:min-w-[320px] sm:px-10 sm:py-6 [@media(max-height:500px)]:min-w-[200px] [@media(max-height:500px)]:px-6 [@media(max-height:500px)]:py-3">
         {/* Editable Overcooked comic ribbon PNG with fallback card */}
         <UiAssetImg
           src={UI_ASSETS.openBanner}
@@ -220,7 +220,7 @@ export function ShiftOpenSplash({ mode, tick }: ShiftOpenSplashProps) {
           className="pointer-events-none absolute inset-0 h-full w-full object-contain drop-shadow-[0_10px_24px_rgba(74,53,37,0.34)]"
           fallback={
             <div
-              className={`absolute inset-0 rounded-[32px] border-[3.5px] border-[#4A3525] shadow-[0_8px_0_#4A3525,0_20px_40px_rgba(74,53,37,0.3)] ${
+              className={`absolute inset-0 rounded-[24px] border-[3px] border-[#4A3525] shadow-[0_6px_0_#4A3525,0_16px_32px_rgba(74,53,37,0.3)] sm:rounded-[32px] sm:border-[3.5px] sm:shadow-[0_8px_0_#4A3525,0_20px_40px_rgba(74,53,37,0.3)] ${
                 isReview
                   ? 'bg-gradient-to-b from-[#FFE38A] via-[#F6C453] to-[#E5A734]'
                   : 'bg-gradient-to-b from-[#B9E2C0] via-[#7CC08A] to-[#5EA06C]'
@@ -229,10 +229,10 @@ export function ShiftOpenSplash({ mode, tick }: ShiftOpenSplashProps) {
           }
         />
 
-        <span className="font-display relative z-10 text-4xl font-extrabold tracking-wide text-[#4A3525] drop-shadow-[0_2px_0_rgba(255,255,255,0.85)] sm:text-5xl">
+        <span className="font-display relative z-10 text-2xl font-extrabold tracking-wide text-[#4A3525] drop-shadow-[0_2px_0_rgba(255,255,255,0.85)] sm:text-5xl [@media(max-height:500px)]:text-2xl">
           {isReview ? 'OPEN!' : 'RELAX!'}
         </span>
-        <span className="relative z-10 mt-1 rounded-full border-2 border-[#4A3525] bg-[#FFFBF0] px-3.5 py-0.5 text-xs font-extrabold tracking-wide text-[#4A3525] uppercase shadow-[0_2px_0_rgba(74,53,37,0.22)]">
+        <span className="relative z-10 mt-0.5 rounded-full border-2 border-[#4A3525] bg-[#FFFBF0] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#4A3525] uppercase shadow-[0_2px_0_rgba(74,53,37,0.22)] sm:mt-1 sm:px-3.5 sm:text-xs [@media(max-height:500px)]:text-[10px]">
           {isReview ? '4:00 Review Shift' : 'Untimed Wind-Down'}
         </span>
       </div>

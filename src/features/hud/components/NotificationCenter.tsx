@@ -96,7 +96,7 @@ export function NotificationCenter({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-start justify-end bg-[#3B291C]/28 px-[max(0.75rem,var(--safe-left))] pt-[calc(var(--top-hud-h,56px)+0.5rem)] pr-[max(0.75rem,var(--safe-right))] pb-[max(0.75rem,var(--safe-bottom))] backdrop-blur-[1.5px] sm:pr-5"
+          className="fixed inset-0 z-50 flex items-start justify-end bg-[#3B291C]/28 pt-[calc(var(--top-hud-h,56px)+0.5rem)] pr-[max(0.75rem,var(--safe-right))] pb-[max(0.75rem,var(--safe-bottom))] pl-[max(0.75rem,var(--safe-left))] backdrop-blur-[1.5px] sm:pr-[max(1.25rem,var(--safe-right))]"
         >
           <motion.aside
             role="dialog"
@@ -107,7 +107,7 @@ export function NotificationCenter({
             exit={{ opacity: 0, y: -8, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 380, damping: 30 }}
             onClick={(e) => e.stopPropagation()}
-            className="ac-panel flex max-h-[calc(100dvh-var(--top-hud-h,56px)-1.5rem-var(--safe-bottom))] w-full max-w-[360px] flex-col bg-[#FFFBF0] p-4"
+            className="ac-panel flex max-h-[calc(100dvh-var(--top-hud-h,56px)-1.25rem-var(--safe-bottom))] w-full max-w-[min(360px,calc(100vw-var(--safe-left)-var(--safe-right)-1.5rem))] flex-col overflow-hidden bg-[#FFFBF0] p-4 [@media(max-height:500px)]:p-3"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -129,31 +129,33 @@ export function NotificationCenter({
                 aria-label="Close notifications"
                 className="ac-pill-btn inline-flex cursor-pointer items-center gap-1 bg-[#FFFDF7] px-2 py-1 text-[10px] font-bold text-[#4A3525]"
               >
-                <KeybindPill keys="Esc" subtle />
+                <span className="touch-hide-kbd">
+                  <KeybindPill keys="Esc" subtle />
+                </span>
                 <X className="h-3 w-3" />
               </button>
             </div>
 
             {/* Settings Strip */}
-            <div className="mt-3 grid grid-cols-2 gap-1.5">
+            <div className="mt-3 grid grid-cols-2 gap-1.5 [@media(max-height:500px)]:mt-2">
               <button
                 type="button"
                 onClick={handleToggleBrowser}
-                className={`flex cursor-pointer items-center justify-between gap-1.5 rounded-xl border-2 px-2.5 py-1.5 text-[10.5px] font-extrabold ${
+                className={`flex min-w-0 cursor-pointer items-center justify-between gap-1 rounded-xl border-2 px-2 py-1.5 text-[10.5px] font-extrabold sm:gap-1.5 sm:px-2.5 ${
                   prefs.browserEnabled
                     ? 'border-[#4A3525] bg-[#DFF2E3] text-[#245130]'
                     : 'border-[#4A3525]/25 bg-[#FFFDF7] text-[#7D6452]'
                 }`}
               >
-                <span className="inline-flex items-center gap-1 truncate">
+                <span className="inline-flex min-w-0 items-center gap-1 truncate">
                   {prefs.browserEnabled ? (
                     <Bell className="h-3 w-3 shrink-0" />
                   ) : (
                     <BellOff className="h-3 w-3 shrink-0" />
                   )}
-                  <span>Browser Alerts</span>
+                  <span className="truncate">Browser Alerts</span>
                 </span>
-                <span className="text-[9px] font-black uppercase">
+                <span className="shrink-0 text-[9px] font-black uppercase">
                   {browserPerm === 'unsupported'
                     ? 'N/A'
                     : prefs.browserEnabled
@@ -170,17 +172,17 @@ export function NotificationCenter({
                     quietHoursEnabled: !prefs.quietHoursEnabled,
                   });
                 }}
-                className={`flex cursor-pointer items-center justify-between gap-1.5 rounded-xl border-2 px-2.5 py-1.5 text-[10.5px] font-extrabold ${
+                className={`flex min-w-0 cursor-pointer items-center justify-between gap-1 rounded-xl border-2 px-2 py-1.5 text-[10.5px] font-extrabold sm:gap-1.5 sm:px-2.5 ${
                   prefs.quietHoursEnabled
                     ? 'border-[#4A3525] bg-[#DCE3F9] text-[#2F3F72]'
                     : 'border-[#4A3525]/25 bg-[#FFFDF7] text-[#7D6452]'
                 }`}
               >
-                <span className="inline-flex items-center gap-1 truncate">
+                <span className="inline-flex min-w-0 items-center gap-1 truncate">
                   <Moon className="h-3 w-3 shrink-0" />
-                  <span>Quiet 10p–7a</span>
+                  <span className="truncate">Quiet 10p–7a</span>
                 </span>
-                <span className="text-[9px] font-black uppercase">
+                <span className="shrink-0 text-[9px] font-black uppercase">
                   {prefs.quietHoursEnabled ? 'ON' : 'OFF'}
                 </span>
               </button>
@@ -213,10 +215,10 @@ export function NotificationCenter({
               )}
             </div>
 
-            <hr className="ac-dashed-divider my-2.5" />
+            <hr className="ac-dashed-divider my-2.5 [@media(max-height:500px)]:my-1.5" />
 
             {/* Inbox */}
-            <div className="flex-1 space-y-2 overflow-y-auto pr-0.5">
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pr-0.5">
               {notifications.length === 0 ? (
                 <div className="rounded-2xl border-2 border-dashed border-[#4A3525]/20 bg-[#FFFDF7] p-5 text-center text-xs font-semibold text-[#7D6452]">
                   All quiet right now. Medication reminders, upcoming exam
@@ -326,7 +328,7 @@ export function NotificationToastBanner({
           transition={{ type: 'spring', stiffness: 360, damping: 28 }}
           role="status"
           aria-live="polite"
-          className="fixed right-[max(1rem,var(--safe-right))] bottom-[max(1rem,var(--safe-bottom))] left-[max(1rem,var(--safe-left))] z-[60] max-w-[340px] sm:left-auto sm:w-full"
+          className="fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(1rem,calc(var(--safe-bottom)+0.5rem))] left-[max(0.75rem,var(--safe-left))] z-[60] max-w-[min(340px,calc(100vw-var(--safe-left)-var(--safe-right)-1.5rem))] sm:right-[max(1rem,var(--safe-right))] sm:left-auto sm:w-full"
         >
           {/* Floating Figma Dialog Name Tag */}
           <div

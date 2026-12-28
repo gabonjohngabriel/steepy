@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import {
   FIGMA_ASSETS,
@@ -20,6 +20,25 @@ export interface AcDialogBoxProps {
   onContinue?: () => void;
 }
 
+interface KeyboardViewportState {
+  active: boolean;
+  height: number;
+  offsetTop: number;
+}
+
+function readKeyboardViewport(): KeyboardViewportState {
+  if (typeof window === 'undefined' || !window.visualViewport) {
+    return { active: false, height: 0, offsetTop: 0 };
+  }
+  const vv = window.visualViewport;
+  const active = vv.height < window.innerHeight * 0.8;
+  return {
+    active,
+    height: vv.height,
+    offsetTop: vv.offsetTop,
+  };
+}
+
 export function AcDialogBox({
   speaker,
   tagColor = 'pink',
@@ -27,6 +46,43 @@ export function AcDialogBox({
   onContinue,
 }: AcDialogBoxProps) {
   const tagStyle = FIGMA_NAME_TAGS[tagColor];
+  const [kbViewport, setKbViewport] = useState<KeyboardViewportState>(() =>
+    readKeyboardViewport()
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+
+    const handleUpdate = () => {
+      setKbViewport(readKeyboardViewport());
+    };
+
+    handleUpdate();
+    vv.addEventListener('resize', handleUpdate);
+    vv.addEventListener('scroll', handleUpdate);
+    window.addEventListener('resize', handleUpdate);
+    return () => {
+      vv.removeEventListener('resize', handleUpdate);
+      vv.removeEventListener('scroll', handleUpdate);
+      window.removeEventListener('resize', handleUpdate);
+    };
+  }, []);
+
+  const dialogStyle = kbViewport.active
+    ? {
+        top: `${Math.max(8, kbViewport.offsetTop + 8)}px`,
+        bottom: 'auto',
+        maxHeight: `${Math.max(160, kbViewport.height - 16)}px`,
+      }
+    : undefined;
+
+  const contentStyle = kbViewport.active
+    ? {
+        color: FIGMA_COLORS.dialogTextBrown,
+        maxHeight: `${Math.max(110, kbViewport.height - 80)}px`,
+      }
+    : { color: FIGMA_COLORS.dialogTextBrown };
 
   return (
     <motion.div
@@ -36,7 +92,12 @@ export function AcDialogBox({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 14, scale: 0.97 }}
       transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-      className="pointer-events-auto fixed bottom-[calc(4rem+var(--safe-bottom))] left-1/2 z-40 w-[min(800px,92vw)] -translate-x-1/2 sm:bottom-[calc(5rem+var(--safe-bottom))]"
+      style={dialogStyle}
+      className={`pointer-events-auto fixed left-1/2 z-40 w-[min(800px,92vw)] -translate-x-1/2 ${
+        kbViewport.active
+          ? 'pt-4'
+          : 'bottom-[calc(4rem+var(--safe-bottom))] sm:bottom-[calc(5rem+var(--safe-bottom))] [@media(max-height:500px)]:bottom-[max(0.75rem,var(--safe-bottom))]'
+      }`}
     >
       {/* Cream rounded AC "blob" dialog body (Figma node 756:23734 / 630:22537) */}
       <div
@@ -46,7 +107,11 @@ export function AcDialogBox({
           boxShadow:
             '0 10px 28px rgba(59, 38, 28, 0.2), 0 3px 0 rgba(74, 53, 37, 0.16)',
         }}
-        className="relative border-[3px] border-[#4A3525]/18 px-6 pt-7 pb-6 text-center sm:px-8"
+        className={`relative border-[3px] border-[#4A3525]/18 text-center ${
+          kbViewport.active
+            ? 'px-4 pt-5 pb-3.5 sm:px-6'
+            : 'px-6 pt-7 pb-6 sm:px-8 [@media(max-height:500px)]:px-4 [@media(max-height:500px)]:pt-5 [@media(max-height:500px)]:pb-3.5'
+        }`}
       >
         {/* Subtle Figma organic bubble silhouette backing */}
         <UiAssetImg
@@ -65,15 +130,19 @@ export function AcDialogBox({
             transform: FIGMA_TRANSFORMS.nameTagTilt,
             boxShadow: FIGMA_SHADOWS.cardBacking,
           }}
-          className="font-display absolute -top-4 left-6 z-10 border-[2.5px] border-[#4A3525] px-4 py-1 text-sm font-bold whitespace-nowrap sm:text-base"
+          className="font-display absolute -top-4 left-6 z-10 border-[2.5px] border-[#4A3525] px-4 py-1 text-sm font-bold whitespace-nowrap sm:text-base [@media(max-height:500px)]:py-0.5 [@media(max-height:500px)]:text-xs"
         >
           {speaker}
         </div>
 
         {/* Centered dialog content (Fredoka display + Nunito body preserved) */}
         <div
-          style={{ color: FIGMA_COLORS.dialogTextBrown }}
-          className="relative z-10 mx-auto max-w-2xl text-center text-sm leading-relaxed font-bold sm:text-base"
+          style={contentStyle}
+          className={`relative z-10 mx-auto max-w-2xl text-center text-sm leading-relaxed font-bold sm:text-base ${
+            kbViewport.active
+              ? 'overflow-y-auto overscroll-contain pr-0.5'
+              : 'max-h-[calc(100dvh-8rem-var(--safe-top)-var(--safe-bottom))] overflow-y-auto [@media(max-height:500px)]:max-h-[calc(100dvh-5rem-var(--safe-top)-var(--safe-bottom))]'
+          }`}
         >
           {children}
         </div>

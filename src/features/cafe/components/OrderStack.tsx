@@ -46,12 +46,12 @@ export function OrderStack({
 
   return (
     <div
-      className="pointer-events-auto flex w-full max-w-[236px] flex-col gap-1.5"
+      className="pointer-events-auto flex w-full max-w-[min(220px,56vw)] flex-col gap-1 sm:max-w-[236px] sm:gap-1.5 [@media(max-height:500px)]:max-w-[min(200px,46vw)] [@media(max-height:500px)]:gap-1"
       aria-label="Active guest orders"
     >
       {showCombo && (
         <div
-          className="inline-flex w-fit items-center gap-1 rounded-full border-2 border-[#4A3525] bg-[#FFF1B8] px-2.5 py-0.5 text-[11px] font-black text-[#4A3525] shadow-[0_2px_0_rgba(74,53,37,0.3)]"
+          className="inline-flex w-fit items-center gap-1 rounded-full border-2 border-[#4A3525] bg-[#FFF1B8] px-2 py-px text-[10px] font-black text-[#4A3525] shadow-[0_2px_0_rgba(74,53,37,0.3)] sm:px-2.5 sm:py-0.5 sm:text-[11px]"
           aria-live="polite"
         >
           <span aria-hidden="true">🔥</span>
@@ -107,12 +107,12 @@ export function OrderStack({
             }`}
           >
             {/* Card body */}
-            <div className="flex flex-col gap-1.5 px-2.5 py-1.5">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-1 px-2 py-1 sm:gap-1.5 sm:px-2.5 sm:py-1.5 [@media(max-height:500px)]:gap-0.5 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:py-1">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <GuestPortraitSvg
                   visitorId={guest.visitorId}
                   size={28}
-                  className="shrink-0"
+                  className="h-6 w-6 shrink-0 sm:h-7 sm:w-7 [@media(max-height:500px)]:h-5.5 [@media(max-height:500px)]:w-5.5"
                 />
 
                 <div className="min-w-0 flex-1">
@@ -173,9 +173,9 @@ export function OrderStack({
 
               {/* Overcooked!-style visual recipe chips (Base + Garnishes) */}
               {!isUnordered && recipe && (
-                <div className="flex flex-wrap items-center gap-1">
+                <div className="flex flex-wrap items-center gap-0.5 sm:gap-1">
                   <span
-                    className="inline-flex items-center gap-0.5 rounded-full border border-[#4A3525]/70 px-1.5 py-0.5 text-[9.5px] font-black text-[#4A3525]"
+                    className="inline-flex items-center gap-0.5 rounded-full border border-[#4A3525]/70 px-1 py-px text-[9px] font-black text-[#4A3525] sm:px-1.5 sm:py-0.5 sm:text-[9.5px]"
                     style={{
                       backgroundColor: baseMeta
                         ? `${baseMeta.colorHex}33`
@@ -191,7 +191,7 @@ export function OrderStack({
                   {modifierMetas.map((mod) => (
                     <span
                       key={mod.id}
-                      className="inline-flex items-center gap-0.5 rounded-full border border-[#4A3525]/55 bg-[#FFFDF7] px-1.5 py-0.5 text-[9px] font-extrabold text-[#5E4738]"
+                      className="inline-flex items-center gap-0.5 rounded-full border border-[#4A3525]/55 bg-[#FFFDF7] px-1 py-px text-[8.5px] font-extrabold text-[#5E4738] sm:px-1.5 sm:py-0.5 sm:text-[9px]"
                     >
                       <span aria-hidden="true">{mod.emoji}</span>
                       <span>{mod.label.split(' ')[0]}</span>
@@ -226,7 +226,7 @@ export function OrderStack({
       })}
 
       {overflow > 0 && (
-        <div className="cafe-pill inline-flex w-fit items-center bg-[#FFF1B8] px-2.5 py-0.5 text-[11px] font-extrabold text-[#4A3525]">
+        <div className="cafe-pill inline-flex w-fit items-center bg-[#FFF1B8] px-2 py-px text-[10px] font-extrabold text-[#4A3525] sm:px-2.5 sm:py-0.5 sm:text-[11px]">
           +{overflow} more
         </div>
       )}

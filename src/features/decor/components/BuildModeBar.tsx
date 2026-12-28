@@ -194,23 +194,43 @@ export function BuildModeBar({
   };
 
   const helperText =
-    movingPlacedId && selectedPlacedItem
-      ? `Moving ${selectedPlacedItem.emoji} ${selectedPlacedItem.name} — Click a green tile to place · [R] Rotate · [Esc] Cancel`
-      : buildToolMode === 'select'
-        ? selectedPlacedItem
-          ? `Inspecting ${selectedPlacedItem.emoji} ${selectedPlacedItem.name} — Repaint, rotate, move, or stash from the inspector.`
-          : 'Select / Move Mode — Click any placed table or decor on the terrace to move, rotate, paint, or stash it.'
-        : buildToolMode === 'remove'
-          ? 'Remove Mode — Click any placed decor on the terrace or glowing anchor to stash it.'
-          : !selectedItem
-            ? 'Pick a table or decor piece below to place on the Open Terrace.'
-            : selectedItem.category === 'hanging'
-              ? `Hanging ${selectedItem.name} — Click any glowing overhead hook above the café!`
-              : selectedItem.category === 'tabletop'
-                ? `Placing ${selectedItem.name} — Click any glowing table/counter spot or green grid tile!`
-                : buildRotationMode === 'free'
-                  ? `Placing ${selectedItem.emoji} ${selectedItem.name} (${selectedItem.gridSize.cols}×${selectedItem.gridSize.rows} tiles) — Hold [R] or Shift+Scroll to spin · [F] Snap 45°`
-                  : `Placing ${selectedItem.emoji} ${selectedItem.name} (${selectedItem.gridSize.cols}×${selectedItem.gridSize.rows} tiles) — Click any green tile · [R] Rotate 45° · [F] Free`;
+    movingPlacedId && selectedPlacedItem ? (
+      <>
+        Moving {selectedPlacedItem.emoji} {selectedPlacedItem.name} — Click a
+        green tile to place
+        <span className="touch-hide-kbd"> · [R] Rotate · [Esc] Cancel</span>
+      </>
+    ) : buildToolMode === 'select' ? (
+      selectedPlacedItem ? (
+        `Inspecting ${selectedPlacedItem.emoji} ${selectedPlacedItem.name} — Repaint, rotate, move, or stash from the inspector.`
+      ) : (
+        'Select / Move Mode — Click any placed table or decor on the terrace to move, rotate, paint, or stash it.'
+      )
+    ) : buildToolMode === 'remove' ? (
+      'Remove Mode — Click any placed decor on the terrace or glowing anchor to stash it.'
+    ) : !selectedItem ? (
+      'Pick a table or decor piece below to place on the Open Terrace.'
+    ) : selectedItem.category === 'hanging' ? (
+      `Hanging ${selectedItem.name} — Click any glowing overhead hook above the café!`
+    ) : selectedItem.category === 'tabletop' ? (
+      `Placing ${selectedItem.name} — Click any glowing table/counter spot or green grid tile!`
+    ) : buildRotationMode === 'free' ? (
+      <>
+        Placing {selectedItem.emoji} {selectedItem.name} (
+        {selectedItem.gridSize.cols}×{selectedItem.gridSize.rows} tiles)
+        <span className="touch-hide-kbd">
+          {' '}
+          — Hold [R] or Shift+Scroll to spin · [F] Snap 45°
+        </span>
+      </>
+    ) : (
+      <>
+        Placing {selectedItem.emoji} {selectedItem.name} (
+        {selectedItem.gridSize.cols}×{selectedItem.gridSize.rows} tiles) — Click
+        any green tile
+        <span className="touch-hide-kbd"> · [R] Rotate 45° · [F] Free</span>
+      </>
+    );
 
   return (
     <>
@@ -246,54 +266,53 @@ export function BuildModeBar({
         />
       )}
 
-      <div className="hud-safe-pad pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2.5">
+      <div className="hud-safe-pad pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 [@media(max-height:500px)]:gap-1.5">
         {barNotice && (
           <div className="pointer-events-none rounded-full border-2 border-[#4A3525] bg-[#FFF1B8] px-3.5 py-1 text-xs font-extrabold text-[#4A3525] shadow-[0_3px_0_rgba(74,53,37,0.22)]">
             {barNotice}
           </div>
         )}
 
-        <div className="pointer-events-auto flex max-w-full items-center gap-2 rounded-2xl border-[2.5px] border-[#4A3525] bg-[#4A3525] px-4 py-2 text-xs font-extrabold text-[#FFFBF0] shadow-[0_4px_0_rgba(74,53,37,0.3)] sm:rounded-full">
-          <Hammer className="h-4 w-4 text-[#F6C453]" />
-          <span>{helperText}</span>
+        <div className="pointer-events-auto flex max-w-[94vw] items-center gap-1.5 rounded-2xl border-[2.5px] border-[#4A3525] bg-[#4A3525] px-3 py-1.5 text-[11px] font-extrabold text-[#FFFBF0] shadow-[0_4px_0_rgba(74,53,37,0.3)] sm:max-w-full sm:gap-2 sm:rounded-full sm:px-4 sm:py-2 sm:text-xs [@media(max-height:500px)]:max-w-[94vw] [@media(max-height:500px)]:rounded-full [@media(max-height:500px)]:px-3 [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-[11px]">
+          <Hammer className="h-3.5 w-3.5 shrink-0 text-[#F6C453] sm:h-4 sm:w-4" />
+          <span className="min-w-0 [@media(max-height:500px)]:truncate">{helperText}</span>
         </div>
 
-        <div className="ac-panel pattern-cafe-beans pointer-events-auto flex max-h-[46dvh] w-full max-w-4xl flex-col gap-2.5 overflow-y-auto overscroll-contain p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-display text-base font-bold text-[#4A3525]">
+        <div className="ac-panel pattern-cafe-beans pointer-events-auto flex max-h-[46dvh] w-full max-w-4xl flex-col gap-2 overflow-y-auto overscroll-contain p-3 sm:gap-2.5 sm:p-3.5 [@media(max-height:500px)]:max-h-[34dvh] [@media(max-height:500px)]:gap-1.5 [@media(max-height:500px)]:p-2">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="font-display text-sm font-bold text-[#4A3525] sm:text-base [@media(max-height:500px)]:text-sm">
                 Hotel Terrace Build Mode
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#4A3525]/35 bg-[#E1F2E4] px-2.5 py-0.5 text-[11px] font-extrabold text-[#245130]">
+              <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#4A3525]/35 bg-[#E1F2E4] px-2 py-0.5 text-[10px] font-extrabold text-[#245130] sm:px-2.5 sm:text-[11px] [@media(max-height:500px)]:py-0">
                 Open Terrace
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#4A3525]/35 bg-[#FCE8B8] px-2.5 py-0.5 text-[11px] font-extrabold text-[#5C3A14] tabular-nums">
+              <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#4A3525]/35 bg-[#FCE8B8] px-2 py-0.5 text-[10px] font-extrabold text-[#5C3A14] tabular-nums sm:px-2.5 sm:text-[11px] [@media(max-height:500px)]:py-0">
                 <span aria-hidden="true">🪑</span>
                 <span>
                   {totalActiveSeats} / {MAX_CUSTOMER_SEATS} Seats
                 </span>
               </span>
-              <span className="rounded-full border-2 border-[#4A3525]/35 bg-[#F8EFE0] px-2.5 py-0.5 text-[11px] font-extrabold text-[#7D6452]">
+              <span className="rounded-full border-2 border-[#4A3525]/35 bg-[#F8EFE0] px-2 py-0.5 text-[10px] font-extrabold text-[#7D6452] sm:px-2.5 sm:text-[11px] [@media(max-height:500px)]:py-0">
                 {ownedSeatingItems.length + ownedRegularItems.length} owned ·{' '}
                 {totalPlacedCount} placed
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => {
                   playTapSound(soundEnabled);
                   onToggleRotationMode();
                 }}
-                className={`ac-pill-btn flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold text-[#4A3525] ${
+                className={`ac-pill-btn flex cursor-pointer items-center gap-1.5 px-2.5 py-1 text-[11px] font-extrabold text-[#4A3525] sm:px-3 sm:py-1.5 sm:text-xs [@media(max-height:500px)]:px-2.5 [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-[11px] ${
                   buildRotationMode === 'free' ? 'bg-[#F6C453]' : 'bg-[#FFFDF7]'
                 }`}
               >
                 <span>
-                  {buildRotationMode === 'free'
-                    ? 'Free Angle [F]'
-                    : '45° Snap [F]'}
+                  {buildRotationMode === 'free' ? 'Free Angle' : '45° Snap'}
+                  <span className="touch-hide-kbd"> [F]</span>
                 </span>
               </button>
 
@@ -303,17 +322,20 @@ export function BuildModeBar({
                   playTapSound(soundEnabled);
                   onRotate(e.shiftKey ? -1 : 1);
                 }}
-                className="ac-pill-btn flex cursor-pointer items-center gap-1.5 bg-[#FFF1B8] px-3 py-1.5 text-xs font-extrabold text-[#4A3525]"
+                className="ac-pill-btn flex cursor-pointer items-center gap-1.5 bg-[#FFF1B8] px-2.5 py-1 text-[11px] font-extrabold text-[#4A3525] sm:px-3 sm:py-1.5 sm:text-xs [@media(max-height:500px)]:px-2.5 [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-[11px]"
               >
                 <RotateCw className="h-3.5 w-3.5" />
-                <span>Rotate [R] · {displayDeg}°</span>
+                <span>
+                  Rotate<span className="touch-hide-kbd"> [R]</span> ·{' '}
+                  {displayDeg}°
+                </span>
               </button>
 
               <button
                 type="button"
                 disabled={placedGridDecor.length === 0}
                 onClick={handleClearGrid}
-                className="ac-pill-btn flex cursor-pointer items-center gap-1.5 bg-[#FCE4DF] px-3 py-1.5 text-xs font-extrabold text-[#8E2A1B] disabled:cursor-not-allowed disabled:opacity-50"
+                className="ac-pill-btn flex cursor-pointer items-center gap-1.5 bg-[#FCE4DF] px-2.5 py-1 text-[11px] font-extrabold text-[#8E2A1B] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:py-1.5 sm:text-xs [@media(max-height:500px)]:px-2.5 [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-[11px]"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Clear Grid</span>
@@ -325,7 +347,7 @@ export function BuildModeBar({
                   playTapSound(soundEnabled);
                   onOpenShop();
                 }}
-                className="ac-pill-btn flex cursor-pointer items-center gap-1.5 bg-[#F6C453] px-3.5 py-1.5 text-xs font-extrabold text-[#4A3525]"
+                className="ac-pill-btn flex cursor-pointer items-center gap-1.5 bg-[#F6C453] px-2.5 py-1 text-[11px] font-extrabold text-[#4A3525] sm:px-3.5 sm:py-1.5 sm:text-xs [@media(max-height:500px)]:px-2.5 [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-[11px]"
               >
                 <Store className="h-3.5 w-3.5" />
                 <span>Decor Shop</span>
@@ -337,7 +359,7 @@ export function BuildModeBar({
                   playTapSound(soundEnabled);
                   onExitBuildMode();
                 }}
-                className="ac-pill-btn flex cursor-pointer items-center gap-1.5 bg-[#6FB07B] px-4 py-1.5 text-xs font-extrabold text-[#FFFBF0]"
+                className="ac-pill-btn flex cursor-pointer items-center gap-1.5 bg-[#6FB07B] px-3 py-1 text-[11px] font-extrabold text-[#FFFBF0] sm:px-4 sm:py-1.5 sm:text-xs [@media(max-height:500px)]:px-3 [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-[11px]"
               >
                 <Check className="h-3.5 w-3.5 stroke-[3]" />
                 <span>Done</span>
@@ -366,24 +388,24 @@ export function BuildModeBar({
             </div>
           )}
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:gap-2 sm:pb-1">
             <button
               type="button"
               onClick={() => {
                 playTapSound(soundEnabled);
                 onChangeToolMode('select');
               }}
-              className={`ac-card flex shrink-0 cursor-pointer flex-col items-center justify-center px-3.5 py-2 text-center transition-transform hover:-translate-y-0.5 ${
+              className={`ac-card flex shrink-0 cursor-pointer flex-col items-center justify-center px-2.5 py-1.5 text-center transition-transform hover:-translate-y-0.5 sm:px-3.5 sm:py-2 ${
                 buildToolMode === 'select'
                   ? 'bg-[#F6C453] text-[#4A3525] ring-2 ring-[#4A3525]/60'
                   : 'bg-[#FFFDF7] text-[#4A3525]'
               }`}
             >
-              <MousePointer2 className="h-4.5 w-4.5" />
-              <span className="mt-1 text-[11px] font-extrabold">
+              <MousePointer2 className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+              <span className="mt-0.5 text-[10.5px] font-extrabold sm:mt-1 sm:text-[11px]">
                 Select / Move
               </span>
-              <span className="text-[9px] opacity-85">Edit Placed</span>
+              <span className="text-[9px] opacity-85 [@media(max-height:500px)]:hidden">Edit Placed</span>
             </button>
 
             <button
@@ -392,15 +414,15 @@ export function BuildModeBar({
                 playTapSound(soundEnabled);
                 onChangeToolMode('remove');
               }}
-              className={`ac-card flex shrink-0 cursor-pointer flex-col items-center justify-center px-3.5 py-2 text-center transition-transform hover:-translate-y-0.5 ${
+              className={`ac-card flex shrink-0 cursor-pointer flex-col items-center justify-center px-2.5 py-1.5 text-center transition-transform hover:-translate-y-0.5 sm:px-3.5 sm:py-2 ${
                 buildToolMode === 'remove'
                   ? 'bg-[#C96778] text-[#FFFBF0]'
                   : 'bg-[#FFFDF7] text-[#4A3525]'
               }`}
             >
-              <Eraser className="h-4.5 w-4.5" />
-              <span className="mt-1 text-[11px] font-extrabold">Remove</span>
-              <span className="text-[9px] opacity-85">Click Item</span>
+              <Eraser className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+              <span className="mt-0.5 text-[10.5px] font-extrabold sm:mt-1 sm:text-[11px]">Remove</span>
+              <span className="text-[9px] opacity-85 [@media(max-height:500px)]:hidden">Click Item</span>
             </button>
 
             {ownedSeatingItems.map((item) => {
@@ -424,7 +446,7 @@ export function BuildModeBar({
                     }
                     onSelectDecor(item.id);
                   }}
-                  className={`ac-card relative flex shrink-0 cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left transition-transform hover:-translate-y-0.5 ${
+                  className={`ac-card relative flex shrink-0 cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left transition-transform hover:-translate-y-0.5 sm:gap-2.5 sm:px-3.5 sm:py-2 ${
                     isSelected
                       ? 'bg-[#FFF1B8] ring-2 ring-[#F6C453]'
                       : remaining === 0
@@ -472,7 +494,7 @@ export function BuildModeBar({
                     playTapSound(soundEnabled);
                     onSelectDecor(item.id);
                   }}
-                  className={`ac-card relative flex shrink-0 cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left transition-transform hover:-translate-y-0.5 ${
+                  className={`ac-card relative flex shrink-0 cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left transition-transform hover:-translate-y-0.5 sm:gap-2.5 sm:px-3.5 sm:py-2 ${
                     isSelected
                       ? 'bg-[#FFF1B8] ring-2 ring-[#F6C453]'
                       : 'bg-[#FFFDF7]'

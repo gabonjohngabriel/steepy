@@ -209,7 +209,7 @@ export function RecoveryStationsModal({
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 [@media(max-height:500px)]:p-2">
           {/* Peaceful dark-tinted backdrop that visually calms & hides HUD clutter */}
           <motion.div
             aria-hidden="true"
@@ -235,37 +235,37 @@ export function RecoveryStationsModal({
             exit={{ opacity: 0, scale: 0.95, y: 12 }}
             transition={FIGMA_SPRING}
             onClick={(e) => e.stopPropagation()}
-            className={`ac-panel pattern-cafe-beans relative z-10 flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden transition-colors duration-500 ${
+            className={`ac-panel pattern-cafe-beans relative z-10 flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden transition-colors duration-500 [@media(max-height:500px)]:max-w-2xl ${
               isSleepTheme
                 ? 'bg-[#F0F3FC] shadow-[0_14px_48px_rgba(32,46,98,0.45)]'
                 : 'bg-[#FFFBF0] shadow-[0_14px_44px_rgba(36,24,16,0.42)]'
             }`}
           >
             {/* Header */}
-            <div className="px-5 pt-5 pb-3 sm:px-6">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-[2.5px] border-[#4A3525] bg-[#FFFDF7] shadow-[0_3px_0_rgba(74,53,37,0.22)]">
+            <div className="px-3.5 pt-5 pb-3 sm:px-6 [@media(max-height:500px)]:px-4 [@media(max-height:500px)]:pt-3 [@media(max-height:500px)]:pb-2">
+              <div className="flex items-start justify-between gap-2 sm:gap-3">
+                <div className="flex min-w-0 items-center gap-2 sm:gap-3 [@media(max-height:500px)]:gap-2">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border-[2.5px] border-[#4A3525] bg-[#FFFDF7] shadow-[0_3px_0_rgba(74,53,37,0.22)] sm:h-11 sm:w-11 [@media(max-height:500px)]:h-9 [@media(max-height:500px)]:w-9">
                     {isSleepTheme ? (
                       <SleepMoonIcon size={26} />
                     ) : (
                       <BreatheWindIcon size={26} />
                     )}
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div
-                      className="inline-flex items-center rounded-full border-[2.5px] border-[#4A3525] px-3.5 py-0.5 shadow-[0_2.5px_0_rgba(74,53,37,0.22)]"
+                      className="inline-flex max-w-full items-center rounded-full border-[2.5px] border-[#4A3525] px-2.5 py-0.5 shadow-[0_2.5px_0_rgba(74,53,37,0.22)] sm:px-3.5"
                       style={{
                         backgroundColor: isSleepTheme ? '#DCE3F9' : '#DCF0E0',
                       }}
                     >
-                      <h2 className="font-display text-lg font-bold tracking-tight text-[#4A3525] sm:text-xl">
+                      <h2 className="font-display text-sm font-bold tracking-tight whitespace-nowrap text-[#4A3525] sm:text-xl [@media(max-height:500px)]:text-base">
                         {isSleepTheme
                           ? 'Twilight Sleep Sanctuary'
                           : 'Calm Breathing Sanctuary'}
                       </h2>
                     </div>
-                    <p className="mt-1 text-xs font-semibold text-[#7D6452]">
+                    <p className="mt-1 hidden text-xs font-semibold text-[#7D6452] sm:block [@media(max-height:500px)]:hidden">
                       All café &amp; hotel timers are gently paused while you
                       rest.
                     </p>
@@ -279,12 +279,12 @@ export function RecoveryStationsModal({
                     onClose();
                   }}
                   aria-label="Close Recovery Sanctuary"
-                  className="ac-pill-btn inline-flex shrink-0 cursor-pointer items-center gap-1.5 bg-[#FFFDF7] px-3 py-1.5 text-xs font-bold text-[#4A3525] hover:bg-[#FFF1B8]"
+                  className="ac-pill-btn inline-flex shrink-0 cursor-pointer items-center gap-1.5 bg-[#FFFDF7] p-1.5 text-xs font-bold text-[#4A3525] hover:bg-[#FFF1B8] sm:px-3 sm:py-1.5"
                 >
                   <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#4A3525] bg-[#D47452] text-[10px] font-extrabold text-[#FFFBF0]">
                     <X className="h-3 w-3 stroke-[3]" />
                   </span>
-                  <span>Close</span>
+                  <span className="hidden sm:inline">Close</span>
                 </button>
               </div>
 
@@ -292,21 +292,22 @@ export function RecoveryStationsModal({
               <div
                 role="tablist"
                 aria-label="Recovery exercises"
-                className="ac-scalloped-tabs mt-4 grid w-full grid-cols-3"
+                className="ac-scalloped-tabs mt-4 grid w-full grid-cols-3 [@media(max-height:500px)]:mt-2"
               >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={tab === 'breathe'}
                   onClick={() => handleSelectTab('breathe')}
-                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-2.5 py-2 text-xs font-extrabold transition-all sm:text-sm ${
+                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-2 py-2 text-xs font-extrabold whitespace-nowrap transition-all sm:px-2.5 sm:text-sm [@media(max-height:500px)]:py-1.5 [@media(max-height:500px)]:text-xs [@media(pointer:coarse)]:min-h-[44px] ${
                     tab === 'breathe'
                       ? 'border-2 border-[#4A3525] bg-[#DCF0E0] text-[#245130] shadow-[0_2.5px_0_#4A3525]'
                       : 'text-[#7D6452] hover:text-[#4A3525]'
                   }`}
                 >
                   <BreatheWindIcon size={16} className="shrink-0" />
-                  <span className="truncate">60s Cyclic Sigh</span>
+                  <span className="sm:hidden">Cyclic</span>
+                  <span className="hidden sm:inline">60s Cyclic Sigh</span>
                 </button>
 
                 <button
@@ -314,14 +315,15 @@ export function RecoveryStationsModal({
                   role="tab"
                   aria-selected={tab === 'sleep_breathe'}
                   onClick={() => handleSelectTab('sleep_breathe')}
-                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-2.5 py-2 text-xs font-extrabold transition-all sm:text-sm ${
+                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-2 py-2 text-xs font-extrabold whitespace-nowrap transition-all sm:px-2.5 sm:text-sm [@media(max-height:500px)]:py-1.5 [@media(max-height:500px)]:text-xs [@media(pointer:coarse)]:min-h-[44px] ${
                     tab === 'sleep_breathe'
                       ? 'border-2 border-[#4A3525] bg-[#DCE3F9] text-[#2F3F72] shadow-[0_2.5px_0_#4A3525]'
                       : 'text-[#7D6452] hover:text-[#4A3525]'
                   }`}
                 >
                   <SleepMoonIcon size={16} className="shrink-0" />
-                  <span className="truncate">4-7-8 Sleep</span>
+                  <span className="sm:hidden">4-7-8</span>
+                  <span className="hidden sm:inline">4-7-8 Sleep</span>
                 </button>
 
                 <button
@@ -329,39 +331,28 @@ export function RecoveryStationsModal({
                   role="tab"
                   aria-selected={tab === 'jar'}
                   onClick={() => handleSelectTab('jar')}
-                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-2.5 py-2 text-xs font-extrabold transition-all sm:text-sm ${
+                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-2 py-2 text-xs font-extrabold whitespace-nowrap transition-all sm:px-2.5 sm:text-sm [@media(max-height:500px)]:py-1.5 [@media(max-height:500px)]:text-xs [@media(pointer:coarse)]:min-h-[44px] ${
                     tab === 'jar'
                       ? 'border-2 border-[#4A3525] bg-[#FFF1B8] text-[#4A3525] shadow-[0_2.5px_0_#4A3525]'
                       : 'text-[#7D6452] hover:text-[#4A3525]'
                   }`}
                 >
                   <Heart className="h-4 w-4 shrink-0 text-[#D47452]" />
-                  <span className="truncate">Mind Jar</span>
+                  <span>Mind Jar</span>
                 </button>
               </div>
             </div>
 
-            <div className="px-5 sm:px-6">
+            <div className="px-5 sm:px-6 [@media(max-height:500px)]:px-4">
               <hr className="ac-dashed-divider" />
             </div>
 
             {/* Body */}
-            <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5 [@media(max-height:500px)]:px-4 [@media(max-height:500px)]:py-2.5">
               {tab !== 'jar' ? (
-                <div className="flex flex-col items-center gap-4 text-center">
-                  {/* Active Steam & Breathing Spa Hotel Bonus Pill */}
-                  {spaBonusCalm > 0 && (
-                    <div className="inline-flex items-center gap-2 rounded-full border-2 border-[#4A3525] bg-[#E3F1FA] px-3.5 py-1 text-xs font-extrabold text-[#274B6B] shadow-[0_2px_0_rgba(74,53,37,0.18)]">
-                      <span>♨️</span>
-                      <span>
-                        Steam &amp; Breathing Spa Active: +{spaBonusCalm} Bonus
-                        Calm per session!
-                      </span>
-                    </div>
-                  )}
-
+                <div className="flex flex-col items-center gap-4 text-center [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:items-center [@media(max-height:500px)]:justify-around [@media(max-height:500px)]:gap-4">
                   {/* Luminous Expanding / Contracting Glowing Breath Orb */}
-                  <div className="relative my-2 flex h-56 w-56 items-center justify-center sm:h-60 sm:w-60">
+                  <div className="relative my-2 flex h-56 w-56 shrink-0 items-center justify-center sm:h-60 sm:w-60 [@media(max-height:500px)]:my-0 [@media(max-height:500px)]:h-36 [@media(max-height:500px)]:w-36">
                     {/* Outer luminous atmospheric glow */}
                     <motion.div
                       animate={{
@@ -400,7 +391,7 @@ export function RecoveryStationsModal({
                           : 0.45,
                         ease: 'easeInOut',
                       }}
-                      className="absolute inset-6 rounded-full border-[3px] border-[#4A3525]/85"
+                      className="absolute inset-6 rounded-full border-[3px] border-[#4A3525]/85 [@media(max-height:500px)]:inset-3"
                     />
 
                     {/* Inner luminous orb medallion */}
@@ -421,115 +412,129 @@ export function RecoveryStationsModal({
                       style={{
                         background: `radial-gradient(circle at 35% 30%, #FFFFFF 0%, ${currentStep.orbCoreHex}55 62%, ${currentStep.orbGlowHex}88 100%)`,
                       }}
-                      className="relative z-10 flex h-36 w-36 flex-col items-center justify-center rounded-full border-[3px] border-[#4A3525] px-3 shadow-[0_6px_0_rgba(74,53,37,0.28),inset_0_3px_10px_rgba(255,255,255,0.85)]"
+                      className="relative z-10 flex h-36 w-36 flex-col items-center justify-center rounded-full border-[3px] border-[#4A3525] px-3 shadow-[0_6px_0_rgba(74,53,37,0.28),inset_0_3px_10px_rgba(255,255,255,0.85)] [@media(max-height:500px)]:h-24 [@media(max-height:500px)]:w-24 [@media(max-height:500px)]:px-1.5"
                     >
-                      <span className="font-display text-4xl font-bold text-[#4A3525] tabular-nums drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]">
+                      <span className="font-display text-4xl font-bold text-[#4A3525] tabular-nums drop-shadow-[0_1px_0_rgba(255,255,255,0.9)] [@media(max-height:500px)]:text-2xl">
                         {running
                           ? `${secondsLeft}s`
                           : `${protocol.steps[0].durationSec}s`}
                       </span>
-                      <span className="font-display mt-0.5 text-sm font-bold text-[#4A3525]">
+                      <span className="font-display mt-0.5 text-sm font-bold text-[#4A3525] [@media(max-height:500px)]:text-xs">
                         {running ? currentStep.label : protocol.shortLabel}
                       </span>
                     </motion.div>
                   </div>
 
-                  {/* Phase guidance & cycle pill */}
-                  <div className="space-y-1.5">
-                    <p className="text-sm font-extrabold text-[#4A3525]">
-                      {running ? currentStep.hint : protocol.patternText}
-                    </p>
-                    <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border-[1.8px] border-[#4A3525]/35 bg-[#FFFDF7] px-3.5 py-1 text-xs font-bold text-[#7D6452]">
-                      <span>
-                        Cycles: {cyclesDone} / {protocol.targetCycles}
-                      </span>
-                      <span>·</span>
-                      <span className="inline-flex items-center gap-1 text-[#4A3525]">
-                        <BeanIcon size={14} /> +{BREATHING_REWARD_BEANS} Beans
-                      </span>
-                      {spaBonusCalm > 0 && (
-                        <>
-                          <span>·</span>
-                          <span className="text-[#245130]">
-                            +{spaBonusCalm} Spa Calm
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {breathRewardMsg && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6, scale: 0.95 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      transition={FIGMA_SPRING}
-                      className="inline-flex items-center gap-2 rounded-full border-2 border-[#4A3525] bg-[#DCF0E0] px-4 py-1.5 text-xs font-extrabold text-[#245130]"
-                    >
-                      <CalmLeafIcon size={16} className="shrink-0" />
-                      <span>{breathRewardMsg}</span>
-                    </motion.div>
-                  )}
-
-                  {/* Primary controls */}
-                  <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleToggleRun}
-                      style={{
-                        backgroundColor: protocol.buttonBg,
-                        color: protocol.buttonText,
-                      }}
-                      className="ac-pill-btn flex cursor-pointer items-center gap-2 px-6 py-2.5 text-sm font-extrabold"
-                    >
-                      {running ? (
-                        <Pause className="h-4 w-4" />
-                      ) : (
-                        <Play className="h-4 w-4" />
-                      )}
-                      <span>
-                        {running
-                          ? 'Pause'
-                          : cyclesDone > 0
-                            ? 'Resume'
-                            : isSleepTheme
-                              ? 'Begin 4-7-8 Sleep Breath'
-                              : 'Begin 60s Cyclic Sigh'}
-                      </span>
-                    </button>
-
-                    {cyclesDone >= 1 && !breathRewardMsg && (
-                      <button
-                        type="button"
-                        onClick={handleFinishEarly}
-                        className="ac-pill-btn flex cursor-pointer items-center gap-1.5 bg-[#F6C453] px-4 py-2.5 text-xs font-extrabold text-[#4A3525]"
-                      >
-                        <Sparkles className="h-4 w-4" />
-                        <span>Complete &amp; Claim</span>
-                      </button>
+                  {/* Right column on short landscape: spa badge, guidance, cycle pill, controls & footnote */}
+                  <div className="flex w-full flex-col items-center gap-3 [@media(max-height:500px)]:flex-1 [@media(max-height:500px)]:items-start [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:text-left">
+                    {/* Active Steam & Breathing Spa Hotel Bonus Pill */}
+                    {spaBonusCalm > 0 && (
+                      <div className="inline-flex items-center gap-2 rounded-full border-2 border-[#4A3525] bg-[#E3F1FA] px-3.5 py-1 text-xs font-extrabold text-[#274B6B] shadow-[0_2px_0_rgba(74,53,37,0.18)] [@media(max-height:500px)]:px-2.5 [@media(max-height:500px)]:py-0.5 [@media(max-height:500px)]:text-[11px]">
+                        <span>♨️</span>
+                        <span>
+                          Steam &amp; Breathing Spa Active: +{spaBonusCalm}{' '}
+                          Bonus Calm per session!
+                        </span>
+                      </div>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={handleResetBreath}
-                      className="ac-pill-btn flex cursor-pointer items-center gap-1.5 bg-[#FFFDF7] px-4 py-2.5 text-xs font-extrabold text-[#4A3525]"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>Reset</span>
-                    </button>
-                  </div>
+                    {/* Phase guidance & cycle pill */}
+                    <div className="space-y-1.5 [@media(max-height:500px)]:space-y-1">
+                      <p className="text-sm font-extrabold text-[#4A3525] [@media(max-height:500px)]:text-xs">
+                        {running ? currentStep.hint : protocol.patternText}
+                      </p>
+                      <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border-[1.8px] border-[#4A3525]/35 bg-[#FFFDF7] px-3.5 py-1 text-xs font-bold text-[#7D6452] [@media(max-height:500px)]:justify-start [@media(max-height:500px)]:px-2.5 [@media(max-height:500px)]:py-0.5 [@media(max-height:500px)]:text-[11px]">
+                        <span>
+                          Cycles: {cyclesDone} / {protocol.targetCycles}
+                        </span>
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-1 text-[#4A3525]">
+                          <BeanIcon size={14} /> +{BREATHING_REWARD_BEANS} Beans
+                        </span>
+                        {spaBonusCalm > 0 && (
+                          <>
+                            <span>·</span>
+                            <span className="text-[#245130]">
+                              +{spaBonusCalm} Spa Calm
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
 
-                  {/* Evidence footnote card */}
-                  <div
-                    style={{ backgroundColor: protocol.accentBg }}
-                    className="ac-card mt-1 w-full p-3 text-left text-[11px] leading-snug font-semibold text-[#4A3525]"
-                  >
-                    <span
-                      style={{ color: protocol.accentText }}
-                      className="font-extrabold"
+                    {breathRewardMsg && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 6, scale: 0.95 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={FIGMA_SPRING}
+                        className="inline-flex items-center gap-2 rounded-full border-2 border-[#4A3525] bg-[#DCF0E0] px-4 py-1.5 text-xs font-extrabold text-[#245130]"
+                      >
+                        <CalmLeafIcon size={16} className="shrink-0" />
+                        <span>{breathRewardMsg}</span>
+                      </motion.div>
+                    )}
+
+                    {/* Primary controls */}
+                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1 [@media(max-height:500px)]:justify-start [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:pt-0">
+                      <button
+                        type="button"
+                        onClick={handleToggleRun}
+                        style={{
+                          backgroundColor: protocol.buttonBg,
+                          color: protocol.buttonText,
+                        }}
+                        className="ac-pill-btn flex cursor-pointer items-center gap-2 px-6 py-2.5 text-sm font-extrabold [@media(max-height:500px)]:px-4 [@media(max-height:500px)]:py-2 [@media(max-height:500px)]:text-xs"
+                      >
+                        {running ? (
+                          <Pause className="h-4 w-4" />
+                        ) : (
+                          <Play className="h-4 w-4" />
+                        )}
+                        <span>
+                          {running
+                            ? 'Pause'
+                            : cyclesDone > 0
+                              ? 'Resume'
+                              : isSleepTheme
+                                ? 'Begin 4-7-8 Sleep Breath'
+                                : 'Begin 60s Cyclic Sigh'}
+                        </span>
+                      </button>
+
+                      {cyclesDone >= 1 && !breathRewardMsg && (
+                        <button
+                          type="button"
+                          onClick={handleFinishEarly}
+                          className="ac-pill-btn flex cursor-pointer items-center gap-1.5 bg-[#F6C453] px-4 py-2.5 text-xs font-extrabold text-[#4A3525] [@media(max-height:500px)]:px-3 [@media(max-height:500px)]:py-2"
+                        >
+                          <Sparkles className="h-4 w-4" />
+                          <span>Complete &amp; Claim</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleResetBreath}
+                        className="ac-pill-btn flex cursor-pointer items-center gap-1.5 bg-[#FFFDF7] px-4 py-2.5 text-xs font-extrabold text-[#4A3525] [@media(max-height:500px)]:px-3 [@media(max-height:500px)]:py-2"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>Reset</span>
+                      </button>
+                    </div>
+
+                    {/* Evidence footnote card */}
+                    <div
+                      style={{ backgroundColor: protocol.accentBg }}
+                      className="ac-card mt-1 w-full p-3 text-left text-[11px] leading-snug font-semibold text-[#4A3525] [@media(max-height:500px)]:mt-0 [@media(max-height:500px)]:p-2 [@media(max-height:500px)]:text-[10px] [@media(max-height:500px)]:leading-tight"
                     >
-                      {protocol.scienceTitle}
-                    </span>{' '}
-                    {protocol.scienceBody}
+                      <span
+                        style={{ color: protocol.accentText }}
+                        className="font-extrabold"
+                      >
+                        {protocol.scienceTitle}
+                      </span>{' '}
+                      {protocol.scienceBody}
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -623,7 +628,7 @@ export function RecoveryStationsModal({
                         Your jar is waiting for its first folded paper star.
                       </p>
                     ) : (
-                      <ul className="mt-2.5 max-h-52 space-y-2 overflow-y-auto pr-1">
+                      <ul className="mt-2.5 max-h-52 space-y-2 overflow-y-auto pr-1 [@media(max-height:500px)]:max-h-28">
                         {gratitudeNotes.slice(0, 8).map((n) => (
                           <li
                             key={n.id}

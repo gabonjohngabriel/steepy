@@ -36,6 +36,11 @@ export {
   type TitleScreenOverlayProps,
 } from './components/TitleScreenOverlay';
 export {
+  InstallPromptModal,
+  useInstallPrompt,
+  type InstallPromptModalProps,
+} from './components/InstallPromptModal';
+export {
   SteepHudOverlay,
   CyclePhaseIcon,
   TopHudBar,

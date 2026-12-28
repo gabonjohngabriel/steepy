@@ -150,11 +150,12 @@ export function TopHudBar({
   return (
     <header
       aria-label="Top HUD"
-      className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 lg:flex-nowrap xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:items-center"
+      className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 sm:gap-x-2 sm:gap-y-1.5 lg:flex-nowrap [@media(max-height:500px)]:grid [@media(max-height:500px)]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] [@media(max-height:500px)]:items-center [@media(max-height:500px)]:gap-x-1.5 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:items-center"
     >
-      {/* LEFT ZONE: Hotel Name + ★/Lv Badge + Relocated Beans Pill */}
-      <div className="pointer-events-auto flex min-w-0 shrink-0 items-center gap-1.5 justify-self-start">
-        <div className="hotel-banner flex flex-nowrap items-center gap-1.5 px-2 py-1 min-[1400px]:gap-2 min-[1400px]:px-2.5 min-[1400px]:py-1.5">
+      {/* LEFT ZONE: Hotel Name + ★/Lv Badge (sm+) + Compact Lv Badge (<sm/landscape) + Beans Pill */}
+      <div className="pointer-events-auto flex min-w-0 shrink-0 items-center gap-1 sm:gap-1.5 justify-self-start">
+        {/* Full Hotel Name + 5★ Bar (tablets & desktop, non-landscape) */}
+        <div className="hotel-banner hidden flex-nowrap items-center gap-1.5 px-2 py-1 sm:flex [@media(max-height:500px)]:hidden min-[1400px]:gap-2 min-[1400px]:px-2.5 min-[1400px]:py-1.5">
           {editingHotelName ? (
             <form
               onSubmit={(e) => {
@@ -248,86 +249,107 @@ export function TopHudBar({
             borderColor: FIGMA_COLORS.eggshell,
             boxShadow: FIGMA_SHADOWS.cardBacking,
           }}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border-[2.5px] px-2.5 ring-2 ring-[#4A3525] min-[1400px]:h-9 min-[1400px]:px-3"
+          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border-[2.5px] px-2 ring-2 ring-[#4A3525] sm:h-8 sm:gap-1.5 sm:px-2.5 [@media(max-height:500px)]:h-7 [@media(max-height:500px)]:px-1.5 min-[1400px]:h-9 min-[1400px]:px-3"
           title={`${Math.max(0, Math.round(beans)).toLocaleString()} Beans`}
         >
           <UiAssetImg
             src={FIGMA_ASSETS.currency.bellBagLight}
             alt="Beans"
-            className="h-4.5 w-4.5 shrink-0 object-contain drop-shadow-[0_1px_0_rgba(74,53,37,0.35)] min-[1400px]:h-5 min-[1400px]:w-5"
-            fallback={<BeanIcon size={18} />}
+            className="h-4 w-4 shrink-0 object-contain drop-shadow-[0_1px_0_rgba(74,53,37,0.35)] sm:h-4.5 sm:w-4.5 min-[1400px]:h-5 min-[1400px]:w-5"
+            fallback={<BeanIcon size={16} />}
           />
           <span
             style={{ color: FIGMA_COLORS.offWhite }}
-            className="font-display text-sm font-extrabold tracking-tight tabular-nums drop-shadow-[0_1px_0_rgba(74,53,37,0.4)] min-[1400px]:text-[15px]"
+            className="font-display text-xs font-extrabold tracking-tight tabular-nums drop-shadow-[0_1px_0_rgba(74,53,37,0.4)] sm:text-sm min-[1400px]:text-[15px]"
           >
             {Math.max(0, Math.round(beans)).toLocaleString()}
           </span>
           <span
             style={{ color: FIGMA_COLORS.eggshell }}
-            className="hidden text-[9.5px] font-black tracking-wide uppercase sm:inline"
+            className="hidden text-[9.5px] font-black tracking-wide uppercase sm:inline [@media(max-height:500px)]:hidden"
           >
             Beans
           </span>
         </div>
+
+        {/* Compact Lv.N Certification Button (phones & short landscape) */}
+        <button
+          type="button"
+          onClick={tap(() => onOpenCertification?.())}
+          title={`Hotel Rating ${hotelStars.toFixed(1)}★ · Certified ${certifiedStars}★ (${certOverallPct}% toward next star) · Barista Lv.${cafeLevel} — click to inspect`}
+          aria-label={`Open hotel certification (Barista level ${cafeLevel}, ${hotelStars.toFixed(1)} stars)`}
+          className="ac-pill-btn inline-flex h-7 shrink-0 cursor-pointer items-center justify-center bg-[#F6C453] px-1.5 text-[9.5px] leading-none font-black text-[#4A3525] tabular-nums hover:bg-[#FAD06C] sm:hidden [@media(max-height:500px)]:inline-flex"
+        >
+          Lv.{cafeLevel}
+        </button>
       </div>
 
       {/* CENTER ZONE: Compact 3-Way View Switcher */}
       <nav
         aria-label="Primary views"
-        className="pointer-events-auto order-last flex max-w-full basis-full justify-center justify-self-center overflow-x-auto lg:order-none lg:basis-auto lg:overflow-visible"
+        className="pointer-events-auto order-last flex max-w-full basis-full justify-center justify-self-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:order-none lg:basis-auto lg:overflow-visible [@media(max-height:500px)]:order-none [@media(max-height:500px)]:basis-auto [@media(max-height:500px)]:overflow-visible [@media(pointer:coarse)]:overflow-visible"
       >
-        <div className="hotel-banner inline-flex shrink-0 flex-nowrap items-center gap-0.5 p-1">
+        <div className="hotel-banner inline-flex shrink-0 flex-nowrap items-center gap-0.5 p-0.5 sm:p-1 [@media(max-height:500px)]:p-0.5">
           <button
             type="button"
+            aria-label="Health Hub"
             onClick={tap(() => onChangeView?.('health'))}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors min-[1400px]:px-2.5 min-[1400px]:text-[11px] ${
+            className={`relative inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap transition-colors sm:h-auto sm:py-1 [@media(max-height:500px)]:h-6.5 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:text-[10px] [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:left-1/2 [@media(pointer:coarse)]:after:h-[max(100%,44px)] [@media(pointer:coarse)]:after:w-[max(100%,44px)] [@media(pointer:coarse)]:after:-translate-x-1/2 [@media(pointer:coarse)]:after:-translate-y-1/2 [@media(pointer:coarse)]:after:content-[''] min-[1400px]:px-2.5 min-[1400px]:text-[11px] ${
               effectiveView === 'health'
                 ? 'border border-[#4A3525] bg-[#6FB07B] text-[#FFFBF0] shadow-[0_1.5px_0_#4A3525]'
                 : 'text-[#7D6452] hover:text-[#4A3525]'
             }`}
           >
             <HeartPulse className="h-3 w-3 shrink-0" strokeWidth={2.6} />
-            <span>Health Hub</span>
-            <kbd className="hidden rounded border border-current/35 px-1 text-[8.5px] font-black min-[1400px]:inline">
+            <span className="min-[480px]:hidden">Health</span>
+            <span className="hidden min-[480px]:inline">Health Hub</span>
+            <kbd className="touch-hide-kbd hidden rounded border border-current/35 px-1 text-[8.5px] font-black min-[1400px]:inline">
               1
             </kbd>
           </button>
 
           <button
             type="button"
+            aria-label="Café Lobby"
             onClick={tap(() => {
               onChangeView?.('cafe');
               onToggleCameraView('cafe');
             })}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors min-[1400px]:px-2.5 min-[1400px]:text-[11px] ${
+            className={`relative inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap transition-colors sm:h-auto sm:py-1 [@media(max-height:500px)]:h-6.5 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:text-[10px] [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:left-1/2 [@media(pointer:coarse)]:after:h-[max(100%,44px)] [@media(pointer:coarse)]:after:w-[max(100%,44px)] [@media(pointer:coarse)]:after:-translate-x-1/2 [@media(pointer:coarse)]:after:-translate-y-1/2 [@media(pointer:coarse)]:after:content-[''] min-[1400px]:px-2.5 min-[1400px]:text-[11px] ${
               effectiveView === 'cafe'
                 ? 'border border-[#4A3525] bg-[#D47452] text-[#FFFBF0] shadow-[0_1.5px_0_#4A3525]'
                 : 'text-[#7D6452] hover:text-[#4A3525]'
             }`}
           >
             <Coffee className="h-3 w-3 shrink-0" strokeWidth={2.6} />
-            <span>Café Lobby</span>
-            <kbd className="hidden rounded border border-current/35 px-1 text-[8.5px] font-black min-[1400px]:inline">
+            <span className="min-[480px]:hidden">Café</span>
+            <span className="hidden min-[480px]:inline">Café Lobby</span>
+            <kbd className="touch-hide-kbd hidden rounded border border-current/35 px-1 text-[8.5px] font-black min-[1400px]:inline">
               2
             </kbd>
           </button>
 
           <button
             type="button"
+            aria-label={
+              activeQuizBellsCount > 0
+                ? `Hotel Tower (${activeQuizBellsCount} quiz bells)`
+                : 'Hotel Tower'
+            }
             onClick={tap(() => {
               onChangeView?.('tower');
               onToggleCameraView('tower');
             })}
-            className={`relative inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors min-[1400px]:px-2.5 min-[1400px]:text-[11px] ${
+            className={`relative inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap transition-colors sm:h-auto sm:py-1 [@media(max-height:500px)]:h-6.5 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:text-[10px] [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:left-1/2 [@media(pointer:coarse)]:after:h-[max(100%,44px)] [@media(pointer:coarse)]:after:w-[max(100%,44px)] [@media(pointer:coarse)]:after:-translate-x-1/2 [@media(pointer:coarse)]:after:-translate-y-1/2 [@media(pointer:coarse)]:after:content-[''] min-[1400px]:px-2.5 min-[1400px]:text-[11px] ${
               effectiveView === 'tower'
                 ? 'border border-[#4A3525] bg-[#5B6FA8] text-[#FFFBF0] shadow-[0_1.5px_0_#4A3525]'
                 : 'text-[#7D6452] hover:text-[#4A3525]'
             }`}
           >
             <Building2 className="h-3 w-3 shrink-0" strokeWidth={2.6} />
-            <span>Hotel Tower</span>
-            <kbd className="hidden rounded border border-current/35 px-1 text-[8.5px] font-black min-[1400px]:inline">
+            <span className="min-[480px]:hidden">Tower</span>
+            <span className="hidden min-[480px]:inline">Hotel Tower</span>
+            <kbd className="touch-hide-kbd hidden rounded border border-current/35 px-1 text-[8.5px] font-black min-[1400px]:inline">
               3
             </kbd>
             {activeQuizBellsCount > 0 && (
@@ -344,8 +366,8 @@ export function TopHudBar({
       </nav>
 
       {/* RIGHT ZONE: Clock · Calm+Breathe · Bell · ⋯ System Menu · Phone */}
-      <div className="pointer-events-auto ml-auto flex shrink-0 flex-nowrap items-center gap-1 justify-self-end min-[1400px]:gap-1.5">
-        {/* Live Time-of-Day Clock Pill */}
+      <div className="pointer-events-auto ml-auto flex shrink-0 flex-nowrap items-center gap-1 justify-self-end [@media(max-height:500px)]:gap-1 min-[1400px]:gap-1.5">
+        {/* Live Time-of-Day Clock Pill (hidden on portrait phones to keep row 1 slim; live clock stays inside System Menu) */}
         <button
           type="button"
           data-system-menu-trigger="true"
@@ -356,7 +378,7 @@ export function TopHudBar({
           }}
           title={`${cycleSample.phaseLabel} · ${cycleModeLabel} — click to open System Menu`}
           aria-label={`Time of day: ${cycleClock}, ${cycleSample.phaseLabel}, ${cycleModeLabel}`}
-          className={`ac-pill-btn flex h-8 shrink-0 cursor-pointer items-center gap-1 px-2 text-[10.5px] font-extrabold whitespace-nowrap transition-colors min-[1400px]:h-9 min-[1400px]:text-[11px] ${
+          className={`ac-pill-btn hidden h-8 shrink-0 cursor-pointer items-center gap-1 px-2 text-[10.5px] font-extrabold whitespace-nowrap transition-colors sm:flex [@media(max-height:500px)]:hidden min-[1400px]:h-9 min-[1400px]:text-[11px] ${
             cycleSample.isNightLike
               ? 'bg-[#2B2545]/95 text-[#FFFBF0] hover:bg-[#3C2E52]'
               : cycleSample.phase === 'dawn' || cycleSample.phase === 'sunset'
@@ -373,14 +395,16 @@ export function TopHudBar({
 
         {/* Compound Calm Bar + Integrated Breathe [B] Button */}
         <div
-          className="cafe-pill flex h-8 shrink-0 items-center gap-1.5 bg-[#FFFBF0]/96 pr-1 pl-2 min-[1400px]:h-9 min-[1400px]:gap-2 min-[1400px]:pl-2.5"
+          className="cafe-pill flex h-7 shrink-0 items-center gap-1 bg-[#FFFBF0]/96 pr-0.5 pl-1.5 sm:h-8 sm:gap-1.5 sm:pr-1 sm:pl-2 [@media(max-height:500px)]:h-7 [@media(max-height:500px)]:gap-1 [@media(max-height:500px)]:px-1.5 min-[1400px]:h-9 min-[1400px]:gap-2 min-[1400px]:pl-2.5"
           title={`Calm ${Math.round(calm)} / 100 (${calmLabel}) — click Breathe [B] to refill`}
         >
-          <div className="flex w-[62px] items-center gap-1.5 sm:w-[76px] min-[1400px]:w-[96px] 2xl:w-[118px]">
-            <CalmLeafIcon size={14} className="shrink-0" />
+          <div className="flex w-[44px] items-center gap-1 sm:w-[76px] sm:gap-1.5 [@media(max-height:500px)]:w-[48px] min-[1400px]:w-[96px] 2xl:w-[118px]">
+            <CalmLeafIcon size={13} className="shrink-0" />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between text-[9px] leading-none font-black text-[#4A3525] min-[1400px]:text-[10px]">
-                <span className="truncate">{calmLabel}</span>
+              <div className="flex items-center justify-end text-[9px] leading-none font-black text-[#4A3525] sm:justify-between [@media(max-height:500px)]:justify-end min-[1400px]:text-[10px]">
+                <span className="hidden truncate sm:inline [@media(max-height:500px)]:hidden">
+                  {calmLabel}
+                </span>
                 <span className="tabular-nums">{Math.round(calm)}</span>
               </div>
               <div
@@ -404,13 +428,13 @@ export function TopHudBar({
             onClick={tap(onOpenBreathe)}
             title="Take a 60-second calming breathing break (Shortcut: B)"
             aria-label="Breathe"
-            className={`inline-flex h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-full border-[1.5px] border-[#4A3525] px-1.5 text-[10px] font-black text-[#4A3525] transition-colors min-[1400px]:h-6.5 ${
+            className={`relative inline-flex h-5.5 min-w-5.5 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-full border-[1.5px] border-[#4A3525] px-1 text-[10px] font-black text-[#4A3525] transition-colors sm:h-6 sm:min-w-6 sm:px-1.5 [@media(max-height:500px)]:h-5.5 [@media(max-height:500px)]:px-1 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:left-1/2 [@media(pointer:coarse)]:after:h-[max(100%,44px)] [@media(pointer:coarse)]:after:w-[max(100%,44px)] [@media(pointer:coarse)]:after:-translate-x-1/2 [@media(pointer:coarse)]:after:-translate-y-1/2 [@media(pointer:coarse)]:after:content-[''] min-[1400px]:h-6.5 ${
               calmIsLow
                 ? 'animate-patience-pulse bg-[#DFF2E3] ring-2 ring-[#6FB07B]'
                 : 'bg-[#EEF6EF] hover:bg-[#DFF2E3]'
             }`}
           >
-            <BreatheWindIcon size={14} />
+            <BreatheWindIcon size={13} />
             <span className="hidden 2xl:inline">Breathe</span>
           </button>
         </div>
@@ -422,7 +446,7 @@ export function TopHudBar({
             onClick={tap(onOpenNotifications)}
             aria-label="Open Notifications"
             title="Notifications & Reminders (Shortcut: M)"
-            className="ac-pill-btn relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center bg-[#FFFBF0] text-[#4A3525] hover:bg-[#FFF1B8] min-[1400px]:h-9 min-[1400px]:w-9"
+            className="ac-pill-btn relative flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center bg-[#FFFBF0] text-[#4A3525] hover:bg-[#FFF1B8] sm:h-8 sm:w-8 [@media(max-height:500px)]:h-7 [@media(max-height:500px)]:w-7 min-[1400px]:h-9 min-[1400px]:w-9"
           >
             <Bell
               className="h-3.5 w-3.5 min-[1400px]:h-4 min-[1400px]:w-4"
@@ -451,7 +475,7 @@ export function TopHudBar({
             aria-label="Open System Menu"
             aria-expanded={systemMenuOpen}
             title="System Menu: Day/Night, Audio, Notes [N], Quick Wheel [Q], Shortcuts [?], Demo"
-            className={`ac-pill-btn relative flex h-8 w-8 cursor-pointer items-center justify-center min-[1400px]:h-9 min-[1400px]:w-9 ${
+            className={`ac-pill-btn relative flex h-7 w-7 cursor-pointer items-center justify-center sm:h-8 sm:w-8 [@media(max-height:500px)]:h-7 [@media(max-height:500px)]:w-7 min-[1400px]:h-9 min-[1400px]:w-9 ${
               ambienceMode !== 'off'
                 ? 'bg-[#DFF2E3] text-[#245130]'
                 : 'bg-[#FFFBF0] text-[#4A3525] hover:bg-[#FFF1B8]'
@@ -512,13 +536,13 @@ export function TopHudBar({
           onClick={tap(onOpenPhone)}
           aria-label="Open OwlPhone"
           title="Open OwlPhone Menu (Shortcut: Tab)"
-          className="ac-pill-btn relative flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center gap-1 bg-[#FFF1B8] px-2 text-xs font-bold text-[#4A3525] hover:bg-[#FDE692] min-[1400px]:h-9 min-[1400px]:gap-1.5 min-[1400px]:px-2.5"
+          className="ac-pill-btn relative flex h-7 min-w-7 shrink-0 cursor-pointer items-center justify-center gap-1 bg-[#FFF1B8] px-1.5 text-xs font-bold text-[#4A3525] hover:bg-[#FDE692] sm:h-8 sm:min-w-8 sm:px-2 [@media(max-height:500px)]:h-7 [@media(max-height:500px)]:min-w-7 [@media(max-height:500px)]:px-1.5 min-[1400px]:h-9 min-[1400px]:gap-1.5 min-[1400px]:px-2.5"
         >
-          <OwlPhoneIcon size={18} />
+          <OwlPhoneIcon size={17} />
           <span className="font-display hidden text-xs font-bold min-[1400px]:inline sm:text-[13px]">
             Phone
           </span>
-          <kbd className="hidden rounded border border-[#4A3525]/45 bg-[#FFFDF7] px-1 text-[9px] font-black text-[#7D6452] 2xl:inline">
+          <kbd className="touch-hide-kbd hidden rounded border border-[#4A3525]/45 bg-[#FFFDF7] px-1 text-[9px] font-black text-[#7D6452] 2xl:inline">
             Tab
           </kbd>
           {claimableMilestonesCount > 0 && (

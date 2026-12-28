@@ -490,7 +490,7 @@ export function HealthHubView({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 10 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}
-          className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center px-3 pt-[calc(var(--top-hud-h,56px)+0.5rem)] pb-[max(0.75rem,var(--safe-bottom))] sm:px-6"
+          className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center px-2 pt-[calc(var(--top-hud-h,56px)+0.25rem)] pb-[max(0.5rem,var(--safe-bottom))] sm:px-6 sm:pt-[calc(var(--top-hud-h,56px)+0.5rem)] sm:pb-[max(0.75rem,var(--safe-bottom))] [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:pt-[calc(var(--top-hud-h,56px)+0.25rem)] [@media(max-height:500px)]:pb-[max(0.25rem,var(--safe-bottom))]"
         >
           {/* Semi-translucent warm scrim so the cozy 3D Café/Hotel gently breathes behind */}
           <div
@@ -498,18 +498,18 @@ export function HealthHubView({
             className="pointer-events-none fixed inset-0 -z-10 bg-[#FAF3E0]/58 backdrop-blur-[2.5px]"
           />
 
-          <div className="pointer-events-auto ac-panel flex h-[min(740px,calc(100dvh-var(--top-hud-h,56px)-1.5rem-var(--safe-bottom)))] w-full max-w-5xl flex-col overflow-hidden bg-[#FFFBF0]/96">
+          <div className="pointer-events-auto ac-panel flex h-[min(740px,calc(100dvh-var(--top-hud-h,56px)-0.75rem-var(--safe-bottom)))] w-full max-w-5xl flex-col overflow-hidden bg-[#FFFBF0]/96 sm:h-[min(740px,calc(100dvh-var(--top-hud-h,56px)-1.5rem-var(--safe-bottom)))] [@media(max-height:500px)]:h-[calc(100dvh-var(--top-hud-h,56px)-0.5rem-var(--safe-bottom))]">
             {/* Compact Header + 2-Screen Switcher (balanced 3-column grid so tabs sit dead-center) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3.5 pb-2.5 sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-              <div className="flex min-w-0 items-center gap-2.5 sm:justify-self-start">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border-2 border-[#4A3525] bg-[#DFF2E3] shadow-[0_2px_0_rgba(74,53,37,0.2)]">
-                  <HeartPulse className="h-5 w-5 text-[#2E7D46]" strokeWidth={2.5} />
+            <div className="flex flex-wrap items-center justify-between gap-1.5 px-3 pt-2.5 pb-1.5 sm:gap-2 sm:px-5 sm:pt-3.5 sm:pb-2.5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] [@media(max-height:500px)]:flex-nowrap [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:px-3 [@media(max-height:500px)]:py-1.5">
+              <div className="flex min-w-0 items-center gap-2 sm:gap-2.5 sm:justify-self-start">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-2xl border-2 border-[#4A3525] bg-[#DFF2E3] shadow-[0_2px_0_rgba(74,53,37,0.2)] sm:h-9 sm:w-9 [@media(max-height:500px)]:h-7 [@media(max-height:500px)]:w-7">
+                  <HeartPulse className="h-4.5 w-4.5 text-[#2E7D46] sm:h-5 sm:w-5 [@media(max-height:500px)]:h-4 [@media(max-height:500px)]:w-4" strokeWidth={2.5} />
                 </span>
                 <div className="min-w-0">
-                  <h1 className="font-display truncate text-base leading-tight font-bold text-[#4A3525] sm:text-lg">
+                  <h1 className="font-display truncate text-sm leading-tight font-bold text-[#4A3525] sm:text-lg [@media(max-height:500px)]:text-sm">
                     Steepy Health
                   </h1>
-                  <p className="truncate text-[11px] font-semibold text-[#7D6452]">
+                  <p className="truncate text-[10px] font-semibold text-[#7D6452] sm:text-[11px] [@media(max-height:500px)]:hidden">
                     Zero-guilt recovery &amp; anti-burnout care · Calm{' '}
                     <span className="font-extrabold text-[#4A3525]">
                       {Math.round(calm)}
@@ -522,7 +522,7 @@ export function HealthHubView({
               <div
                 role="tablist"
                 aria-label="Health Hub Screens"
-                className="inline-flex items-center gap-1 justify-self-center rounded-full border-2 border-[#4A3525] bg-[#F4EAD5] p-0.5"
+                className="inline-flex shrink-0 items-center gap-1 justify-self-center rounded-full border-2 border-[#4A3525] bg-[#F4EAD5] p-0.5"
               >
                 <button
                   type="button"
@@ -532,14 +532,23 @@ export function HealthHubView({
                     playTapSound(soundEnabled);
                     onChangeTab('today');
                   }}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold whitespace-nowrap transition-colors ${
+                  className={`relative inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors sm:px-3 sm:text-xs [@media(max-height:500px)]:px-2.5 [@media(max-height:500px)]:py-0.5 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:left-1/2 [@media(pointer:coarse)]:after:h-[max(100%,44px)] [@media(pointer:coarse)]:after:w-[max(100%,44px)] [@media(pointer:coarse)]:after:-translate-x-1/2 [@media(pointer:coarse)]:after:-translate-y-1/2 [@media(pointer:coarse)]:after:content-[''] ${
                     activeTab === 'today'
                       ? 'border border-[#4A3525] bg-[#FFFBF0] text-[#4A3525] shadow-[0_1.5px_0_#4A3525]'
                       : 'text-[#7D6452] hover:text-[#4A3525]'
                   }`}
                 >
-                  <span>Today&apos;s Check-In</span>
-                  <KeybindPill keys="T" subtle={activeTab !== 'today'} />
+                  <span className="sm:hidden [@media(max-height:500px)]:inline">
+                    Today
+                  </span>
+                  <span className="hidden sm:inline [@media(max-height:500px)]:hidden">
+                    Today&apos;s Check-In
+                  </span>
+                  <KeybindPill
+                    keys="T"
+                    subtle={activeTab !== 'today'}
+                    className="touch-hide-kbd"
+                  />
                 </button>
                 <button
                   type="button"
@@ -549,19 +558,28 @@ export function HealthHubView({
                     playTapSound(soundEnabled);
                     onChangeTab('visit');
                   }}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold whitespace-nowrap transition-colors ${
+                  className={`relative inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors sm:px-3 sm:text-xs [@media(max-height:500px)]:px-2.5 [@media(max-height:500px)]:py-0.5 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:left-1/2 [@media(pointer:coarse)]:after:h-[max(100%,44px)] [@media(pointer:coarse)]:after:w-[max(100%,44px)] [@media(pointer:coarse)]:after:-translate-x-1/2 [@media(pointer:coarse)]:after:-translate-y-1/2 [@media(pointer:coarse)]:after:content-[''] ${
                     activeTab === 'visit'
                       ? 'border border-[#4A3525] bg-[#FFFBF0] text-[#4A3525] shadow-[0_1.5px_0_#4A3525]'
                       : 'text-[#7D6452] hover:text-[#4A3525]'
                   }`}
                 >
-                  <span>Share for Visit</span>
-                  <KeybindPill keys="V" subtle={activeTab !== 'visit'} />
+                  <span className="sm:hidden [@media(max-height:500px)]:inline">
+                    Share
+                  </span>
+                  <span className="hidden sm:inline [@media(max-height:500px)]:hidden">
+                    Share for Visit
+                  </span>
+                  <KeybindPill
+                    keys="V"
+                    subtle={activeTab !== 'visit'}
+                    className="touch-hide-kbd"
+                  />
                 </button>
               </div>
 
               {/* Quick Demo / Companion Link */}
-              <div className="flex items-center gap-1.5 justify-self-start sm:justify-self-end">
+              <div className="flex shrink-0 items-center gap-1.5 justify-self-start sm:justify-self-end">
                 {clinicalVitals.length === 0 && (
                   <button
                     type="button"
@@ -570,10 +588,15 @@ export function HealthHubView({
                       loadJudgeDemoPreset();
                       showToast('Loaded 7-day patient & exam demo data!');
                     }}
-                    className="ac-pill-btn inline-flex cursor-pointer items-center gap-1 bg-[#FFF1B8] px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap text-[#4A3525]"
+                    className="ac-pill-btn inline-flex cursor-pointer items-center gap-1 bg-[#FFF1B8] px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap text-[#4A3525] sm:px-2.5 sm:text-[11px] [@media(max-height:500px)]:py-0.5"
                   >
                     <Sparkles className="h-3.5 w-3.5 text-[#C87B3C]" />
-                    <span>Load 7-Day Demo</span>
+                    <span className="sm:hidden [@media(max-height:500px)]:inline">
+                      Demo
+                    </span>
+                    <span className="hidden sm:inline [@media(max-height:500px)]:hidden">
+                      Load 7-Day Demo
+                    </span>
                   </button>
                 )}
                 <button
@@ -582,29 +605,34 @@ export function HealthHubView({
                     playTapSound(soundEnabled);
                     onOpenCafe();
                   }}
-                  className="ac-pill-btn hidden cursor-pointer items-center gap-1 bg-[#FBE4D8] px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap text-[#4A3525] sm:inline-flex"
+                  className="ac-pill-btn hidden cursor-pointer items-center gap-1 bg-[#FBE4D8] px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap text-[#4A3525] sm:inline-flex [@media(max-height:500px)]:inline-flex [@media(max-height:500px)]:py-0.5"
                 >
-                  <span>Visit Café</span>
-                  <KeybindPill keys="2" subtle />
+                  <span>
+                    <span className="[@media(max-height:500px)]:hidden">
+                      Visit{' '}
+                    </span>
+                    Café
+                  </span>
+                  <KeybindPill keys="2" subtle className="touch-hide-kbd" />
                 </button>
               </div>
             </div>
 
             {/* Toast inside Hub */}
             {statusBanner && (
-              <div className="px-4 pb-1.5 sm:px-5">
+              <div className="px-3 pb-1.5 sm:px-5">
                 <div className="rounded-xl border-2 border-[#6FB07B] bg-[#E5F6E8] px-3 py-1.5 text-xs font-extrabold text-[#245130]">
                   {statusBanner}
                 </div>
               </div>
             )}
 
-            <div className="px-4 sm:px-5">
+            <div className="px-3 sm:px-5">
               <hr className="ac-dashed-divider" />
             </div>
 
             {/* Scrollable Screen Body */}
-            <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-2.5 sm:px-5 sm:py-4 [@media(max-height:500px)]:px-3 [@media(max-height:500px)]:py-2">
               {activeTab === 'today' ? (
                 <div className="space-y-3.5">
                   {/* Upcoming Exam / Burnout Anti-Stress Strip */}
@@ -653,7 +681,7 @@ export function HealthHubView({
                         >
                           <CalendarDays className="h-3 w-3" />
                           <span>Schedule</span>
-                          <KeybindPill keys="C" subtle />
+                          <KeybindPill keys="C" subtle className="touch-hide-kbd" />
                         </button>
                         <button
                           type="button"
@@ -662,7 +690,7 @@ export function HealthHubView({
                         >
                           <Wind className="h-3 w-3" />
                           <span>Breathe</span>
-                          <KeybindPill keys="B" />
+                          <KeybindPill keys="B" className="touch-hide-kbd" />
                         </button>
                       </div>
                     </div>
@@ -716,7 +744,7 @@ export function HealthHubView({
                               style={{
                                 backgroundColor: active ? p.badgeBg : '#FFFBF0',
                               }}
-                              className={`cursor-pointer rounded-xl border-2 px-1.5 py-1 text-[10px] font-extrabold text-[#4A3525] transition-colors ${
+                              className={`cursor-pointer rounded-xl border-2 px-1.5 py-1 text-[10px] font-extrabold text-[#4A3525] transition-colors [@media(pointer:coarse)]:min-h-[44px] ${
                                 active
                                   ? 'border-[#4A3525] shadow-[0_1.5px_0_#4A3525]'
                                   : 'border-[#4A3525]/20 opacity-80 hover:opacity-100'
@@ -780,7 +808,7 @@ export function HealthHubView({
                             syncWearableSimulated('rested');
                             showToast('Simulated a well-rested wearable week.');
                           }}
-                          className="cursor-pointer rounded-full border border-[#4A3525]/30 bg-[#DCF0E0] px-2 py-0.5 font-extrabold text-[#245130]"
+                          className="cursor-pointer rounded-full border border-[#4A3525]/30 bg-[#DCF0E0] px-2 py-0.5 font-extrabold text-[#245130] [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:px-3"
                         >
                           Rested
                         </button>
@@ -790,7 +818,7 @@ export function HealthHubView({
                             syncWearableSimulated('low_sleep');
                             showToast('Simulated low-sleep fatigue readings.');
                           }}
-                          className="cursor-pointer rounded-full border border-[#4A3525]/30 bg-[#FBE4D8] px-2 py-0.5 font-extrabold text-[#7D3A22]"
+                          className="cursor-pointer rounded-full border border-[#4A3525]/30 bg-[#FBE4D8] px-2 py-0.5 font-extrabold text-[#7D3A22] [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:px-3"
                         >
                           Low Sleep
                         </button>
@@ -1090,11 +1118,11 @@ export function HealthHubView({
                               7-day dots appear as you log doses.
                             </p>
                           ) : (
-                            <div className="space-y-1.5">
+                            <div className="space-y-1.5 overflow-x-auto overscroll-contain">
                               {medWeekMatrix.slice(0, 4).map((row) => (
                                 <div
                                   key={row.key}
-                                  className="flex items-center justify-between gap-2 rounded-xl border border-[#4A3525]/20 bg-[#FFFBF0] px-2.5 py-1.5"
+                                  className="flex min-w-[260px] items-center justify-between gap-2 rounded-xl border border-[#4A3525]/20 bg-[#FFFBF0] px-2.5 py-1.5"
                                 >
                                   <div className="min-w-0 truncate text-[11px] font-extrabold text-[#4A3525]">
                                     {row.name}
@@ -1173,9 +1201,10 @@ export function HealthHubView({
                   </div>
 
                   {/* Formal Medical Clinic Report Sheet (also captured by Save PNG Card) */}
+                  <div className="overflow-x-auto overscroll-contain rounded-xl pb-1">
                   <div
                     ref={visitCardRef}
-                    className="rounded-xl border border-slate-300 bg-white p-5 text-slate-900 shadow-sm sm:p-6"
+                    className="min-w-[520px] rounded-xl border border-slate-300 bg-white p-4 text-slate-900 shadow-sm sm:p-6"
                   >
                     {/* Clinic Letterhead (eKonsulta SVG + Formal Classification) */}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#1E3A5F] pb-3">
@@ -1343,7 +1372,7 @@ export function HealthHubView({
                         </span>
                       </div>
 
-                      <div className="mt-2 h-52 w-full sm:h-56">
+                      <div className="mt-2 h-52 w-full min-w-[300px] sm:h-56">
                         <ResponsiveContainer width="100%" height="100%">
                           <LineChart
                             key={metric}
@@ -1442,10 +1471,10 @@ export function HealthHubView({
                         {report.flags.slice(0, 4).map((flag) => {
                           const style =
                             flag.severity === 'urgent'
-                              ? 'border-l-4 border-l-red-700 border-red-200 bg-red-50/70 text-red-950'
+                              ? 'border-red-300 bg-red-50/70 text-red-950'
                               : flag.severity === 'attention'
-                                ? 'border-l-4 border-l-amber-600 border-amber-200 bg-amber-50/70 text-amber-950'
-                                : 'border-l-4 border-l-slate-400 border-slate-200 bg-slate-50 text-slate-800';
+                                ? 'border-amber-300 bg-amber-50/70 text-amber-950'
+                                : 'border-slate-300 bg-slate-50 text-slate-800';
                           const badge =
                             flag.severity === 'urgent'
                               ? 'URGENT'
@@ -1455,7 +1484,7 @@ export function HealthHubView({
                           return (
                             <div
                               key={flag.id}
-                              className={`flex flex-wrap items-start justify-between gap-2 rounded-r border px-3 py-1.5 text-[11px] ${style}`}
+                              className={`flex flex-wrap items-start justify-between gap-2 rounded-lg border-2 px-3 py-1.5 text-[11px] ${style}`}
                             >
                               <div className="min-w-0 flex-1">
                                 <span className="font-bold">{flag.title}</span>
@@ -1500,6 +1529,7 @@ export function HealthHubView({
                         Ref: EK-{todayKey.replace(/-/g, '')} · Page 1 of 1
                       </span>
                     </div>
+                  </div>
                   </div>
 
                   {/* Minimal Inline + Log Bar (active metric only) */}
